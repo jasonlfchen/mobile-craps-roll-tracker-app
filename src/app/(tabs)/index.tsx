@@ -1,0 +1,258 @@
+import { useFocusEffect, useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import { useCallback } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { EmptyState } from '@/components/ui/empty-state';
+import { RoundAction } from '@/components/ui/round-action';
+import { SectionHeader } from '@/components/ui/section-header';
+import { SurfaceCard } from '@/components/ui/surface-card';
+import type { SessionSummary } from '@/db/sessions-repo';
+import { useSession, useSessionRolls } from '@/hooks/use-session';
+import { useSessionAnalysis } from '@/hooks/use-session-analysis';
+import { useActiveSession } from '@/providers/active-session-provider';
+import { colors, radius, spacing } from '@/theme/tokens';
+
+export default function SessionsScreen() {
+  const router = useRouter();
+  const { sessions, sessionsLoading, sessionsError, reloadSessions, activeSessionId, selectSession } =
+    useActiveSession();
+
+  // Refresh the list whenever this tab regains focus (e.g. after creating a session or rolling).
+  useFocusEffect(
+    useCallback(() => {
+      reloadSessions();
+    }, [reloadSessions]),
+  );
+
+  const openSession = (id: number) => {
+    selectSession(id);
+    router.navigate('/roll');
+  };
+
+  const header = (
+    <View>
+      <Text style={styles.screenTitle}>Sessions</Text>
+      <ActiveSessionHero sessionId={activeSessionId} />
+      <View style={styles.actions}>
+        <RoundAction
+          label="New"
+          tone="lavender"
+          icon={<SymbolView name="plus" tintColor={colors.textOnAccent} size={24} />}
+          onPress={() => router.push('/new-session')}
+        />
+        <RoundAction
+          label="Roll"
+          tone="peach"
+          icon={<SymbolView name="die.face.5.fill" tintColor={colors.textOnAccent} size={26} />}
+          disabled={activeSessionId == null}
+          onPress={() => router.navigate('/roll')}
+        />
+        <RoundAction
+          label="Stats"
+          tone="sky"
+          icon={<SymbolView name="chart.bar.fill" tintColor={colors.textOnAccent} size={24} />}
+          disabled={activeSessionId == null}
+          onPress={() => router.navigate('/stats')}
+        />
+      </View>
+      <SectionHeader title="All sessions" />
+    </View>
+  );
+
+  if (sessionsError) {
+    return (
+      <SafeAreaView style={styles.screen} edges={['top']}>
+        <EmptyState title="Couldn't load sessions" message={sessionsError.message} />
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <FlatList<SessionSummary>
+        data={sessions ?? []}
+        keyExtractor={(item) => String(item.id)}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          sessionsLoading ? undefined : (
+            <EmptyState
+              title="No sessions yet"
+              message="Start a session to set your dice set and log rolls."
+            />
+          )
+        }
+        renderItem={({ item }) => (
+          <SessionRow
+            session={item}
+            active={item.id === activeSessionId}
+            onPress={() => openSession(item.id)}
+          />
+        )}
+        ItemSeparatorComponent={() => <View style={styles.separator} />}
+      />
+    </SafeAreaView>
+  );
+}
+
+function ActiveSessionHero({ sessionId }: { sessionId: number | null }) {
+  const session = useSession(sessionId);
+  const rolls = useSessionRolls(sessionId);
+  const analysis = useSessionAnalysis(session.data?.diceSet ?? null, rolls.rolls);
+
+  if (sessionId == null) {
+    return (
+      <SurfaceCard style={styles.hero}>
+        <Text style={styles.heroCaption}>No active session</Text>
+        <Text style={styles.heroTitle}>Create one to begin rolling</Text>
+      </SurfaceCard>
+    );
+  }
+
+  const { stats } = analysis;
+  return (
+    <SurfaceCard style={[styles.hero, styles.heroLavender]}>
+      <Text style={styles.heroCaption} numberOfLines={1}>
+        {session.data?.name ?? 'Active session'}
+      </Text>
+      <Text style={styles.heroNumber}>{stats.rollCount}</Text>
+      <Text style={styles.heroCaption}>rolls</Text>
+      <View style={styles.heroRow}>
+        <HeroMetric label="SRR" value={format(stats.srr)} />
+        <HeroMetric label="BSR" value={format(stats.bsr)} />
+        <HeroMetric label="Sevens" value={String(stats.sevenCount)} />
+      </View>
+    </SurfaceCard>
+  );
+}
+
+function HeroMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.heroMetric}>
+      <Text style={styles.heroMetricValue}>{value}</Text>
+      <Text style={styles.heroCaption}>{label}</Text>
+    </View>
+  );
+}
+
+function SessionRow({ session, active, onPress }: { session: SessionSummary; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${session.name}, ${session.rollCount} rolls`}
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, active && styles.rowActive, pressed && styles.pressed]}>
+      <View style={styles.rowText}>
+        <Text style={styles.rowTitle} numberOfLines={1}>
+          {session.name}
+        </Text>
+        <Text style={styles.rowMeta}>
+          {new Date(session.updatedAt).toLocaleDateString()} · {session.rollCount} rolls
+        </Text>
+      </View>
+      <SymbolView name="chevron.right" tintColor={colors.textMuted} size={14} />
+    </Pressable>
+  );
+}
+
+function format(value: number | null): string {
+  return value == null ? '—' : value.toFixed(2);
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xxl,
+  },
+  screenTitle: {
+    color: colors.text,
+    fontSize: 34,
+    fontWeight: '700',
+    marginTop: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  hero: {
+    padding: spacing.xl,
+    gap: spacing.xs,
+  },
+  heroLavender: {
+    backgroundColor: colors.lavender,
+  },
+  heroCaption: {
+    color: colors.textOnAccent,
+    opacity: 0.7,
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  heroTitle: {
+    color: colors.text,
+    fontSize: 22,
+    fontWeight: '700',
+  },
+  heroNumber: {
+    color: colors.textOnAccent,
+    fontSize: 48,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  heroRow: {
+    flexDirection: 'row',
+    marginTop: spacing.lg,
+    gap: spacing.lg,
+  },
+  heroMetric: {
+    flex: 1,
+    gap: 2,
+  },
+  heroMetricValue: {
+    color: colors.textOnAccent,
+    fontSize: 20,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  actions: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginTop: spacing.xl,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    backgroundColor: colors.surface,
+  },
+  rowActive: {
+    borderWidth: 1.5,
+    borderColor: colors.lavender,
+  },
+  rowText: {
+    flex: 1,
+    gap: 2,
+  },
+  rowTitle: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: '600',
+  },
+  rowMeta: {
+    color: colors.textMuted,
+    fontSize: 13,
+  },
+  separator: {
+    height: spacing.sm,
+  },
+  pressed: {
+    opacity: 0.75,
+  },
+});
