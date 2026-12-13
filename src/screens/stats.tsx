@@ -4,7 +4,6 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { NumberDistribution } from '@/components/stats/number-distribution';
-import { RingChart } from '@/components/stats/ring-chart';
 import { probableStatusColor } from '@/components/stats/probable-colors';
 import { RunningSrrChart } from '@/components/stats/running-srr-chart';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -14,7 +13,6 @@ import { SectionHeader } from '@/components/ui/section-header';
 import { StatTile } from '@/components/ui/stat-tile';
 import { SurfaceCard } from '@/components/ui/surface-card';
 import {
-  BLOCK_SIZE,
   compareToProbable,
   PROBABLE_BSR,
   PROBABLE_SRR,
@@ -59,8 +57,6 @@ export default function StatsScreen() {
     );
   }
 
-  const blockProgress = (stats.rollCount % BLOCK_SIZE) / BLOCK_SIZE;
-  const blockEnd = stats.rollCount + stats.rollsToNextBlock;
   const hasSevens = stats.sevenCount > 0;
   const srrColor = probableStatusColor(compareToProbable(stats.srr, PROBABLE_SRR, stats.rollCount));
   const bsrColor = probableStatusColor(compareToProbable(stats.bsr, PROBABLE_BSR, stats.rollCount));
@@ -90,22 +86,6 @@ export default function StatsScreen() {
             info="BSR is box-number rolls (4, 5, 6, 8, 9, 10) ÷ sevens."
           />
         </View>
-
-        <SectionHeader title="36-roll block" />
-        <SurfaceCard style={styles.blockCard}>
-          <RingChart
-            progress={blockProgress}
-            size={112}
-            strokeWidth={10}
-            color={colors.peach}
-            centerLabel={String(stats.rollsToNextBlock)}
-            centerCaption="to go"
-          />
-          <View style={styles.blockText}>
-            <Text style={styles.blockTitle}>{stats.rollCount % BLOCK_SIZE} of {BLOCK_SIZE} rolled</Text>
-            <Text style={styles.blockBody}>The current block ends at roll {blockEnd}.</Text>
-          </View>
-        </SurfaceCard>
 
         <SectionHeader title="Running SRR" />
         <SurfaceCard>
@@ -159,24 +139,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.md,
     marginTop: spacing.lg,
-  },
-  blockCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-  },
-  blockText: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  blockTitle: {
-    color: colors.text,
-    fontSize: 17,
-    fontWeight: '600',
-  },
-  blockBody: {
-    color: colors.textMuted,
-    fontSize: 14,
   },
   probable: {
     color: colors.textMuted,

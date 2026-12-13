@@ -175,7 +175,6 @@ export const BONETRACKER_STATS: RollStats = {
   boxCount: 88,
   srr: 5.461538461538462,
   bsr: 3.3846153846153846,
-  rollsToNextBlock: 2,
 };
 
 /** Left-face lookup keyed by `${top}${front}`, from "Roll Data" B43:C66. */

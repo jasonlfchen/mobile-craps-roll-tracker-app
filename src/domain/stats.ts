@@ -4,8 +4,6 @@ export type RollTotals = readonly number[];
 /** Box numbers counted in BSR, matching TossStats!D25 (4, 5, 6, 8, 9, 10). */
 export const BOX_NUMBERS: readonly number[] = [4, 5, 6, 8, 9, 10];
 
-export const BLOCK_SIZE = 36;
-
 /** Probable SRR and BSR from the BoneTracker sheet, Roll Data!Z4 and Z6 (36 ÷ 6 and 24 ÷ 6). */
 export const PROBABLE_SRR = 6;
 export const PROBABLE_BSR = 4;
@@ -41,8 +39,6 @@ export type RollStats = {
   srr: number | null;
   /** Box-number-to-sevens ratio: box-number rolls / sevens. Null until a seven is rolled. */
   bsr: number | null;
-  /** Rolls left until the next 36-roll block completes (sheet Roll Data!X1). */
-  rollsToNextBlock: number;
 };
 
 export function computeRollStats(totals: RollTotals): RollStats {
@@ -59,13 +55,7 @@ export function computeRollStats(totals: RollTotals): RollStats {
     boxCount,
     srr: sevenCount > 0 ? rollCount / sevenCount : null,
     bsr: sevenCount > 0 ? boxCount / sevenCount : null,
-    rollsToNextBlock: rollsToNextBlock(rollCount),
   };
-}
-
-export function rollsToNextBlock(rollCount: number): number {
-  const nextBlockEnd = (Math.floor(rollCount / BLOCK_SIZE) + 1) * BLOCK_SIZE;
-  return nextBlockEnd - rollCount;
 }
 
 /** Running SRR after each roll; null entries while no seven has appeared yet. Feeds the Running SRR chart. */
