@@ -6,8 +6,13 @@ import { colors, radius, spacing } from '@/theme/tokens';
 
 export const DELETE_ICON_SIZE = 22;
 
-/** 0 while the row is closed, 1 once it starts to open. The button is only visible during a swipe. */
+/**
+ * 0 while the row is closed, 1 once it starts to open. The button is only visible during a swipe.
+ * Marked as a worklet because it is called from the useAnimatedStyle callback, which runs on the
+ * UI thread. Without the directive that call fails at runtime.
+ */
 export function deleteActionOpacity(progress: number): number {
+  'worklet';
   return progress === 0 ? 0 : 1;
 }
 

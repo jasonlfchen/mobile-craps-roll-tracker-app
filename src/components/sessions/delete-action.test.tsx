@@ -55,6 +55,15 @@ describe('deleteActionOpacity', () => {
     expect(deleteActionOpacity(0.01)).toBe(1);
     expect(deleteActionOpacity(1)).toBe(1);
   });
+
+  // Regression: deleteActionOpacity is called from the useAnimatedStyle callback, which runs on the
+  // UI thread. Without the 'worklet' directive the app crashes at runtime with "Tried to synchronously
+  // call a Remote Function". This mocked test can't run that thread, so it checks the marker the
+  // worklets Babel plugin adds to worklet functions.
+  test('is compiled as a worklet so it can run on the UI thread', () => {
+    const marker = (deleteActionOpacity as unknown as { __workletHash?: unknown }).__workletHash;
+    expect(typeof marker).toBe('number');
+  });
 });
 
 describe('DeleteAction', () => {
