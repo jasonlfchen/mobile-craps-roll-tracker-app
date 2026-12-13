@@ -1,6 +1,5 @@
 /**
  * Reference data taken from the BoneTracker 5.6.0 workbook
- * (docs/jc-03-12-25-BoneTracker_5.6.0.xlsm; not committed).
  *
  * Sources in the workbook:
  * - Dice set: "Roll Data" D7:E10 (top, facing, bottom, back for each die)
