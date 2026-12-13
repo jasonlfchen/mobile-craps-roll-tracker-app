@@ -1,5 +1,5 @@
 import { BONETRACKER_STATS, BONETRACKER_TOTALS } from './__fixtures__/bonetracker-rolls';
-import { compareToProbable, computeRollStats, PROBABLE_BSR, PROBABLE_SRR, rollsToNextBlock, runningSrr } from './stats';
+import { compareToProbable, computeRollStats, PROBABLE_BSR, PROBABLE_SRR, runningSrr } from './stats';
 
 describe('computeRollStats against the BoneTracker sheet', () => {
   const stats = computeRollStats(BONETRACKER_TOTALS);
@@ -17,10 +17,6 @@ describe('computeRollStats against the BoneTracker sheet', () => {
   test('BSR matches TossStats!D25 / D15', () => {
     expect(stats.bsr).toBeCloseTo(3.3846153846153846, 12);
   });
-
-  test('rollsToNextBlock matches Roll Data!W1 (142 rolls, next block at 144)', () => {
-    expect(stats.rollsToNextBlock).toBe(2);
-  });
 });
 
 describe('computeRollStats edge cases', () => {
@@ -31,7 +27,6 @@ describe('computeRollStats edge cases', () => {
       boxCount: 0,
       srr: null,
       bsr: null,
-      rollsToNextBlock: 36,
     });
   });
 
@@ -43,19 +38,6 @@ describe('computeRollStats edge cases', () => {
   test('a session with sevens computes SRR and BSR', () => {
     // 4 rolls, 2 sevens, 1 box number (4).
     expect(computeRollStats([7, 4, 7, 12])).toMatchObject({ srr: 2, bsr: 0.5 });
-  });
-});
-
-describe('rollsToNextBlock (36-roll blocks)', () => {
-  test.each([
-    [0, 36],
-    [1, 35],
-    [35, 1],
-    [36, 36],
-    [37, 35],
-    [142, 2],
-  ])('after %i rolls, %i rolls remain in the block', (rollCount, remaining) => {
-    expect(rollsToNextBlock(rollCount)).toBe(remaining);
   });
 });
 
