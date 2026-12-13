@@ -6,8 +6,6 @@ import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { DeleteAction } from '@/components/sessions/delete-action';
-import { SessionRow } from '@/components/sessions/session-row';
 import { EmptyState } from '@/components/ui/empty-state';
 import { RoundAction } from '@/components/ui/round-action';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -26,6 +24,9 @@ import {
 } from '@/domain/stats';
 import { useActiveSession } from '@/providers/active-session-provider';
 import { colors, spacing } from '@/theme/tokens';
+
+import { DeleteAction } from './delete-action';
+import { SessionRow } from './session-row';
 
 export default function SessionsScreen() {
   const router = useRouter();
