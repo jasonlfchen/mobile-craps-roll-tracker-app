@@ -108,7 +108,7 @@ export default function StatsScreen() {
         <SectionHeader title="Running SRR" />
         <SurfaceCard>
           {hasSevens ? (
-            <Sparkline values={srrSeries} width={320} height={96} />
+            <Sparkline values={srrSeries} height={96} />
           ) : (
             <Text style={styles.empty}>SRR appears after the first seven.</Text>
           )}
