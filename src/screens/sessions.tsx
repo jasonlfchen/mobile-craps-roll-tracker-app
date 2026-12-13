@@ -7,6 +7,7 @@ import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/R
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EmptyState } from '@/components/ui/empty-state';
+import { useDoubleTap } from '@/hooks/use-double-tap';
 import { RoundAction } from '@/components/ui/round-action';
 import { SectionHeader } from '@/components/ui/section-header';
 import { SurfaceCard } from '@/components/ui/surface-card';
@@ -37,10 +38,18 @@ export default function SessionsScreen() {
     }, [reloadSessions]),
   );
 
+  /** A single tap selects the session, and the hero card above updates to show it. */
+  const previewSession = (id: number) => {
+    selectSession(id);
+  };
+
+  /** Selecting and then opening the Roll screen. Used by a double tap and by the VoiceOver/TalkBack action. */
   const openSession = (id: number) => {
     selectSession(id);
     router.navigate('/roll');
   };
+
+  const handleTap = useDoubleTap(previewSession, openSession);
 
   const confirmDelete = (session: SessionSummary) => {
     Alert.alert('Delete session?', deleteSessionMessage(session.name, session.rollCount), [
@@ -89,6 +98,7 @@ export default function SessionsScreen() {
         />
       </View>
       <SectionHeader title="All sessions" />
+      <Text style={styles.hint}>Tap to preview · double-tap to roll</Text>
     </View>
   );
 
@@ -120,7 +130,8 @@ export default function SessionsScreen() {
           <SwipeableSessionRow
             session={item}
             active={item.id === activeSessionId}
-            onPress={() => openSession(item.id)}
+            onPress={() => handleTap(item.id)}
+            onOpen={() => openSession(item.id)}
             onDelete={() => confirmDelete(item)}
           />
         )}
@@ -195,11 +206,13 @@ function SwipeableSessionRow({
   session,
   active,
   onPress,
+  onOpen,
   onDelete,
 }: {
   session: SessionSummary;
   active: boolean;
   onPress: () => void;
+  onOpen: () => void;
   onDelete: () => void;
 }) {
   const swipeRef = useRef<SwipeableMethods>(null);
@@ -225,17 +238,33 @@ function SwipeableSessionRow({
           <Text style={styles.deleteLabel}>Delete</Text>
         </Pressable>
       )}>
-      <SessionRow session={session} active={active} onPress={onPress} />
+      <SessionRow session={session} active={active} onPress={onPress} onOpen={onOpen} />
     </Swipeable>
   );
 }
 
-function SessionRow({ session, active, onPress }: { session: SessionSummary; active: boolean; onPress: () => void }) {
+function SessionRow({
+  session,
+  active,
+  onPress,
+  onOpen,
+}: {
+  session: SessionSummary;
+  active: boolean;
+  onPress: () => void;
+  onOpen: () => void;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${session.name}, ${session.rollCount} rolls`}
+      accessibilityHint="Selects the session. Double tap quickly to open the roll screen."
       accessibilityState={{ selected: active }}
+      // A double tap is the screen-reader activation gesture, so this action gives those users the roll screen too.
+      accessibilityActions={[{ name: 'open', label: 'Open roll screen' }]}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'open') onOpen();
+      }}
       onPress={onPress}
       style={({ pressed }) => [styles.row, active && styles.rowActive, pressed && styles.pressed]}>
       <View style={styles.rowText}>
@@ -348,6 +377,12 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: spacing.sm,
+  },
+  hint: {
+    color: colors.textMuted,
+    fontSize: 13,
+    marginBottom: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
   deleteAction: {
     justifyContent: 'center',
