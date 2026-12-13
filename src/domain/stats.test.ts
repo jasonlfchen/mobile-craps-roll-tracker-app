@@ -1,5 +1,5 @@
 import { BONETRACKER_STATS, BONETRACKER_TOTALS } from './__fixtures__/bonetracker-rolls';
-import { computeRollStats, rollsToNextBlock, runningSrr } from './stats';
+import { compareToProbable, computeRollStats, PROBABLE_BSR, PROBABLE_SRR, rollsToNextBlock, runningSrr } from './stats';
 
 describe('computeRollStats against the BoneTracker sheet', () => {
   const stats = computeRollStats(BONETRACKER_TOTALS);
@@ -76,5 +76,39 @@ describe('runningSrr', () => {
 
   test('is empty for no rolls', () => {
     expect(runningSrr([])).toEqual([]);
+  });
+});
+
+describe('compareToProbable', () => {
+  test('exactly 0.5 below the probable is below', () => {
+    expect(compareToProbable(5.5, 6, 100)).toBe('below');
+  });
+
+  test('exactly 0.5 above the probable is above', () => {
+    expect(compareToProbable(6.5, 6, 100)).toBe('above');
+  });
+
+  test('a gap under 0.5 keeps the color unchanged (on-par)', () => {
+    expect(compareToProbable(5.51, 6, 100)).toBe('on-par');
+    expect(compareToProbable(6.49, 6, 100)).toBe('on-par');
+    expect(compareToProbable(6, 6, 100)).toBe('on-par');
+  });
+
+  test('with no seven yet, on-par until 7 rolls, then above', () => {
+    expect(compareToProbable(null, PROBABLE_SRR, 6)).toBe('on-par');
+    expect(compareToProbable(null, PROBABLE_SRR, 7)).toBe('above');
+    expect(compareToProbable(null, PROBABLE_BSR, 20)).toBe('above');
+  });
+
+  test('BoneTracker SRR (5.46) is below the probable 6', () => {
+    expect(compareToProbable(computeRollStats(BONETRACKER_TOTALS).srr, PROBABLE_SRR, BONETRACKER_TOTALS.length)).toBe(
+      'below',
+    );
+  });
+
+  test('BoneTracker BSR (3.38) is below the probable 4', () => {
+    expect(compareToProbable(computeRollStats(BONETRACKER_TOTALS).bsr, PROBABLE_BSR, BONETRACKER_TOTALS.length)).toBe(
+      'below',
+    );
   });
 });

@@ -10,7 +10,13 @@ import { RoundAction } from '@/components/ui/round-action';
 import { SectionHeader } from '@/components/ui/section-header';
 import { StatTile } from '@/components/ui/stat-tile';
 import { SurfaceCard } from '@/components/ui/surface-card';
-import { BLOCK_SIZE } from '@/domain/stats';
+import {
+  BLOCK_SIZE,
+  compareToProbable,
+  PROBABLE_BSR,
+  PROBABLE_SRR,
+  type ProbableStatus,
+} from '@/domain/stats';
 import { useSession, useSessionRolls } from '@/hooks/use-session';
 import { useSessionAnalysis } from '@/hooks/use-session-analysis';
 import { useActiveSession } from '@/providers/active-session-provider';
@@ -54,6 +60,8 @@ export default function StatsScreen() {
   const blockProgress = (stats.rollCount % BLOCK_SIZE) / BLOCK_SIZE;
   const blockEnd = stats.rollCount + stats.rollsToNextBlock;
   const hasSevens = stats.sevenCount > 0;
+  const srrColor = statusColor(compareToProbable(stats.srr, PROBABLE_SRR, stats.rollCount));
+  const bsrColor = statusColor(compareToProbable(stats.bsr, PROBABLE_BSR, stats.rollCount));
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -68,11 +76,15 @@ export default function StatsScreen() {
             value={stats.srr == null ? '—' : stats.srr.toFixed(2)}
             unit="rolls per 7"
             info="SRR is rolls ÷ sevens."
+            accent={srrColor}
+            footer={<Text style={styles.probable}>Probable {PROBABLE_SRR.toFixed(2)}</Text>}
           />
           <StatTile
             label="BSR"
             value={stats.bsr == null ? '—' : stats.bsr.toFixed(2)}
             unit="box per 7"
+            accent={bsrColor}
+            footer={<Text style={styles.probable}>Probable {PROBABLE_BSR.toFixed(2)}</Text>}
             info="BSR is box-number rolls (4, 5, 6, 8, 9, 10) ÷ sevens."
           />
         </View>
@@ -104,6 +116,18 @@ export default function StatsScreen() {
       </ScrollView>
     </SafeAreaView>
   );
+}
+
+/** Red below the probable, green above it, and the normal text color when on par. */
+function statusColor(status: ProbableStatus): string {
+  switch (status) {
+    case 'below':
+      return colors.danger;
+    case 'above':
+      return colors.success;
+    case 'on-par':
+      return colors.text;
+  }
 }
 
 const styles = StyleSheet.create({
@@ -149,6 +173,10 @@ const styles = StyleSheet.create({
   blockBody: {
     color: colors.textMuted,
     fontSize: 14,
+  },
+  probable: {
+    color: colors.textMuted,
+    fontSize: 13,
   },
   empty: {
     color: colors.textMuted,

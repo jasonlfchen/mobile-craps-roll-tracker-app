@@ -18,6 +18,9 @@ export const colors = {
   sky: '#BFE3F2',
   danger: '#FF6B6B',
   success: '#7CE0A8',
+  /** Darker red and green for text on the light lavender card. */
+  dangerDeep: '#B71C1C',
+  successDeep: '#1B5E20',
 } as const;
 
 export const spacing = {

@@ -15,6 +15,12 @@ import { deleteSession, type SessionSummary } from '@/db/sessions-repo';
 import { useSession, useSessionRolls } from '@/hooks/use-session';
 import { useSessionAnalysis } from '@/hooks/use-session-analysis';
 import { deleteSessionMessage } from '@/domain/session-delete';
+import {
+  compareToProbable,
+  PROBABLE_BSR,
+  PROBABLE_SRR,
+  type ProbableStatus,
+} from '@/domain/stats';
 import { useActiveSession } from '@/providers/active-session-provider';
 import { colors, radius, spacing } from '@/theme/tokens';
 
@@ -147,18 +153,38 @@ function ActiveSessionHero({ sessionId }: { sessionId: number | null }) {
       <Text style={styles.heroNumber}>{stats.rollCount}</Text>
       <Text style={styles.heroCaption}>rolls</Text>
       <View style={styles.heroRow}>
-        <HeroMetric label="SRR" value={format(stats.srr)} />
-        <HeroMetric label="BSR" value={format(stats.bsr)} />
+        <HeroMetric
+          label="SRR"
+          value={format(stats.srr)}
+          color={heroStatusColor(compareToProbable(stats.srr, PROBABLE_SRR, stats.rollCount))}
+        />
+        <HeroMetric
+          label="BSR"
+          value={format(stats.bsr)}
+          color={heroStatusColor(compareToProbable(stats.bsr, PROBABLE_BSR, stats.rollCount))}
+        />
         <HeroMetric label="Sevens" value={String(stats.sevenCount)} />
       </View>
     </SurfaceCard>
   );
 }
 
-function HeroMetric({ label, value }: { label: string; value: string }) {
+/** Dark red below the probable, dark green above it, and the normal navy text when on par. */
+function heroStatusColor(status: ProbableStatus): string {
+  switch (status) {
+    case 'below':
+      return colors.dangerDeep;
+    case 'above':
+      return colors.successDeep;
+    case 'on-par':
+      return colors.textOnAccent;
+  }
+}
+
+function HeroMetric({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
     <View style={styles.heroMetric}>
-      <Text style={styles.heroMetricValue}>{value}</Text>
+      <Text style={[styles.heroMetricValue, color ? { color } : null]}>{value}</Text>
       <Text style={styles.heroCaption}>{label}</Text>
     </View>
   );
