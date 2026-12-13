@@ -4,6 +4,7 @@ import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EmptyState } from '@/components/ui/empty-state';
@@ -221,25 +222,50 @@ function SwipeableSessionRow({
       ref={swipeRef}
       overshootRight={false}
       rightThreshold={40}
-      renderRightActions={() => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Delete ${session.name}`}
-          style={({ pressed }) => [styles.deleteAction, pressed && styles.pressed]}
+      renderRightActions={(progress) => (
+        <DeleteAction
+          progress={progress}
+          sessionName={session.name}
           onPress={() => {
             swipeRef.current?.close();
             onDelete();
-          }}>
-          <SymbolView
-            name={{ ios: 'trash', android: 'delete', web: 'delete' }}
-            tintColor={colors.text}
-            size={22}
-          />
-          <Text style={styles.deleteLabel}>Delete</Text>
-        </Pressable>
+          }}
+        />
       )}>
       <SessionRow session={session} active={active} onPress={onPress} onOpen={onOpen} />
     </Swipeable>
+  );
+}
+
+/**
+ * The Delete button sits behind the row. It is fully transparent while the row is closed, so
+ * it only shows once the user starts swiping, even briefly during a tap.
+ */
+function DeleteAction({
+  progress,
+  sessionName,
+  onPress,
+}: {
+  progress: SharedValue<number>;
+  sessionName: string;
+  onPress: () => void;
+}) {
+  const visibility = useAnimatedStyle(() => ({ opacity: progress.value === 0 ? 0 : 1 }));
+  return (
+    <Animated.View style={visibility}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Delete ${sessionName}`}
+        style={({ pressed }) => [styles.deleteAction, pressed && styles.pressed]}
+        onPress={onPress}>
+        <SymbolView
+          name={{ ios: 'trash', android: 'delete', web: 'delete' }}
+          tintColor={colors.text}
+          size={22}
+        />
+        <Text style={styles.deleteLabel}>Delete</Text>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -266,7 +292,7 @@ function SessionRow({
         if (event.nativeEvent.actionName === 'open') onOpen();
       }}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, active && styles.rowActive, pressed && styles.pressed]}>
+      style={({ pressed }) => [styles.row, active && styles.rowActive, pressed && styles.rowPressed]}>
       <View style={styles.rowText}>
         <Text style={styles.rowTitle} numberOfLines={1}>
           {session.name}
@@ -361,6 +387,10 @@ const styles = StyleSheet.create({
   rowActive: {
     borderWidth: 1.5,
     borderColor: colors.lavender,
+  },
+  // Opaque highlight while pressed. Fading the row would let the Delete button behind it show through.
+  rowPressed: {
+    backgroundColor: colors.surfaceRaised,
   },
   rowText: {
     flex: 1,
