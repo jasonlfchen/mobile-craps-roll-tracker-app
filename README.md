@@ -6,17 +6,19 @@ A mobile and web app for logging dice rolls and reviewing the results. You set u
 
 ## Features
 
-- **Sessions**: create a session with a name, notes and a dice set. The picker rejects impossible die orientations (same face twice, or opposite faces).
-- **Roll logging**: enter each roll with a six-face keypad, using die face artwork. Edit, delete or undo rolls from the roll history.
-- **Stats**: per-roll analysis (axis zone, pitch P/S/X, double pitch, hard ways), box-number hits, running SRR, and progress through 36-roll blocks, with a ring chart and sparkline.
+- **Sessions**: create a session with a name, notes and a dice set. Set the dice by hand, or pick one of ten common setups from the Presets dropdown (Hardways, 3V, 2V, Crossed, Straight and Parallel 6s, All 7). The picker rejects impossible die orientations (same face twice, or opposite faces).
+- **Choosing a session**: tap a session to preview its summary at the top of the Sessions tab. Double-tap it to open the Roll tab, or swipe it left to delete it.
+- **Roll logging**: enter each roll with a six-face keypad, using die face artwork. Edit, delete or undo rolls from the roll history. Each roll shows its axis zone, pitch (P/S/X), double pitch and hard ways.
+- **Stats**: summary tiles for roll count, SRR and BSR, coloured against the probable values. A running SRR chart, and a number distribution table that compares tossed and probable counts for each total with a 2 standard deviation range.
+- **Collapsible sections**: tap a Stats section header to hide or show that section. The choice is remembered on the device.
 - **Live updates**: the Sessions summary, Roll tab and Stats tab refresh as soon as a roll is added, edited or removed.
-- **Offline storage**: sessions and rolls are kept in a local SQLite database with versioned migrations. There is no backend.
+- **Offline storage**: sessions and rolls are kept in a local SQLite database with versioned migrations. Display preferences are kept with `expo-sqlite`'s key-value store. There is no backend.
 
 ## Tech stack
 
 - Expo SDK 58 and React Native 0.88 with React 19
 - Expo Router (file-based routes in `src/app`)
-- `expo-sqlite`, `expo-image`, `react-native-svg`, `react-native-reanimated`
+- `expo-sqlite`, `expo-image`, `@expo/ui` (the presets dropdown), `react-native-gesture-handler` (swipe to delete), `react-native-reanimated`, `react-native-svg`
 - React Compiler and typed routes enabled
 - TypeScript, ESLint (`expo lint`) and Jest (`jest-expo`)
 
@@ -27,7 +29,7 @@ npm install
 npm start          # or: npm run web / npm run ios / npm run android
 ```
 
-Native modules mean the app needs a development build (`npx expo run:ios` or `npx expo run:android`) rather than Expo Go.
+The app has run in Expo Go on Android (SDK 58), but not every feature has been tested there. A development build (`npx expo run:ios` or `npx expo run:android`) is the reliable way to run the whole app.
 
 - **Web:** `npm run web`. `metro.config.js` sets the cross-origin isolation headers and `.wasm` asset support that `expo-sqlite` needs on the web.
 - **Android:** requires the Android SDK with an emulator or device, and JDK 17. The first `npx expo run:android` generates the `android/` folder and takes several minutes.
@@ -47,15 +49,19 @@ Native modules mean the app needs a development build (`npx expo run:ios` or `np
 
 ```
 src/
-  app/          Routes: tabs (sessions, roll, stats), new-session, root layout
-  domain/       Pure dice, dice-set, roll and stats logic, with tests (no React)
-  db/           SQLite migrations, repositories and change notifications
-  components/   dice/ (die faces, keypad, picker), stats/ (ring chart, sparkline), ui/ (shared)
-  hooks/        Data hooks (sessions, analysis, DB queries)
+  app/          Routes only: tabs (sessions, roll, stats), new-session, root layout
+  screens/      One screen per route (sessions/ also holds its row and delete action)
+  components/   dice/ (die faces, keypad, pickers), stats/ (running SRR chart, number distribution), ui/ (shared)
+  hooks/        Data and UI hooks (sessions, analysis, DB queries, collapsed sections, double tap)
   providers/    Active-session provider
+  domain/       Pure dice, dice-set, presets, roll and stats logic (no React)
+  db/           SQLite migrations, repositories and change notifications
   theme/        Colour and spacing tokens
-assets/images/dice/   Die face artwork (1–6)
+  testUtils/    Shared test helpers
+  __mocks__/    Jest mocks for third-party libraries
 ```
+
+Tests sit beside the code they cover (`*.test.ts` and `*.test.tsx`).
 
 ## License
 
