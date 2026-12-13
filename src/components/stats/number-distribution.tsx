@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, type TextProps, View } from 'react-native';
 
 import { SurfaceCard } from '@/components/ui/surface-card';
 import { numberStatLabel, totalsLabel } from '@/components/stats/number-stat-label';
@@ -23,11 +23,11 @@ export function NumberDistribution({ stats, rollCount }: NumberDistributionProps
           style={[styles.row, styles.headerRow]}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants">
-          <Text style={[styles.cell, styles.headerText, styles.numberCol]}>#</Text>
-          <Text style={[styles.cell, styles.headerText, styles.tossedCol]}>Tossed</Text>
-          <Text style={[styles.cell, styles.headerText, styles.probableCol]}>Probable</Text>
-          <Text style={[styles.cell, styles.headerText, styles.diffCol]}>Diff</Text>
-          <Text style={[styles.cell, styles.headerText, styles.rangeCol]}>{`${STANDARD_DEVIATIONS} SD range`}</Text>
+          <FitText style={[styles.cell, styles.headerText, styles.numberCol]}>#</FitText>
+          <FitText style={[styles.cell, styles.headerText, styles.tossedCol]}>Tossed</FitText>
+          <FitText style={[styles.cell, styles.headerText, styles.probableCol]}>Probable</FitText>
+          <FitText style={[styles.cell, styles.headerText, styles.diffCol]}>Diff</FitText>
+          <FitText style={[styles.cell, styles.headerText, styles.rangeCol]}>{`${STANDARD_DEVIATIONS} SD range`}</FitText>
         </View>
 
         {stats.map((stat) => (
@@ -35,11 +35,11 @@ export function NumberDistribution({ stats, rollCount }: NumberDistributionProps
         ))}
 
         <View style={[styles.row, styles.totalsRow]} accessible accessibilityRole="text" accessibilityLabel={totalsLabel(rollCount)}>
-          <Text style={[styles.cell, styles.totalText, styles.numberCol]}>Total</Text>
-          <Text style={[styles.cell, styles.totalText, styles.tossedCol]}>{String(rollCount)}</Text>
-          <Text style={[styles.cell, styles.totalText, styles.probableCol]}>{String(rollCount)}</Text>
-          <Text style={[styles.cell, styles.totalText, styles.diffCol]}>—</Text>
-          <Text style={[styles.cell, styles.totalText, styles.rangeCol]}>—</Text>
+          <FitText style={[styles.cell, styles.totalText, styles.numberCol]}>Total</FitText>
+          <FitText style={[styles.cell, styles.totalText, styles.tossedCol]}>{String(rollCount)}</FitText>
+          <FitText style={[styles.cell, styles.totalText, styles.probableCol]}>{String(rollCount)}</FitText>
+          <FitText style={[styles.cell, styles.totalText, styles.diffCol]}>—</FitText>
+          <FitText style={[styles.cell, styles.totalText, styles.rangeCol]}>—</FitText>
         </View>
       </SurfaceCard>
     </View>
@@ -57,16 +57,32 @@ function NumberRow({ stat }: { stat: NumberStat }) {
       accessible
       accessibilityRole="text"
       accessibilityLabel={numberStatLabel(stat)}>
-      <Text style={[styles.cell, styles.numberText, styles.numberCol]}>{String(stat.total)}</Text>
-      <Text style={[styles.cell, styles.tossedText, flagged && styles.flaggedText, styles.tossedCol]}>
+      <FitText style={[styles.cell, styles.numberText, styles.numberCol]}>{String(stat.total)}</FitText>
+      <FitText style={[styles.cell, styles.tossedText, flagged && styles.flaggedText, styles.tossedCol]}>
         {arrow ? `${arrow} ${stat.tossed}` : String(stat.tossed)}
-      </Text>
-      <Text style={[styles.cell, styles.bodyText, styles.probableCol]}>{stat.probable.toFixed(1)}</Text>
-      <Text style={[styles.cell, styles.bodyText, styles.diffCol]}>{diff}</Text>
-      <Text style={[styles.cell, styles.bodyText, styles.rangeCol]}>
+      </FitText>
+      <FitText style={[styles.cell, styles.bodyText, styles.probableCol]}>{stat.probable.toFixed(1)}</FitText>
+      <FitText style={[styles.cell, styles.bodyText, styles.diffCol]}>{diff}</FitText>
+      <FitText style={[styles.cell, styles.bodyText, styles.rangeCol]}>
         {`${stat.low.toFixed(1)}–${stat.high.toFixed(1)}`}
-      </Text>
+      </FitText>
     </View>
+  );
+}
+
+/**
+ * Text that never wraps: it stays on one line and shrinks its font to fit the column,
+ * down to 60% of its size, so every cell scales with the screen width.
+ */
+function FitText({ style, ...props }: TextProps) {
+  return (
+    <Text
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.6}
+      style={style}
+      {...props}
+    />
   );
 }
 
@@ -97,6 +113,8 @@ const styles = StyleSheet.create({
   },
   cell: {
     fontVariant: ['tabular-nums'],
+    textAlign: 'right',
+    minWidth: 0,
   },
   headerText: {
     color: colors.textMuted,
@@ -126,19 +144,20 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
+  // Proportional columns so the table always fills the card and shrinks with the screen.
   numberCol: {
-    width: 36,
+    flex: 0.7,
   },
   tossedCol: {
-    width: 66,
+    flex: 1.2,
   },
   probableCol: {
-    width: 66,
+    flex: 1.2,
   },
   diffCol: {
-    width: 56,
+    flex: 1.1,
   },
   rangeCol: {
-    flex: 1,
+    flex: 2.2,
   },
 });
