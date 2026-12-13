@@ -10,7 +10,7 @@ export type SessionAnalysis = {
   /** One analysis per roll, in roll order. Parallel to the `rolls` input. */
   rolls: (StoredRoll & RollAnalysis)[];
   stats: RollStats;
-  /** Running SRR after each roll, for the sparkline. */
+  /** Running SRR after each roll, for the Running SRR chart. */
   srrSeries: (number | null)[];
   /** Tossed vs probable counts for totals 2–12, with 2 SD bounds. */
   numberStats: NumberStat[];

@@ -68,7 +68,7 @@ export function rollsToNextBlock(rollCount: number): number {
   return nextBlockEnd - rollCount;
 }
 
-/** Running SRR after each roll; null entries while no seven has appeared yet. Feeds the sparkline. */
+/** Running SRR after each roll; null entries while no seven has appeared yet. Feeds the Running SRR chart. */
 export function runningSrr(totals: RollTotals): (number | null)[] {
   const series: (number | null)[] = [];
   let rolls = 0;

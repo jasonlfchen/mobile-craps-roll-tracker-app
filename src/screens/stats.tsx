@@ -5,7 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { NumberDistribution } from '@/components/stats/number-distribution';
 import { RingChart } from '@/components/stats/ring-chart';
-import { Sparkline } from '@/components/stats/sparkline';
+import { probableStatusColor } from '@/components/stats/probable-colors';
+import { RunningSrrChart } from '@/components/stats/running-srr-chart';
 import { EmptyState } from '@/components/ui/empty-state';
 import { InfoButton } from '@/components/ui/info-button';
 import { RoundAction } from '@/components/ui/round-action';
@@ -17,7 +18,6 @@ import {
   compareToProbable,
   PROBABLE_BSR,
   PROBABLE_SRR,
-  type ProbableStatus,
 } from '@/domain/stats';
 import { useSession, useSessionRolls } from '@/hooks/use-session';
 import { useSessionAnalysis } from '@/hooks/use-session-analysis';
@@ -62,8 +62,8 @@ export default function StatsScreen() {
   const blockProgress = (stats.rollCount % BLOCK_SIZE) / BLOCK_SIZE;
   const blockEnd = stats.rollCount + stats.rollsToNextBlock;
   const hasSevens = stats.sevenCount > 0;
-  const srrColor = statusColor(compareToProbable(stats.srr, PROBABLE_SRR, stats.rollCount));
-  const bsrColor = statusColor(compareToProbable(stats.bsr, PROBABLE_BSR, stats.rollCount));
+  const srrColor = probableStatusColor(compareToProbable(stats.srr, PROBABLE_SRR, stats.rollCount));
+  const bsrColor = probableStatusColor(compareToProbable(stats.bsr, PROBABLE_BSR, stats.rollCount));
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -110,7 +110,10 @@ export default function StatsScreen() {
         <SectionHeader title="Running SRR" />
         <SurfaceCard>
           {hasSevens ? (
-            <Sparkline values={srrSeries} height={96} />
+            <>
+              <Text style={styles.caption}>Rolls per seven, by roll number</Text>
+              <RunningSrrChart values={srrSeries} />
+            </>
           ) : (
             <Text style={styles.empty}>SRR appears after the first seven.</Text>
           )}
@@ -129,18 +132,6 @@ export default function StatsScreen() {
       </ScrollView>
     </SafeAreaView>
   );
-}
-
-/** Red below the probable, green above it, and the normal text color when on par. */
-function statusColor(status: ProbableStatus): string {
-  switch (status) {
-    case 'below':
-      return colors.danger;
-    case 'above':
-      return colors.success;
-    case 'on-par':
-      return colors.text;
-  }
 }
 
 const styles = StyleSheet.create({
@@ -190,6 +181,11 @@ const styles = StyleSheet.create({
   probable: {
     color: colors.textMuted,
     fontSize: 13,
+  },
+  caption: {
+    color: colors.textMuted,
+    fontSize: 13,
+    marginBottom: spacing.sm,
   },
   empty: {
     color: colors.textMuted,

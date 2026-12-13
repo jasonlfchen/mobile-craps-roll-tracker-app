@@ -8,7 +8,7 @@ type StatTileProps = {
   label: string;
   value: string;
   unit?: string;
-  /** Optional visual (ring, sparkline) rendered beneath the value. */
+  /** Optional visual (ring, chart) rendered beneath the value. */
   footer?: ReactNode;
   accent?: string;
   /** When set, an "i" button in the top-right corner shows this text in an alert. */
