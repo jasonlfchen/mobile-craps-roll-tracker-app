@@ -18,6 +18,7 @@ import {
   PROBABLE_SRR,
 } from '@/domain/stats';
 import { useSession, useSessionRolls } from '@/hooks/use-session';
+import { useCollapsedSections } from '@/hooks/use-collapsed-sections';
 import { useSessionAnalysis } from '@/hooks/use-session-analysis';
 import { useActiveSession } from '@/providers/active-session-provider';
 import { colors, spacing } from '@/theme/tokens';
@@ -28,6 +29,7 @@ export default function StatsScreen() {
   const session = useSession(activeSessionId);
   const rollState = useSessionRolls(activeSessionId);
   const { stats, srrSeries, numberStats } = useSessionAnalysis(session.data?.diceSet ?? null, rollState.rolls);
+  const { isCollapsed, toggle } = useCollapsedSections();
 
   if (activeSessionId == null && !session.loading) {
     return (
@@ -67,40 +69,51 @@ export default function StatsScreen() {
         <Text style={styles.title}>Stats</Text>
         <Text style={styles.subtitle}>{session.data?.name ?? ''}</Text>
 
-        <View style={styles.tiles}>
-          <StatTile label="Roll count" value={String(stats.rollCount)} />
-          <StatTile
-            label="SRR"
-            value={stats.srr == null ? '—' : stats.srr.toFixed(2)}
-            unit="rolls per 7"
-            info="SRR is rolls ÷ sevens."
-            accent={srrColor}
-            footer={<Text style={styles.probable}>Probable {PROBABLE_SRR.toFixed(2)}</Text>}
-          />
-          <StatTile
-            label="BSR"
-            value={stats.bsr == null ? '—' : stats.bsr.toFixed(2)}
-            unit="box per 7"
-            accent={bsrColor}
-            footer={<Text style={styles.probable}>Probable {PROBABLE_BSR.toFixed(2)}</Text>}
-            info="BSR is box-number rolls (4, 5, 6, 8, 9, 10) ÷ sevens."
-          />
-        </View>
+        <SectionHeader title="Summary" onToggle={() => toggle('summary')} collapsed={isCollapsed('summary')} />
+        {!isCollapsed('summary') && (
+          <View style={styles.tiles}>
+            <StatTile label="Roll count" value={String(stats.rollCount)} />
+            <StatTile
+              label="SRR"
+              value={stats.srr == null ? '—' : stats.srr.toFixed(2)}
+              unit="rolls per 7"
+              info="SRR is rolls ÷ sevens."
+              accent={srrColor}
+              footer={<Text style={styles.probable}>Probable {PROBABLE_SRR.toFixed(2)}</Text>}
+            />
+            <StatTile
+              label="BSR"
+              value={stats.bsr == null ? '—' : stats.bsr.toFixed(2)}
+              unit="box per 7"
+              accent={bsrColor}
+              footer={<Text style={styles.probable}>Probable {PROBABLE_BSR.toFixed(2)}</Text>}
+              info="BSR is box-number rolls (4, 5, 6, 8, 9, 10) ÷ sevens."
+            />
+          </View>
+        )}
 
-        <SectionHeader title="Running SRR" />
-        <SurfaceCard>
-          {hasSevens ? (
-            <>
-              <Text style={styles.caption}>Rolls per seven, by roll number</Text>
-              <RunningSrrChart values={srrSeries} />
-            </>
-          ) : (
-            <Text style={styles.empty}>SRR appears after the first seven.</Text>
-          )}
-        </SurfaceCard>
+        <SectionHeader
+          title="Running SRR"
+          onToggle={() => toggle('running-srr')}
+          collapsed={isCollapsed('running-srr')}
+        />
+        {!isCollapsed('running-srr') && (
+          <SurfaceCard>
+            {hasSevens ? (
+              <>
+                <Text style={styles.caption}>Rolls per seven, by roll number</Text>
+                <RunningSrrChart values={srrSeries} />
+              </>
+            ) : (
+              <Text style={styles.empty}>SRR appears after the first seven.</Text>
+            )}
+          </SurfaceCard>
+        )}
 
         <SectionHeader
           title="Number distribution"
+          onToggle={() => toggle('number-distribution')}
+          collapsed={isCollapsed('number-distribution')}
           trailing={
             <InfoButton
               label="Number distribution"
@@ -108,7 +121,9 @@ export default function StatsScreen() {
             />
           }
         />
-        <NumberDistribution stats={numberStats} rollCount={stats.rollCount} />
+        {!isCollapsed('number-distribution') && (
+          <NumberDistribution stats={numberStats} rollCount={stats.rollCount} />
+        )}
       </ScrollView>
     </SafeAreaView>
   );
