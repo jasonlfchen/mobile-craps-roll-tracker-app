@@ -1,21 +1,26 @@
 import { useFocusEffect, useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import { SymbolView } from 'expo-symbols';
-import { useCallback } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useRef } from 'react';
+import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { EmptyState } from '@/components/ui/empty-state';
 import { RoundAction } from '@/components/ui/round-action';
 import { SectionHeader } from '@/components/ui/section-header';
 import { SurfaceCard } from '@/components/ui/surface-card';
-import type { SessionSummary } from '@/db/sessions-repo';
+import { notifyDbChanged } from '@/db/change-events';
+import { deleteSession, type SessionSummary } from '@/db/sessions-repo';
 import { useSession, useSessionRolls } from '@/hooks/use-session';
 import { useSessionAnalysis } from '@/hooks/use-session-analysis';
+import { deleteSessionMessage } from '@/domain/session-delete';
 import { useActiveSession } from '@/providers/active-session-provider';
 import { colors, radius, spacing } from '@/theme/tokens';
 
 export default function SessionsScreen() {
   const router = useRouter();
+  const db = useSQLiteContext();
   const { sessions, sessionsLoading, sessionsError, reloadSessions, activeSessionId, selectSession } =
     useActiveSession();
 
@@ -29,6 +34,26 @@ export default function SessionsScreen() {
   const openSession = (id: number) => {
     selectSession(id);
     router.navigate('/roll');
+  };
+
+  const confirmDelete = (session: SessionSummary) => {
+    Alert.alert('Delete session?', deleteSessionMessage(session.name, session.rollCount), [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          deleteSession(db, session.id)
+            .then(() => {
+              notifyDbChanged();
+              reloadSessions();
+            })
+            .catch((err: unknown) =>
+              Alert.alert('Could not delete', err instanceof Error ? err.message : 'Unknown error'),
+            );
+        },
+      },
+    ]);
   };
 
   const header = (
@@ -86,10 +111,11 @@ export default function SessionsScreen() {
           )
         }
         renderItem={({ item }) => (
-          <SessionRow
+          <SwipeableSessionRow
             session={item}
             active={item.id === activeSessionId}
             onPress={() => openSession(item.id)}
+            onDelete={() => confirmDelete(item)}
           />
         )}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
@@ -135,6 +161,46 @@ function HeroMetric({ label, value }: { label: string; value: string }) {
       <Text style={styles.heroMetricValue}>{value}</Text>
       <Text style={styles.heroCaption}>{label}</Text>
     </View>
+  );
+}
+
+/** Swipe a session left to reveal Delete. The confirmation alert runs from `onDelete`. */
+function SwipeableSessionRow({
+  session,
+  active,
+  onPress,
+  onDelete,
+}: {
+  session: SessionSummary;
+  active: boolean;
+  onPress: () => void;
+  onDelete: () => void;
+}) {
+  const swipeRef = useRef<SwipeableMethods>(null);
+  return (
+    <Swipeable
+      ref={swipeRef}
+      overshootRight={false}
+      rightThreshold={40}
+      renderRightActions={() => (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Delete ${session.name}`}
+          style={({ pressed }) => [styles.deleteAction, pressed && styles.pressed]}
+          onPress={() => {
+            swipeRef.current?.close();
+            onDelete();
+          }}>
+          <SymbolView
+            name={{ ios: 'trash', android: 'delete', web: 'delete' }}
+            tintColor={colors.text}
+            size={22}
+          />
+          <Text style={styles.deleteLabel}>Delete</Text>
+        </Pressable>
+      )}>
+      <SessionRow session={session} active={active} onPress={onPress} />
+    </Swipeable>
   );
 }
 
@@ -256,6 +322,21 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: spacing.sm,
+  },
+  deleteAction: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.lg,
+    marginLeft: spacing.sm,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    backgroundColor: colors.danger,
+  },
+  deleteLabel: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '600',
   },
   pressed: {
     opacity: 0.75,
