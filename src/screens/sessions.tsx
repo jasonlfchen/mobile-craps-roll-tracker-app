@@ -2,18 +2,19 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useRef } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
-import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DeleteAction } from '@/components/sessions/delete-action';
+import { SessionRow } from '@/components/sessions/session-row';
 import { EmptyState } from '@/components/ui/empty-state';
-import { useDoubleTap } from '@/hooks/use-double-tap';
 import { RoundAction } from '@/components/ui/round-action';
 import { SectionHeader } from '@/components/ui/section-header';
 import { SurfaceCard } from '@/components/ui/surface-card';
 import { notifyDbChanged } from '@/db/change-events';
 import { deleteSession, type SessionSummary } from '@/db/sessions-repo';
+import { useDoubleTap } from '@/hooks/use-double-tap';
 import { useSession, useSessionRolls } from '@/hooks/use-session';
 import { useSessionAnalysis } from '@/hooks/use-session-analysis';
 import { deleteSessionMessage } from '@/domain/session-delete';
@@ -24,7 +25,7 @@ import {
   type ProbableStatus,
 } from '@/domain/stats';
 import { useActiveSession } from '@/providers/active-session-provider';
-import { colors, radius, spacing } from '@/theme/tokens';
+import { colors, spacing } from '@/theme/tokens';
 
 export default function SessionsScreen() {
   const router = useRouter();
@@ -237,75 +238,6 @@ function SwipeableSessionRow({
   );
 }
 
-/**
- * The Delete button sits behind the row. It is fully transparent while the row is closed, so
- * it only shows once the user starts swiping, even briefly during a tap.
- */
-function DeleteAction({
-  progress,
-  sessionName,
-  onPress,
-}: {
-  progress: SharedValue<number>;
-  sessionName: string;
-  onPress: () => void;
-}) {
-  const visibility = useAnimatedStyle(() => ({ opacity: progress.value === 0 ? 0 : 1 }));
-  return (
-    <Animated.View style={visibility}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Delete ${sessionName}`}
-        style={({ pressed }) => [styles.deleteAction, pressed && styles.pressed]}
-        onPress={onPress}>
-        <SymbolView
-          name={{ ios: 'trash', android: 'delete', web: 'delete' }}
-          tintColor={colors.text}
-          size={22}
-        />
-        <Text style={styles.deleteLabel}>Delete</Text>
-      </Pressable>
-    </Animated.View>
-  );
-}
-
-function SessionRow({
-  session,
-  active,
-  onPress,
-  onOpen,
-}: {
-  session: SessionSummary;
-  active: boolean;
-  onPress: () => void;
-  onOpen: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${session.name}, ${session.rollCount} rolls`}
-      accessibilityHint="Selects the session. Double tap quickly to open the roll screen."
-      accessibilityState={{ selected: active }}
-      // A double tap is the screen-reader activation gesture, so this action gives those users the roll screen too.
-      accessibilityActions={[{ name: 'open', label: 'Open roll screen' }]}
-      onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === 'open') onOpen();
-      }}
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, active && styles.rowActive, pressed && styles.rowPressed]}>
-      <View style={styles.rowText}>
-        <Text style={styles.rowTitle} numberOfLines={1}>
-          {session.name}
-        </Text>
-        <Text style={styles.rowMeta}>
-          {new Date(session.updatedAt).toLocaleDateString()} · {session.rollCount} rolls
-        </Text>
-      </View>
-      <SymbolView name="chevron.right" tintColor={colors.textMuted} size={14} />
-    </Pressable>
-  );
-}
-
 function format(value: number | null): string {
   return value == null ? '—' : value.toFixed(2);
 }
@@ -375,36 +307,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     marginTop: spacing.xl,
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.lg,
-    borderRadius: radius.md,
-    borderCurve: 'continuous',
-    backgroundColor: colors.surface,
-  },
-  rowActive: {
-    borderWidth: 1.5,
-    borderColor: colors.lavender,
-  },
-  // Opaque highlight while pressed. Fading the row would let the Delete button behind it show through.
-  rowPressed: {
-    backgroundColor: colors.surfaceRaised,
-  },
-  rowText: {
-    flex: 1,
-    gap: 2,
-  },
-  rowTitle: {
-    color: colors.text,
-    fontSize: 17,
-    fontWeight: '600',
-  },
-  rowMeta: {
-    color: colors.textMuted,
-    fontSize: 13,
-  },
   separator: {
     height: spacing.sm,
   },
@@ -413,23 +315,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginBottom: spacing.md,
     paddingHorizontal: spacing.lg,
-  },
-  deleteAction: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.lg,
-    marginLeft: spacing.sm,
-    borderRadius: radius.md,
-    borderCurve: 'continuous',
-    backgroundColor: colors.danger,
-  },
-  deleteLabel: {
-    color: colors.text,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  pressed: {
-    opacity: 0.75,
   },
 });
