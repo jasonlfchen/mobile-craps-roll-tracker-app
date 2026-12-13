@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SymbolView } from 'expo-symbols';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { InfoButton } from '@/components/ui/info-button';
 import { colors, radius, spacing } from '@/theme/tokens';
 
 type StatTileProps = {
@@ -19,21 +19,7 @@ type StatTileProps = {
 export function StatTile({ label, value, unit, footer, accent = colors.text, info }: StatTileProps) {
   return (
     <View style={styles.tile} accessibilityRole="summary" accessibilityLabel={`${label} ${value}${unit ? ` ${unit}` : ''}`}>
-      {info ? (
-        <Pressable
-          style={({ pressed }) => [styles.infoButton, pressed && styles.pressed]}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel={`About ${label}`}
-          onPress={() => Alert.alert(label, info)}
-        >
-          <SymbolView
-            name={{ ios: 'info.circle', android: 'info', web: 'info' }}
-            tintColor={colors.textMuted}
-            size={16}
-          />
-        </Pressable>
-      ) : null}
+      {info ? <InfoButton label={label} info={info} style={styles.infoButton} /> : null}
       <Text style={styles.label}>{label}</Text>
       <View style={styles.valueRow}>
         <Text selectable style={[styles.value, { color: accent }]}>
@@ -84,8 +70,5 @@ const styles = StyleSheet.create({
     top: spacing.sm,
     right: spacing.sm,
     zIndex: 1,
-  },
-  pressed: {
-    opacity: 0.6,
   },
 });

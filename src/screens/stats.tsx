@@ -3,9 +3,11 @@ import { SymbolView } from 'expo-symbols';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { NumberDistribution } from '@/components/stats/number-distribution';
 import { RingChart } from '@/components/stats/ring-chart';
 import { Sparkline } from '@/components/stats/sparkline';
 import { EmptyState } from '@/components/ui/empty-state';
+import { InfoButton } from '@/components/ui/info-button';
 import { RoundAction } from '@/components/ui/round-action';
 import { SectionHeader } from '@/components/ui/section-header';
 import { StatTile } from '@/components/ui/stat-tile';
@@ -27,7 +29,7 @@ export default function StatsScreen() {
   const { activeSessionId } = useActiveSession();
   const session = useSession(activeSessionId);
   const rollState = useSessionRolls(activeSessionId);
-  const { stats, srrSeries } = useSessionAnalysis(session.data?.diceSet ?? null, rollState.rolls);
+  const { stats, srrSeries, numberStats } = useSessionAnalysis(session.data?.diceSet ?? null, rollState.rolls);
 
   if (activeSessionId == null && !session.loading) {
     return (
@@ -113,6 +115,17 @@ export default function StatsScreen() {
             <Text style={styles.empty}>SRR appears after the first seven.</Text>
           )}
         </SurfaceCard>
+
+        <SectionHeader
+          title="Number distribution"
+          trailing={
+            <InfoButton
+              label="Number distribution"
+              info="Probable = rolls × ways ÷ 36. Range = probable ± 2 standard deviations. ▲ above, ▼ below the range."
+            />
+          }
+        />
+        <NumberDistribution stats={numberStats} rollCount={stats.rollCount} />
       </ScrollView>
     </SafeAreaView>
   );
