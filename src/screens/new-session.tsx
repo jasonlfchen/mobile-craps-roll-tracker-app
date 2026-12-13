@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { DiceSetPicker, type OrientationDraft } from '@/components/dice/dice-set-picker';
+import { CUSTOM_PRESET, PresetPicker } from '@/components/dice/preset-picker';
 import { notifyDbChanged } from '@/db/change-events';
 import { createSession } from '@/db/sessions-repo';
+import { findPreset } from '@/domain/dice-presets';
 import { validateOrientation, type DiceSet } from '@/domain/dice-set';
 import { useActiveSession } from '@/providers/active-session-provider';
 import { colors, radius, spacing } from '@/theme/tokens';
@@ -27,12 +29,32 @@ export default function NewSessionScreen() {
   const [notes, setNotes] = useState('');
   const [left, setLeft] = useState<OrientationDraft>(EMPTY_DRAFT);
   const [right, setRight] = useState<OrientationDraft>(EMPTY_DRAFT);
+  const [presetId, setPresetId] = useState(CUSTOM_PRESET);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const leftDie = toOrientation(left);
   const rightDie = toOrientation(right);
   const canSave = name.trim().length > 0 && leftDie != null && rightDie != null && !saving;
+
+  /** Choosing a preset fills both dice. "Custom" leaves the dice as they are. */
+  const choosePreset = (id: string) => {
+    setPresetId(id);
+    const preset = findPreset(id);
+    if (!preset) return;
+    setLeft({ top: preset.diceSet.leftDie.top, front: preset.diceSet.leftDie.front });
+    setRight({ top: preset.diceSet.rightDie.top, front: preset.diceSet.rightDie.front });
+  };
+
+  /** Setting a die by hand means the dropdown no longer describes the dice, so it reverts to Custom. */
+  const changeLeft = (next: OrientationDraft) => {
+    setLeft(next);
+    setPresetId(CUSTOM_PRESET);
+  };
+  const changeRight = (next: OrientationDraft) => {
+    setRight(next);
+    setPresetId(CUSTOM_PRESET);
+  };
 
   const save = async () => {
     if (!leftDie || !rightDie) return;
@@ -84,8 +106,12 @@ export default function NewSessionScreen() {
         />
       </Field>
 
-      <DiceSetPicker label="Left die" value={left} onChange={setLeft} tone="lavender" />
-      <DiceSetPicker label="Right die" value={right} onChange={setRight} tone="peach" />
+      <Field label="Presets">
+        <PresetPicker value={presetId} onChange={choosePreset} />
+      </Field>
+
+      <DiceSetPicker label="Left die" value={left} onChange={changeLeft} tone="lavender" />
+      <DiceSetPicker label="Right die" value={right} onChange={changeRight} tone="peach" />
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
