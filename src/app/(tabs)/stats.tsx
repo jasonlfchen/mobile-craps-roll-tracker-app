@@ -63,8 +63,18 @@ export default function StatsScreen() {
 
         <View style={styles.tiles}>
           <StatTile label="Roll count" value={String(stats.rollCount)} />
-          <StatTile label="SRR" value={stats.srr == null ? '—' : stats.srr.toFixed(2)} unit="rolls per 7" />
-          <StatTile label="BSR" value={stats.bsr == null ? '—' : stats.bsr.toFixed(2)} unit="box per 7" />
+          <StatTile
+            label="SRR"
+            value={stats.srr == null ? '—' : stats.srr.toFixed(2)}
+            unit="rolls per 7"
+            info="SRR is rolls ÷ sevens."
+          />
+          <StatTile
+            label="BSR"
+            value={stats.bsr == null ? '—' : stats.bsr.toFixed(2)}
+            unit="box per 7"
+            info="BSR is box-number rolls (4, 5, 6, 8, 9, 10) ÷ sevens."
+          />
         </View>
 
         <SectionHeader title="36-roll block" />
@@ -91,10 +101,6 @@ export default function StatsScreen() {
             <Text style={styles.empty}>SRR appears after the first seven.</Text>
           )}
         </SurfaceCard>
-
-        <Text style={styles.footnote}>
-          SRR is rolls ÷ sevens. BSR is box-number rolls (4, 5, 6, 8, 9, 10) ÷ sevens. Both match the BoneTracker sheet.
-        </Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -149,11 +155,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     textAlign: 'center',
     paddingVertical: spacing.xl,
-  },
-  footnote: {
-    color: colors.textMuted,
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: spacing.xl,
   },
 });

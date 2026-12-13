@@ -106,7 +106,7 @@ function ActiveSessionHero({ sessionId }: { sessionId: number | null }) {
   if (sessionId == null) {
     return (
       <SurfaceCard style={styles.hero}>
-        <Text style={styles.heroCaption}>No active session</Text>
+        <Text style={styles.heroCaptionEmpty}>No active session</Text>
         <Text style={styles.heroTitle}>Create one to begin rolling</Text>
       </SurfaceCard>
     );
@@ -189,6 +189,11 @@ const styles = StyleSheet.create({
   heroCaption: {
     color: colors.textOnAccent,
     opacity: 0.7,
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  heroCaptionEmpty: {
+    color: colors.textMuted,
     fontSize: 14,
     fontWeight: '500',
   },
