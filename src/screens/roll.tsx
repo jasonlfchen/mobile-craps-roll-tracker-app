@@ -176,10 +176,18 @@ export default function RollScreen() {
             {editing ? (
               <View style={styles.editBar}>
                 <Text style={styles.editText}>Editing roll {editing.seq}</Text>
-                <Pressable onPress={() => confirmDelete(editing)} accessibilityRole="button" style={styles.editAction}>
+                <Pressable
+                  onPress={() => confirmDelete(editing)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Delete roll"
+                  style={styles.editAction}>
                   <Text style={[styles.editActionText, { color: colors.danger }]}>Delete</Text>
                 </Pressable>
-                <Pressable onPress={() => setEditingId(null)} accessibilityRole="button" style={styles.editAction}>
+                <Pressable
+                  onPress={() => setEditingId(null)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Done editing"
+                  style={styles.editAction}>
                   <Text style={styles.editActionText}>Done</Text>
                 </Pressable>
               </View>
