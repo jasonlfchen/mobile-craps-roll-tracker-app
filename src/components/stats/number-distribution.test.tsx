@@ -1,8 +1,8 @@
-import { act } from 'react';
-import { createRoot, type Root } from 'test-renderer';
+import type { Root } from 'test-renderer';
 
 import { BONETRACKER_TOTALS } from '@/domain/__fixtures__/bonetracker-rolls';
 import { computeNumberStats } from '@/domain/number-stats';
+import { renderElement } from '@/testUtils';
 
 import { numberStatLabel, totalsLabel } from './number-stat-label';
 import { NumberDistribution } from './number-distribution';
@@ -13,12 +13,8 @@ const LABEL = 'Number distribution, rolled counts against probable counts';
 /** Every 142-roll session of all sevens: 7 is far above its range and 2 is far below. */
 const ALL_SEVENS = computeNumberStats(Array(ROLLS).fill(7));
 
-async function renderTable(stats = ALL_SEVENS, rollCount = ROLLS): Promise<Root> {
-  const renderer = createRoot();
-  await act(async () => {
-    renderer.render(<NumberDistribution stats={stats} rollCount={rollCount} />);
-  });
-  return renderer;
+function renderTable(stats = ALL_SEVENS, rollCount = ROLLS): Promise<Root> {
+  return renderElement(<NumberDistribution stats={stats} rollCount={rollCount} />);
 }
 
 /** Elements that are individually reachable by a screen reader (accessible rows). */

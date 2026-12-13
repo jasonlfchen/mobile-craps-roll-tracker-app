@@ -1,25 +1,13 @@
-import { act } from 'react';
-import { createRoot } from 'test-renderer';
+import { renderHook } from '@/testUtils';
 
 import { useDoubleTap } from './use-double-tap';
 
 type Tap = (key: number) => void;
 
-/** Renders the hook into a probe component and returns the tap handler it produced. */
+/** Renders the hook and returns the tap handler it produced. */
 async function setup(onSingle: jest.Mock, onDouble: jest.Mock): Promise<Tap> {
-  let tap: Tap | undefined;
-  function Probe() {
-    tap = useDoubleTap<number>(onSingle, onDouble, 300);
-    return null;
-  }
-  const renderer = createRoot();
-  await act(async () => {
-    renderer.render(<Probe />);
-  });
-  return (key: number) => {
-    if (!tap) throw new Error('hook not rendered');
-    tap(key);
-  };
+  const { current } = await renderHook(() => useDoubleTap<number>(onSingle, onDouble, 300));
+  return (key: number) => current()(key);
 }
 
 describe('useDoubleTap', () => {

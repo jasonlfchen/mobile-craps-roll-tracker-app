@@ -1,41 +1,13 @@
 import Storage from 'expo-sqlite/kv-store';
 import { act } from 'react';
-import { createRoot, type Root } from 'test-renderer';
+
+import { renderHook } from '@/testUtils';
 
 import { COLLAPSED_SECTIONS_KEY, useCollapsedSections } from './use-collapsed-sections';
 
-jest.mock('expo-sqlite/kv-store', () => ({
-  __esModule: true,
-  default: {
-    getItemSync: jest.fn(),
-    setItemSync: jest.fn(),
-  },
-}));
-
+// expo-sqlite/kv-store is replaced by src/__mocks__/expo-sqlite/kv-store.ts.
 const getItemSync = Storage.getItemSync as jest.Mock;
 const setItemSync = Storage.setItemSync as jest.Mock;
-
-type Hook = ReturnType<typeof useCollapsedSections>;
-
-/** Renders the hook into a probe component and hands back the latest value. */
-async function renderHook(): Promise<{ current: () => Hook; renderer: Root }> {
-  let latest: Hook | undefined;
-  function Probe() {
-    latest = useCollapsedSections();
-    return null;
-  }
-  const renderer = createRoot();
-  await act(async () => {
-    renderer.render(<Probe />);
-  });
-  return {
-    current: () => {
-      if (!latest) throw new Error('hook not rendered');
-      return latest;
-    },
-    renderer,
-  };
-}
 
 describe('useCollapsedSections', () => {
   beforeEach(() => {
@@ -45,7 +17,7 @@ describe('useCollapsedSections', () => {
 
   test('starts from the saved collapsed sections', async () => {
     getItemSync.mockReturnValue('["running-srr"]');
-    const { current } = await renderHook();
+    const { current } = await renderHook(() => useCollapsedSections());
     expect(getItemSync).toHaveBeenCalledWith(COLLAPSED_SECTIONS_KEY);
     expect(current().isCollapsed('running-srr')).toBe(true);
     expect(current().isCollapsed('summary')).toBe(false);
@@ -53,7 +25,7 @@ describe('useCollapsedSections', () => {
 
   test('toggling collapses a section and saves it', async () => {
     getItemSync.mockReturnValue(null);
-    const { current } = await renderHook();
+    const { current } = await renderHook(() => useCollapsedSections());
 
     await act(async () => {
       current().toggle('summary');
@@ -65,7 +37,7 @@ describe('useCollapsedSections', () => {
 
   test('toggling again expands the section and saves that too', async () => {
     getItemSync.mockReturnValue('["summary"]');
-    const { current } = await renderHook();
+    const { current } = await renderHook(() => useCollapsedSections());
 
     await act(async () => {
       current().toggle('summary');
@@ -79,7 +51,7 @@ describe('useCollapsedSections', () => {
     getItemSync.mockImplementation(() => {
       throw new Error('disk gone');
     });
-    const { current } = await renderHook();
+    const { current } = await renderHook(() => useCollapsedSections());
     expect(current().isCollapsed('summary')).toBe(false);
   });
 
@@ -88,7 +60,7 @@ describe('useCollapsedSections', () => {
     setItemSync.mockImplementation(() => {
       throw new Error('disk full');
     });
-    const { current } = await renderHook();
+    const { current } = await renderHook(() => useCollapsedSections());
 
     await act(async () => {
       current().toggle('number-distribution');

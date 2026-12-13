@@ -1,15 +1,13 @@
 import { act } from 'react';
 import { Text } from 'react-native';
-import { createRoot, type Root } from 'test-renderer';
+import type { Root } from 'test-renderer';
+
+import { renderElement } from '@/testUtils';
 
 import { SectionHeader } from './section-header';
 
-async function render(props: Partial<React.ComponentProps<typeof SectionHeader>> = {}): Promise<Root> {
-  const renderer = createRoot();
-  await act(async () => {
-    renderer.render(<SectionHeader title="Running SRR" {...props} />);
-  });
-  return renderer;
+function render(props: Partial<React.ComponentProps<typeof SectionHeader>> = {}): Promise<Root> {
+  return renderElement(<SectionHeader title="Running SRR" {...props} />);
 }
 
 function toggleButton(renderer: Root) {

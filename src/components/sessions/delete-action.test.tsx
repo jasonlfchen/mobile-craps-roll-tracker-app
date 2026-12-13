@@ -1,30 +1,13 @@
-import { StyleSheet, type ViewStyle } from 'react-native';
 import { act } from 'react';
-import { createRoot, type Root } from 'test-renderer';
 
 import type { SharedValue } from 'react-native-reanimated';
 
 import { colors } from '@/theme/tokens';
+import { byLabel, flatStyle, renderElement } from '@/testUtils';
 
 import { DELETE_ICON_SIZE, DeleteAction, deleteActionOpacity, deleteButtonStyle } from './delete-action';
 
-// Run the animated style function immediately, and render Animated.View as a plain View.
-jest.mock('react-native-reanimated', () => ({
-  __esModule: true,
-  default: { View: jest.requireActual('react-native').View },
-  useAnimatedStyle: (fn: () => object) => fn(),
-}));
-
-/** Flattened style as a plain object, so assertions never see undefined. */
-function flatStyle(style: Parameters<typeof StyleSheet.flatten>[0]): ViewStyle {
-  return (StyleSheet.flatten(style) ?? {}) as ViewStyle;
-}
-
-function byLabel(renderer: Root, label: string) {
-  const [node] = renderer.container.queryAll((n) => n.props.accessibilityLabel === label);
-  if (!node) throw new Error(`no node labelled "${label}"`);
-  return node;
-}
+// react-native-reanimated is replaced by src/__mocks__/react-native-reanimated.ts.
 
 describe('deleteButtonStyle', () => {
   test('fills its container so it is as tall as the row', () => {
@@ -58,7 +41,7 @@ describe('deleteActionOpacity', () => {
 
   // Regression: deleteActionOpacity is called from the useAnimatedStyle callback, which runs on the
   // UI thread. Without the 'worklet' directive the app crashes at runtime with "Tried to synchronously
-  // call a Remote Function". This mocked test can't run that thread, so it checks the marker the
+  // call a Remote Function". The reanimated mock can't run that thread, so this checks the marker the
   // worklets Babel plugin adds to worklet functions.
   test('is compiled as a worklet so it can run on the UI thread', () => {
     const marker = (deleteActionOpacity as unknown as { __workletHash?: unknown }).__workletHash;
@@ -67,14 +50,10 @@ describe('deleteActionOpacity', () => {
 });
 
 describe('DeleteAction', () => {
-  async function render(progress: number, onPress = jest.fn()): Promise<{ renderer: Root; onPress: jest.Mock }> {
-    const renderer = createRoot();
-    await act(async () => {
-      renderer.render(
-        <DeleteAction progress={{ value: progress } as SharedValue<number>} sessionName="Table 4" onPress={onPress} />,
-      );
-    });
-    return { renderer, onPress };
+  function render(progress: number, onPress = jest.fn()) {
+    return renderElement(
+      <DeleteAction progress={{ value: progress } as SharedValue<number>} sessionName="Table 4" onPress={onPress} />,
+    ).then((renderer) => ({ renderer, onPress }));
   }
 
   test('is a button labelled with the session name', async () => {

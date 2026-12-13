@@ -1,7 +1,8 @@
 import { act } from 'react';
-import { createRoot, type Root } from 'test-renderer';
+import type { Root } from 'test-renderer';
 
 import { PROBABLE_SRR, PROBABLE_TOLERANCE } from '@/domain/stats';
+import { renderElement } from '@/testUtils';
 
 import { buildChartGeometry } from './chart-geometry';
 import { RunningSrrChart } from './running-srr-chart';
@@ -14,12 +15,8 @@ const HEIGHT = 200;
 const VALUES = [null, null, null, null, null, 4, 5, 6, 5.5, 6.2];
 const LABEL = runningSrrLabel({ latest: 6.2, rollCount: VALUES.length, probable: PROBABLE_SRR });
 
-async function renderChart(): Promise<Root> {
-  const renderer = createRoot();
-  await act(async () => {
-    renderer.render(<RunningSrrChart values={VALUES} height={HEIGHT} />);
-  });
-  return renderer;
+function renderChart(): Promise<Root> {
+  return renderElement(<RunningSrrChart values={VALUES} height={HEIGHT} />);
 }
 
 /** Reports a width to the chart's container, as the native layout pass would. */

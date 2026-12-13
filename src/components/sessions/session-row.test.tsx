@@ -1,9 +1,8 @@
-import { StyleSheet, type ViewStyle } from 'react-native';
 import { act } from 'react';
-import { createRoot, type Root } from 'test-renderer';
 
 import type { SessionSummary } from '@/db/sessions-repo';
 import { colors } from '@/theme/tokens';
+import { byLabel, flatStyle, renderElement } from '@/testUtils';
 
 import { SessionRow, sessionRowStyle } from './session-row';
 
@@ -14,11 +13,6 @@ const SESSION: SessionSummary = {
   updatedAt: 0,
   rollCount: 12,
 };
-
-/** Flattened style as a plain object, so assertions never see undefined. */
-function flatStyle(style: Parameters<typeof StyleSheet.flatten>[0]): ViewStyle {
-  return (StyleSheet.flatten(style) ?? {}) as ViewStyle;
-}
 
 describe('sessionRowStyle', () => {
   test('a pressed row has an opaque background, so the Delete button behind it cannot show through', () => {
@@ -41,19 +35,11 @@ describe('sessionRowStyle', () => {
   });
 });
 
-function byLabel(renderer: Root, label: string) {
-  const [node] = renderer.container.queryAll((n) => n.props.accessibilityLabel === label);
-  if (!node) throw new Error(`no node labelled "${label}"`);
-  return node;
-}
-
 describe('SessionRow', () => {
-  async function render(active: boolean, onOpen = jest.fn()): Promise<{ renderer: Root; onOpen: jest.Mock }> {
-    const renderer = createRoot();
-    await act(async () => {
-      renderer.render(<SessionRow session={SESSION} active={active} onPress={() => {}} onOpen={onOpen} />);
-    });
-    return { renderer, onOpen };
+  function render(active: boolean, onOpen = jest.fn()) {
+    return renderElement(
+      <SessionRow session={SESSION} active={active} onPress={() => {}} onOpen={onOpen} />,
+    ).then((renderer) => ({ renderer, onOpen }));
   }
 
   test('is a button labelled with the name and roll count, and reports the selected state', async () => {

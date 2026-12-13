@@ -1,21 +1,17 @@
 import { act } from 'react';
 import { Alert } from 'react-native';
-import { createRoot, type Root } from 'test-renderer';
+import type { Root } from 'test-renderer';
+
+import { byLabel, renderElement } from '@/testUtils';
 
 import { InfoButton } from './info-button';
 
-async function render(): Promise<Root> {
-  const renderer = createRoot();
-  await act(async () => {
-    renderer.render(<InfoButton label="SRR" info="SRR is rolls ÷ sevens." />);
-  });
-  return renderer;
+function render(): Promise<Root> {
+  return renderElement(<InfoButton label="SRR" info="SRR is rolls ÷ sevens." />);
 }
 
 function button(renderer: Root) {
-  const [node] = renderer.container.queryAll((n) => n.props.accessibilityLabel === 'About SRR');
-  if (!node) throw new Error('InfoButton not rendered');
-  return node;
+  return byLabel(renderer, 'About SRR');
 }
 
 describe('InfoButton', () => {
