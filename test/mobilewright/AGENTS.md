@@ -26,7 +26,13 @@ npx mobilewright test --grep-invert @critical
 ## Targets
 
 - Platform is set in `mobilewright.config.ts` (currently `android`).
-- Android emulator: `Medium_Phone_API_35`.
+- Automation emulators: `Pixel_9_API_35` or `Pixel_9_Pro_API_35`.
+- `Medium_Phone_API_35` is the user's manual-verification device. Never run tests on it, and never clear or wipe it.
+- Start every automation run from a clean state by clearing the app's data (`adb -s <id> shell pm clear com.anonymous.crapsrolltracker`). Only on the two Pixel AVDs.
+- Never fully wipe or cold-boot a device (e.g. `emulator -avd <name> -wipe-data`) without the user's explicit permission, even in auto mode.
+- Mobilewright does not boot emulators. If no Pixel AVD is online, an agent may boot a stopped one without asking:
+  `~/Library/Android/Sdk/emulator/emulator -avd Pixel_9_API_35 &`
+  then wait until `adb shell getprop sys.boot_completed` prints `1`. Use a plain boot only (no `-wipe-data`; a wipe still needs the user's permission). Never boot `Medium_Phone_API_35`.
 - Bundle/package IDs come from the root `app.json`:
   - Android: `com.anonymous.crapsrolltracker`
   - iOS: `com.anonymous.craps-roll-tracker`
@@ -38,7 +44,7 @@ npx mobilewright test --grep-invert @critical
 - `src/fixtures/` — Custom fixtures extending base test
 - `src/utils/` — Pure helpers, no test logic
 - `tests/` — One spec per screen, named after the app's screen file in the repo-root `src/screens/` (`new-session.spec.ts`, `roll.spec.ts`, `stats.spec.ts`, `sessions/sessions.spec.ts`)
-- `tests/data/` — JSON test data
+- `tests/data/` — JSON test data. Name each file for what it holds (`session.json`, `rolls.json`), not for the spec or screen that uses it, so specs can share it.
 - `specs/` — Planner output (Markdown plans)
 
 ## Conventions
