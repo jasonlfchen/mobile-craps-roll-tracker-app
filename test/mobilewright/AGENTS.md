@@ -1,0 +1,163 @@
+# AGENTS.md: UI tests (Mobilewright)
+
+This folder holds end-to-end UI tests for the craps roll tracker app. It is a separate
+package with its own `package.json`, `tsconfig.json` and `node_modules`. The root
+`AGENTS.md` (Expo/React Native app rules) still applies; this file only adds rules for
+this folder.
+
+## Scope
+
+- Work from `test/mobilewright/`. Run installs and tests here, not at the repo root.
+- Jest unit tests live beside the app source in the repo-root `src/` and are not run from this folder.
+
+## Commands
+
+```bash
+npm install     # install mobilewright (this folder only)
+npm test        # runs `mobilewright test`
+npx mobilewright test --grep @smoke          # filter by tag (regex, Playwright matching)
+npx mobilewright test --grep-invert @critical
+```
+
+- HTML reports go to `mobilewright-report/` (gitignored).
+- The app must be installed on the target before tests run. From the repo root, run
+  `npx expo run:android` (or `eas build --profile development`).
+
+## Targets
+
+- Platform is set in `mobilewright.config.ts` (currently `android`).
+- Android emulator: `Medium_Phone_API_35`.
+- Bundle/package IDs come from the root `app.json`:
+  - Android: `com.anonymous.crapsrolltracker`
+  - iOS: `com.anonymous.craps-roll-tracker`
+
+## Folder structure
+
+- All paths described are relative to this folder
+- `src/pageobjects/` — Screen classes (one file per screen)
+- `src/fixtures/` — Custom fixtures extending base test
+- `src/utils/` — Pure helpers, no test logic
+- `tests/` — One spec per screen, named after the app's screen file in the repo-root `src/screens/` (`new-session.spec.ts`, `roll.spec.ts`, `stats.spec.ts`, `sessions/sessions.spec.ts`)
+- `tests/data/` — JSON test data
+- `specs/` — Planner output (Markdown plans)
+
+## Conventions
+
+- Import test from `src/fixtures/base.ts`, never from `@mobilewright/test` directly
+- Use `test.describe` per feature area
+- One logical assertion group per test
+- Use `test.step` for readability when a flow has more than 3 actions
+- File names: kebab-case (`add-new-session.spec.ts`)
+- Each test must be independent and reset any state it changes.
+- Do not change app source from this folder. The only exception is adding a `testID` to one element after the user approves (see Locator priority).
+
+## Locator priority (STRICT — do not deviate)
+
+1. `getByRole` with accessible name
+2. `getByLabel` for form fields
+3. `getByTestId` (attribute is `testID`). If the element has no role, label or `testID` that works, stop and ask the user. With approval, add a `testID` to that one element in the app source; make no other app change.
+4. `getByText` only for genuinely static UI text
+
+## Screen class contract
+
+- One class per screen, extends `BaseScreen` (`src/pageobjects/base.screen.ts`)
+- Constructor takes `screen: Screen` only
+- New screens are named `*.screen.ts` such as `stats.screen.ts`
+- Declare locators as `readonly` fields and assign them in the constructor (e.g. `readonly sessionNameInput: Locator;`, with `Locator` imported from `mobilewright`)
+- Action methods return `Promise<void>` OR the next screen
+- No `expect()` calls inside screen classes — assertions belong in tests
+- No business logic in tests — put it in screen classes or helpers
+
+## Docs
+
+- Mobilewright: https://mobilewright.dev/docs/ and https://github.com/mobile-next/mobilewright
+- Check these instead of relying on memory for API details.
+
+## Test Planning
+
+Use this mode only when asked to explore the app and write a plan. Your only job is to explore a running mobile application with mobile-mcp on an android emulator and produce a numbered, human-readable Markdown test plan that Generator mode will later turn into real Mobilewright tests.
+
+You do NOT write test code. You do NOT modify any file except `specs/*.md`.
+
+### Numbering rule (STRICT)
+
+Use two-part numbers: `<feature-group>.<scenario>`.
+- `1.1`, `1.2`, `1.3` — all scenarios for the first feature area
+- `2.1`, `2.2` — scenarios for the second feature area
+
+The Generator will reference scenarios by these numbers. Names are ambiguous, numbers are not.
+
+### Quality checklist before saving
+
+- Every scenario has at least one meaningful assertion (not just "screen loaded")
+- Scenarios are independent — none depends on another running first
+- Edge cases are listed even if not turned into scenarios
+- Preconditions are explicit
+- Every scenario has a priority and at least one tag; every P0 scenario includes `@critical`
+
+### Do not overwrite existing plans
+
+If `specs/<feature-name>.md` already exists, ask before overwriting.
+
+### Output format — MANDATORY
+
+Save every plan to `specs/<feature-name>.md` where `<feature-name>` is kebab-case. A plan covers one feature or user flow and may span several screens; it is not tied to a screen.
+
+Every plan file must follow this structure:
+
+    # Test Plan: <Feature Name>
+
+    **Target:** <App under test>
+    **Date:** <YYYY-MM-DD>
+
+    ## Overview
+    <2-3 sentence summary>
+
+    ## Preconditions
+    - <Every precondition needed before any scenario runs>
+
+    ## Scenarios
+
+    ### Scenario 1.1 — <Short title>
+    - **Priority:** P0 | P1 | P2
+    - **Tags:** one or more of `@smoke`, `@regression`, `@critical`
+    - **Preconditions:** <State the app must be in>
+    - **Steps:**
+      1. <Action> — expected: <Observable result>
+      2. <Action> — expected: <Observable result>
+    - **Assertions:**
+      - <At least one meaningful, non-trivial check>
+    - **Edge cases considered:** <bullet list>
+
+    ## Not covered (and why)
+    - <Anything deliberately left out — say why>
+
+Tag meanings:
+- `@smoke` — fast core path; run on every change.
+- `@critical` — must pass before shipping.
+- `@regression` — everything else.
+
+Priority (`P0`–`P2`) is a planning label. It also goes into the generated test as an annotation (see Test Generation), so reports show it.
+
+## Test Generation
+
+Your job is to take a plan scenario from `specs/*.md` and produce a runnable mobilewright test spec that strictly follows framework conventions.
+
+### Imports
+- Import screen classes from `src/pageobjects/`
+- Import test data from `tests/data/`
+- No inline test data — always load from `tests/data/*.json`
+
+### File naming and location
+- Test file names: kebab-case, ending in `.spec.ts`
+- One screen per spec file, named after the app's screen file. User-flow specs that span several screens will be added later; ask before placing one.
+- One feature area per describe block
+- Copy the scenario's tags and priority onto each test:
+  `test('creates a session', { tag: ['@smoke', '@critical'], annotation: { type: 'priority', description: 'P0' } }, async ({ screen }) => { ... })`
+  `Tags` go in the `tag` option (a string or array), and the priority goes in `annotation`.
+
+## When you (the agent) are unsure
+
+- Ask a clarifying question before generating code
+- Prefer a smaller, focused change over a big refactor
+- Generation may create the spec and screen class for the scenario being generated. Ask before creating any other missing file.
