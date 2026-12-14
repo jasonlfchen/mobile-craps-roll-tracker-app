@@ -14,7 +14,8 @@ this folder.
 
 ```bash
 npm install     # install mobilewright (this folder only)
-npm test        # runs `mobilewright test`
+npm run test:android   # scripts/boot-emulator.sh (boot and clear app data) && mobilewright test
+npm test        # runs `mobilewright test` on the emulator in ANDROID_AVD_NAME (no boot or reset)
 npx mobilewright test --grep @smoke          # filter by tag (regex, Playwright matching)
 npx mobilewright test --grep-invert @critical
 ```
@@ -26,13 +27,12 @@ npx mobilewright test --grep-invert @critical
 ## Targets
 
 - Platform is set in `mobilewright.config.ts` (currently `android`).
-- Automation emulators: `Pixel_9_API_35` or `Pixel_9_Pro_API_35`.
-- `Medium_Phone_API_35` is the user's manual-verification device. Never run tests on it, and never clear or wipe it.
-- Start every automation run from a clean state by clearing the app's data (`adb -s <id> shell pm clear com.anonymous.crapsrolltracker`). Only on the two Pixel AVDs.
-- Never fully wipe or cold-boot a device (e.g. `emulator -avd <name> -wipe-data`) without the user's explicit permission, even in auto mode.
-- Mobilewright does not boot emulators. If no Pixel AVD is online, an agent may boot a stopped one without asking:
-  `~/Library/Android/Sdk/emulator/emulator -avd Pixel_9_API_35 &`
-  then wait until `adb shell getprop sys.boot_completed` prints `1`. Use a plain boot only (no `-wipe-data`; a wipe still needs the user's permission). Never boot `Medium_Phone_API_35`.
+- The emulator under test is the AVD named in the `ANDROID_AVD_NAME` environment variable. Each developer sets it per machine (see README). The config refuses to run without it.
+- Only test on the emulator in `ANDROID_AVD_NAME`. Never run, clear or wipe any other emulator. On the owner's machine that means `Medium_Phone_API_35` is for manual testing.
+- `npm run test:android` is the way to run the tests. `scripts/boot-emulator.sh` boots the emulator if it isn't running and clears the app's data; the script then runs `mobilewright test`. Other npm scripts can chain the boot script the same way.
+- The `preflight` auto fixture in `src/fixtures/base.ts` checks that the app is installed and Metro is running before each test. Keep it in the base fixture; don't move these checks back into the scripts.
+- "Clean state" means clearing the app's data (`pm clear`). Never fully wipe or cold-boot a device (e.g. `emulator -avd <name> -wipe-data`) without the user's explicit permission, even in auto mode.
+- If `npm test` is run directly, the emulator must already be online. Mobilewright never boots one.
 - Bundle/package IDs come from the root `app.json`:
   - Android: `com.anonymous.crapsrolltracker`
   - iOS: `com.anonymous.craps-roll-tracker`

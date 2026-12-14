@@ -9,6 +9,7 @@
     "typescript": "^7.0.2"
   },
   "scripts": {
-    "test": "mobilewright test"
+    "test": "mobilewright test",
+    "test:android": "bash scripts/boot-emulator.sh && mobilewright test"
   }
 }
