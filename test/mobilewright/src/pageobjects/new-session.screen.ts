@@ -10,6 +10,7 @@ export class NewSessionScreen extends BaseScreen {
   readonly sessionNameLabel: Locator;
   readonly sessionNameInput: Locator;
   readonly startSessionButton: Locator;
+  readonly presetsControl: Locator;
 
   constructor(screen: Screen) {
     super(screen);
@@ -17,6 +18,7 @@ export class NewSessionScreen extends BaseScreen {
     this.sessionNameLabel = screen.getByText('Session name', { exact: true });
     this.sessionNameInput = screen.getByLabel('Session name', { exact: true });
     this.startSessionButton = screen.getByRole('button', { name: 'Start session' });
+    this.presetsControl = screen.getByLabel('Dice preset', { exact: true });
   }
 
   async fillSessionName(name: string): Promise<void> {
@@ -30,6 +32,12 @@ export class NewSessionScreen extends BaseScreen {
       if (!(await this.screen.keyboard.isVisible())) break;
       await new Promise((resolve) => setTimeout(resolve, 500));
     }
+  }
+
+  /** Choose a preset from the Presets dropdown by its label, e.g. "Hardways 4/5 4/5". */
+  async choosePreset(label: string): Promise<void> {
+    await this.presetsControl.tap();
+    await this.screen.getByText(label, { exact: true }).tap();
   }
 
   /** Pick a die's top face, then its front face. Faces are 1–6. */

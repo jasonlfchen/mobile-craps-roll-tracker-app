@@ -1,8 +1,9 @@
 import { test, expect } from '../src/fixtures/base';
 import { SessionsScreen } from '../src/pageobjects/sessions.screen';
 import data from './data/session.json';
+import rollData from './data/rolls.json';
 
-const { session } = data;
+const { session, presetSession } = data;
 
 test.describe('Basic user flow', () => {
   test.beforeEach(async ({ app, device }) => {
@@ -63,6 +64,46 @@ test.describe('Basic user flow', () => {
         const stats = await sessionsAgain.goToStats();
         await expect(stats.title).toBeVisible();
         await expect(stats.sessionName(session.name)).toBeVisible();
+      });
+    },
+  );
+
+  test(
+    'log 10 rolls with a preset and check Stats',
+    { tag: '@regression', annotation: { type: 'priority', description: 'P1' } },
+    async ({ screen }) => {
+      // 10 rolls plus the Stats checks take longer than the default 30 s test timeout.
+      test.setTimeout(180_000);
+      const sessions = new SessionsScreen(screen);
+
+      const roll = await test.step('Create a session with the Hardways preset', async () => {
+        const newSession = await sessions.goToNewSession();
+        await newSession.fillSessionName(presetSession.name);
+        await newSession.choosePreset(presetSession.preset);
+        return newSession.startSession();
+      });
+
+      await test.step('Log 10 rolls, checking each one appears in Recent rolls', async () => {
+        for (const [index, r] of rollData.rolls.entries()) {
+          await roll.enterRoll(r.left, r.right);
+          await expect(roll.recentRoll(index + 1, r.left, r.right, r.total)).toBeVisible();
+        }
+      });
+
+      await test.step('Stats match the 10 rolls', async () => {
+        const stats = await roll.goToStatsTab();
+        const expected = rollData.stats;
+
+        await expect(stats.rollCountTile(expected.rollCount)).toBeVisible();
+        await expect(stats.srrTile(expected.srr)).toBeVisible();
+        await expect(stats.bsrTile(expected.bsr)).toBeVisible();
+        await expect(stats.runningSrrChart(expected.runningSrrLabel)).toBeVisible();
+        await expect(await stats.distributionTotal(expected.rollCount)).toBeVisible();
+
+        for (const [total, tossed] of Object.entries(expected.tossed)) {
+          const row = await stats.numberRow(Number(total), tossed);
+          await expect(row).toBeVisible();
+        }
       });
     },
   );

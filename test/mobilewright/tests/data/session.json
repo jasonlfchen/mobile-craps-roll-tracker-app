@@ -3,5 +3,9 @@
     "name": "Explore Test",
     "leftDie": { "top": 1, "front": 2 },
     "rightDie": { "top": 1, "front": 2 }
+  },
+  "presetSession": {
+    "name": "Preset Test",
+    "preset": "Hardways 4/5 4/5"
   }
 }
