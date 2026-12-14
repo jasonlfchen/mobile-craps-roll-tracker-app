@@ -7,12 +7,14 @@ type DieSide = 'Left' | 'Right';
 
 export class NewSessionScreen extends BaseScreen {
   readonly title: Locator;
+  readonly sessionNameLabel: Locator;
   readonly sessionNameInput: Locator;
   readonly startSessionButton: Locator;
 
   constructor(screen: Screen) {
     super(screen);
     this.title = screen.getByText('New session', { exact: true });
+    this.sessionNameLabel = screen.getByText('Session name', { exact: true });
     this.sessionNameInput = screen.getByLabel('Session name', { exact: true });
     this.startSessionButton = screen.getByRole('button', { name: 'Start session' });
   }
@@ -20,8 +22,14 @@ export class NewSessionScreen extends BaseScreen {
   async fillSessionName(name: string): Promise<void> {
     await this.sessionNameInput.tap();
     await this.sessionNameInput.fill(name);
-    // The keyboard covers the lower half of the form, including the dice pickers.
-    await this.screen.keyboard.hide();
+    // The keyboard (and any emoji or GIF panel above it) covers the dice pickers. Tapping the
+    // form label moves focus off the input, which closes the keyboard without touching the
+    // modal. keyboard.hide() is not used: it can send BACK and close this modal.
+    await this.sessionNameLabel.tap();
+    for (let i = 0; i < 6; i++) {
+      if (!(await this.screen.keyboard.isVisible())) break;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
   }
 
   /** Pick a die's top face, then its front face. Faces are 1–6. */
