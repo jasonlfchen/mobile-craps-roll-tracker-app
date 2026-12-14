@@ -126,6 +126,8 @@ Generated and ignored by git: `node_modules/`, `mobilewright-report/` and `test-
 
 ## Known issues
 
-- The emulator can go offline in the middle of a run. When that happens, Mobilewright fails with `failed to dump UI from device`. Check `adb devices` and rerun.
+- `npm run test:android` never starts a second copy of an emulator that is already running. It waits for adb to see the running one, and restarts the adb server once if needed. If adb still can't see it, the script exits and asks you to quit that emulator window and rerun.
+- The emulator's adb serial can change while it restarts (`emulator-5554` and `emulator-5556` take turns). The script waits for the serial to hold still before the tests start.
+- Mobilewright's `mobilecli` daemon caches device serials. If it's still running from before an emulator restart, tests can fail with `adb: device 'emulator-5556' not found`. Stop it with `pkill -f mobilecli` and rerun. It restarts on demand.
 - Only one spec exists so far.
 - Some locators use `.first()` or `.last()` because the same label appears in more than one place, such as the Sessions quick actions and the tab bar. These could break if the layout changes.

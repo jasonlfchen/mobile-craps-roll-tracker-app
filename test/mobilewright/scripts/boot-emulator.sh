@@ -53,35 +53,82 @@ find_serial() {
   return 1
 }
 
-SERIAL="$(find_serial || true)"
-if [ -z "$SERIAL" ]; then
-  LOG="$(mktemp -t "avd-${ANDROID_AVD_NAME}").log"
-  echo "Starting $ANDROID_AVD_NAME (log: $LOG)..."
-  # Plain boot, no -wipe-data: a full wipe needs the user's permission.
-  nohup "$EMULATOR" -avd "$ANDROID_AVD_NAME" > "$LOG" 2>&1 &
-  disown
+# PIDs of running emulator processes for this AVD. Anchored so Pixel_9_API_35 does not match
+# Pixel_9_API_35_2 or Pixel_9_Pro_API_35.
+avd_pids() {
+  pgrep -f -- "-avd ${ANDROID_AVD_NAME}( |\$)" || true
+}
 
-  for _ in $(seq 1 60); do
+# Wait up to $1 seconds for adb to list the AVD. Sets SERIAL on success.
+wait_for_serial() {
+  local tries=$(( $1 / 2 )) i
+  for (( i = 0; i < tries; i++ )); do
     SERIAL="$(find_serial || true)"
-    if [ -n "$SERIAL" ]; then break; fi
+    if [ -n "$SERIAL" ]; then return 0; fi
     sleep 2
   done
-  if [ -z "$SERIAL" ]; then
-    echo "$ANDROID_AVD_NAME did not come online. See $LOG" >&2
-    exit 1
-  fi
+  return 1
+}
 
-  echo "Waiting for $ANDROID_AVD_NAME to finish booting..."
-  for _ in $(seq 1 100); do
-    if [ "$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
-      break
+SERIAL="$(find_serial || true)"
+if [ -z "$SERIAL" ]; then
+  if [ -n "$(avd_pids)" ]; then
+    # Already running, but adb doesn't list it yet (still booting, or the adb connection dropped).
+    # Never start a second instance of the same AVD: that shuts the first one down.
+    echo "$ANDROID_AVD_NAME is already running. Waiting for adb to see it..."
+    if ! wait_for_serial 30; then
+      echo "Restarting the adb server so it re-scans emulators..."
+      "$ADB" kill-server > /dev/null 2>&1 || true
+      "$ADB" start-server > /dev/null 2>&1 || true
+      if ! wait_for_serial 30; then
+        echo "$ANDROID_AVD_NAME is running, but adb cannot see it. Quit that emulator window and rerun." >&2
+        exit 1
+      fi
     fi
-    sleep 3
-  done
-  if [ "$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; then
-    echo "$ANDROID_AVD_NAME did not finish booting. See $LOG" >&2
-    exit 1
+  else
+    LOG="$(mktemp -t "avd-${ANDROID_AVD_NAME}").log"
+    echo "Starting $ANDROID_AVD_NAME (log: $LOG)..."
+    # Plain boot, no -wipe-data: a full wipe needs the user's permission.
+    nohup "$EMULATOR" -avd "$ANDROID_AVD_NAME" > "$LOG" 2>&1 &
+    disown
+    if ! wait_for_serial 120; then
+      echo "$ANDROID_AVD_NAME did not come online. See $LOG" >&2
+      exit 1
+    fi
   fi
+fi
+
+echo "Waiting for $ANDROID_AVD_NAME to finish booting..."
+booted=0
+for _ in $(seq 1 100); do
+  if [ -n "$SERIAL" ] && [ "$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+    booted=1
+    break
+  fi
+  sleep 3
+  SERIAL="$(find_serial || true)"
+done
+if [ "$booted" != 1 ]; then
+  echo "$ANDROID_AVD_NAME did not finish booting." >&2
+  exit 1
+fi
+
+# The serial can change while an emulator restarts (emulator-5554 -> emulator-5556). Require the
+# device to answer on the same serial for five checks in a row before continuing.
+stable=0
+for _ in $(seq 1 60); do
+  SERIAL="$(find_serial || true)"
+  if [ -n "$SERIAL" ] && "$ADB" -s "$SERIAL" shell pm path android > /dev/null 2>&1; then
+    stable=$(( stable + 1 ))
+    if [ "$stable" -ge 5 ]; then break; fi
+  else
+    stable=0
+  fi
+  sleep 1
+done
+if [ "$stable" -lt 5 ]; then
+  echo "$ANDROID_AVD_NAME is not stable on adb. Quit it, then rerun." >&2
+  exit 1
 fi
 
 # The package id comes from app.json, so changing it there does not break this script.
