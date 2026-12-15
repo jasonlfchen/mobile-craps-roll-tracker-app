@@ -3,6 +3,7 @@ import { SymbolView } from 'expo-symbols';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BoxNumbersTable, HardWayNumbersTable } from '@/components/stats/bet-tables';
 import { NumberDistribution } from '@/components/stats/number-distribution';
 import { probableStatusColor } from '@/components/stats/probable-colors';
 import { RunningSrrChart } from '@/components/stats/running-srr-chart';
@@ -28,7 +29,10 @@ export default function StatsScreen() {
   const { activeSessionId } = useActiveSession();
   const session = useSession(activeSessionId);
   const rollState = useSessionRolls(activeSessionId);
-  const { stats, srrSeries, numberStats } = useSessionAnalysis(session.data?.diceSet ?? null, rollState.rolls);
+  const { stats, srrSeries, numberStats, groupStats, hardWayStats } = useSessionAnalysis(
+    session.data?.diceSet ?? null,
+    rollState.rolls,
+  );
   const { isCollapsed, toggle } = useCollapsedSections();
 
   if (activeSessionId == null && !session.loading) {
@@ -124,6 +128,32 @@ export default function StatsScreen() {
         {!isCollapsed('number-distribution') && (
           <NumberDistribution stats={numberStats} rollCount={stats.rollCount} />
         )}
+
+        <SectionHeader
+          title="Box Numbers"
+          onToggle={() => toggle('box-numbers')}
+          collapsed={isCollapsed('box-numbers')}
+          trailing={
+            <InfoButton
+              label="Box Numbers"
+              info="Each group is a set of totals: Across 4, 5, 6, 8, 9, 10; Inside 5, 6, 8, 9; Outside 4, 5, 9, 10; Field 2, 3, 4, 9, 10, 11, 12; Horn 2, 3, 11, 12; World 2, 3, 7, 11, 12. % Rolls is the share of rolls in the group. Expected is the share of the 36 dice combinations. % Diff is % Rolls minus Expected. GSR is the group count ÷ sevens."
+            />
+          }
+        />
+        {!isCollapsed('box-numbers') && <BoxNumbersTable stats={groupStats} />}
+
+        <SectionHeader
+          title="Hard Way Numbers"
+          onToggle={() => toggle('hard-way-numbers')}
+          collapsed={isCollapsed('hard-way-numbers')}
+          trailing={
+            <InfoButton
+              label="Hard Way Numbers"
+              info="A hard way is a double: both dice show the same number. Each one is 1 of the 36 dice combinations, so the expected share is 2.78%."
+            />
+          }
+        />
+        {!isCollapsed('hard-way-numbers') && <HardWayNumbersTable stats={hardWayStats} />}
       </ScrollView>
     </SafeAreaView>
   );

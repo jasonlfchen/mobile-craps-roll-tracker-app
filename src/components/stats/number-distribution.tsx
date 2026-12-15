@@ -1,5 +1,6 @@
-import { StyleSheet, Text, type TextProps, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { FitText } from '@/components/ui/fit-text';
 import { SurfaceCard } from '@/components/ui/surface-card';
 import { numberStatLabel, totalsLabel } from '@/components/stats/number-stat-label';
 import { type NumberStat, STANDARD_DEVIATIONS } from '@/domain/number-stats';
@@ -67,22 +68,6 @@ function NumberRow({ stat }: { stat: NumberStat }) {
         {`${stat.low.toFixed(1)}–${stat.high.toFixed(1)}`}
       </FitText>
     </View>
-  );
-}
-
-/**
- * Text that never wraps: it stays on one line and shrinks its font to fit the column,
- * down to 60% of its size, so every cell scales with the screen width.
- */
-function FitText({ style, ...props }: TextProps) {
-  return (
-    <Text
-      numberOfLines={1}
-      adjustsFontSizeToFit
-      minimumFontScale={0.6}
-      style={style}
-      {...props}
-    />
   );
 }
 

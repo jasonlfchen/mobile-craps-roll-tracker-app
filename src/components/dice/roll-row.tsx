@@ -26,13 +26,23 @@ const ZONE_LABEL: Record<AxisZone, string> = {
   bothOff: 'Both off',
 };
 
+/**
+ * Chip text for a hard way. The two doubles with their own names are Aces (1-1, total 2) and
+ * Boxcars (6-6, total 12); the others read "N hard", for example "6 hard".
+ */
+export function hardWayChip(hardWay: number): string {
+  if (hardWay === 2) return 'Aces';
+  if (hardWay === 12) return 'Boxcars';
+  return `${hardWay} hard`;
+}
+
 /** One roll in the log: the two dice, the total, and the classification chips. */
 export function RollRow({ roll, selected = false, onPress }: RollRowProps) {
   const chips = [
     roll.pitch ? PITCH_LABEL[roll.pitch] : 'Left off',
     ZONE_LABEL[roll.zone],
     roll.doublePitch ? 'Double pitch' : null,
-    roll.hardWay != null ? `${roll.hardWay} hard` : null,
+    roll.hardWay != null ? hardWayChip(roll.hardWay) : null,
   ].filter((chip): chip is string => chip != null);
 
   return (

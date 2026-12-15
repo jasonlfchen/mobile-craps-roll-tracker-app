@@ -1,5 +1,11 @@
 /** Collapsible sections on the Stats screen, in the order they appear. */
-export const STATS_SECTIONS = ['summary', 'running-srr', 'number-distribution'] as const;
+export const STATS_SECTIONS = [
+  'summary',
+  'running-srr',
+  'number-distribution',
+  'box-numbers',
+  'hard-way-numbers',
+] as const;
 
 export type StatsSectionId = (typeof STATS_SECTIONS)[number];
 

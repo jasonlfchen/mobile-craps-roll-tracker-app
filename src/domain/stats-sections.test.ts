@@ -22,6 +22,14 @@ describe('parseCollapsed', () => {
   test('removes duplicates and returns ids in display order', () => {
     expect(parseCollapsed('["number-distribution","summary","summary"]')).toEqual(['summary', 'number-distribution']);
   });
+
+  test('knows the Box Numbers and Hard Way Numbers sections, after the number distribution', () => {
+    expect(parseCollapsed('["hard-way-numbers","box-numbers","number-distribution"]')).toEqual([
+      'number-distribution',
+      'box-numbers',
+      'hard-way-numbers',
+    ]);
+  });
 });
 
 describe('toggleCollapsed', () => {
