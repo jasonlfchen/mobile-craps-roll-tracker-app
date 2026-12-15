@@ -21,6 +21,7 @@ A mobile and web app for logging dice rolls and reviewing the results. You set u
 - `expo-sqlite`, `expo-image`, `@expo/ui` (the presets dropdown), `react-native-gesture-handler` (swipe to delete), `react-native-reanimated`, `react-native-svg`
 - React Compiler and typed routes enabled
 - TypeScript, ESLint (`expo lint`) and Jest (`jest-expo`)
+- Mobilewright (Playwright-based) UI tests on an Android emulator, in `test/mobilewright/`
 
 ## Getting started
 
@@ -45,6 +46,30 @@ The app has run in Expo Go on Android (SDK 58), but not every feature has been t
 | `npm run lint` | Run ESLint through `expo lint` |
 | `npx tsc --noEmit` | Typecheck |
 
+The UI test commands run from `test/mobilewright/`, not the root.
+
+## UI tests (Mobilewright)
+
+End-to-end tests drive the real app on an Android emulator with [Mobilewright](https://mobilewright.dev/docs/). They live in `test/mobilewright/`, which is a separate package with its own `package.json` and `node_modules`.
+
+Before you run them:
+
+- Node 22.12 or later, and the Android SDK with `emulator` and `adb`.
+- An emulator (AVD) named in `ANDROID_AVD_NAME`, for example `export ANDROID_AVD_NAME="Pixel_9_API_35"`. The tests clear the app's data on that emulator, so use one you don't use by hand.
+- The app installed on it, with Metro running: `npx expo run:android -d "$ANDROID_AVD_NAME"` from the repo root.
+
+To run them, from `test/mobilewright/`:
+
+```bash
+npm ci                                              # install the test dependencies
+npm run test:android                                # boot the emulator in a clean state if needed, then run every spec
+npm test                                            # run every spec on an emulator that is already online
+npx mobilewright test tests/stats.spec.ts           # run one spec file
+npx mobilewright test --grep @smoke                 # run only tests tagged @smoke
+```
+
+The full setup, tags and known issues are in [test/mobilewright/README.md](test/mobilewright/README.md).
+
 ## Project layout
 
 ```
@@ -59,6 +84,8 @@ src/
   theme/        Colour and spacing tokens
   testUtils/    Shared test helpers
   __mocks__/    Jest mocks for third-party libraries
+test/
+  mobilewright/ Mobilewright UI tests (own package): specs, page objects, test data
 ```
 
 Tests sit beside the code they cover (`*.test.ts` and `*.test.tsx`).
