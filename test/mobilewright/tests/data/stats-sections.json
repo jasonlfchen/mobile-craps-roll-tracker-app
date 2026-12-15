@@ -1,0 +1,60 @@
+{
+  "sections": [
+    {
+      "title": "Summary",
+      "empty": [
+        { "by": "label", "value": "Roll count 0", "exact": true },
+        { "by": "label", "value": "SRR — rolls per 7", "exact": true },
+        { "by": "label", "value": "BSR — box per 7", "exact": true }
+      ],
+      "withRolls": [
+        { "by": "label", "value": "Roll count 10", "exact": true },
+        { "by": "label", "value": "SRR 5.00 rolls per 7", "exact": true },
+        { "by": "label", "value": "BSR 3.00 box per 7", "exact": true }
+      ]
+    },
+    {
+      "title": "Running SRR",
+      "empty": [
+        { "by": "text", "value": "SRR appears after the first seven.", "exact": true }
+      ],
+      "withRolls": [
+        {
+          "by": "label",
+          "value": "Running SRR chart. Latest SRR 5.00 after 10 rolls, below the probable 6.00.",
+          "exact": true
+        }
+      ]
+    },
+    {
+      "title": "Number distribution",
+      "empty": [
+        { "by": "label", "value": "Total, 0 rolls tossed, 0 probable", "exact": true },
+        { "by": "label", "value": "Number 7, tossed 0,", "exact": false }
+      ],
+      "withRolls": [
+        { "by": "label", "value": "Total, 10 rolls tossed, 10 probable", "exact": true },
+        { "by": "label", "value": "Number 7, tossed 2,", "exact": false }
+      ]
+    },
+    {
+      "title": "Box Numbers",
+      "empty": [
+        { "by": "label", "value": "Across, tossed 0,", "exact": false }
+      ],
+      "withRolls": [
+        { "by": "label", "value": "Across, tossed 6,", "exact": false }
+      ]
+    },
+    {
+      "title": "Hard Way Numbers",
+      "empty": [
+        { "by": "label", "value": "Hard way 4, tossed 0,", "exact": false }
+      ],
+      "withRolls": [
+        { "by": "label", "value": "Hard way 6, tossed 1,", "exact": false },
+        { "by": "label", "value": "Aces, tossed 1,", "exact": false }
+      ]
+    }
+  ]
+}

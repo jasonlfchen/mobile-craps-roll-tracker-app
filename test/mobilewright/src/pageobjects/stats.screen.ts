@@ -3,6 +3,9 @@ import type { Locator, Screen } from 'mobilewright';
 import { BaseScreen } from './base.screen';
 import { SessionsScreen } from './sessions.screen';
 
+/** How a section's content is found: by accessible label or by visible text. */
+export type StatsMarker = { by: 'label' | 'text'; value: string; exact: boolean };
+
 export class StatsScreen extends BaseScreen {
   /** The "Stats" title. The tab bar also shows "Stats", but the title comes first in the tree. */
   readonly title: Locator;
@@ -55,6 +58,56 @@ export class StatsScreen extends BaseScreen {
     const row = this.screen.getByLabel(`Number ${total}, tossed ${tossed},`, { exact: false });
     await row.scrollIntoViewIfNeeded();
     return row;
+  }
+
+  /**
+   * Section header button, matched by its title. The public getByRole API has no expanded filter,
+   * so a section's state is read from whether its content is shown (see `marker`).
+   */
+  sectionHeader(title: string): Locator {
+    return this.screen.getByRole('button', { name: title });
+  }
+
+  /** Taps a section header to collapse or expand that section. */
+  async toggleSection(title: string): Promise<void> {
+    await this.sectionHeader(title).tap();
+  }
+
+  /**
+   * Collapses each section, tapping top to bottom. Each next header moves up as the sections above
+   * it close, so it stays on screen. `afterTap` runs after each tap; tests put their checks there.
+   * Nothing is scrolled.
+   */
+  async collapseSectionsTopToBottom<T extends { title: string }>(
+    sections: readonly T[],
+    afterTap: (section: T) => Promise<void>,
+  ): Promise<void> {
+    for (const section of sections) {
+      await this.toggleSection(section.title);
+      await afterTap(section);
+    }
+  }
+
+  /**
+   * Expands each section, tapping bottom to top. Each section opens below its own header, so the
+   * headers above it do not move. `afterTap` runs after each tap; tests put their checks there.
+   * Nothing is scrolled.
+   */
+  async expandSectionsBottomToTop<T extends { title: string }>(
+    sections: readonly T[],
+    afterTap: (section: T) => Promise<void>,
+  ): Promise<void> {
+    for (const section of [...sections].reverse()) {
+      await this.toggleSection(section.title);
+      await afterTap(section);
+    }
+  }
+
+  /** Locator for one piece of section content. Does not scroll. */
+  marker(m: StatsMarker): Locator {
+    return m.by === 'label'
+      ? this.screen.getByLabel(m.value, { exact: m.exact })
+      : this.screen.getByText(m.value, { exact: m.exact });
   }
 
   async goToSessionsTab(): Promise<SessionsScreen> {

@@ -29,6 +29,14 @@ export class SessionsScreen extends BaseScreen {
     return new NewSessionScreen(this.screen);
   }
 
+  /** Creates a session with the given name and dice preset, and lands on the Roll tab. */
+  async startPresetSession(name: string, preset: string): Promise<RollScreen> {
+    const newSession = await this.goToNewSession();
+    await newSession.fillSessionName(name);
+    await newSession.choosePreset(preset);
+    return newSession.startSession();
+  }
+
   async goToRoll(): Promise<RollScreen> {
     await this.rollButton.tap();
     return new RollScreen(this.screen);
