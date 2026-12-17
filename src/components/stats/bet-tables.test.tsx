@@ -5,7 +5,7 @@ import { computeGroupStats } from '@/domain/group-stats';
 import { computeHardWayStats } from '@/domain/hard-way-stats';
 import { renderElement } from '@/testUtils';
 
-import { BoxNumbersTable, HardWayNumbersTable } from './bet-tables';
+import { BetGroupsTable, HardWayNumbersTable } from './bet-tables';
 import { groupStatLabel, hardWayStatLabel } from './group-stat-label';
 
 const GROUPS = computeGroupStats(BONETRACKER_TOTALS);
@@ -18,20 +18,20 @@ function accessibleLabels(renderer: Root): string[] {
     .map((n) => n.props.accessibilityLabel);
 }
 
-describe('BoxNumbersTable', () => {
+describe('BetGroupsTable', () => {
   test('has one accessible row per bet group', async () => {
-    const renderer = await renderElement(<BoxNumbersTable stats={GROUPS} />);
+    const renderer = await renderElement(<BetGroupsTable stats={GROUPS} />);
     expect(accessibleLabels(renderer)).toHaveLength(6);
   });
 
   test('each row is labelled with the full spoken label for its group', async () => {
-    const renderer = await renderElement(<BoxNumbersTable stats={GROUPS} />);
+    const renderer = await renderElement(<BetGroupsTable stats={GROUPS} />);
     const labels = accessibleLabels(renderer);
     for (const stat of GROUPS) expect(labels).toContain(groupStatLabel(stat));
   });
 
   test('shows the Across share of rolls and its difference as on the sheet', async () => {
-    const renderer = await renderElement(<BoxNumbersTable stats={GROUPS} />);
+    const renderer = await renderElement(<BetGroupsTable stats={GROUPS} />);
     const texts = renderer.container.queryAll((n) => typeof n.props.children === 'string').map((n) => n.props.children);
     expect(texts).toContain('62.0%');
     expect(texts).toContain('66.7%');
@@ -40,7 +40,7 @@ describe('BoxNumbersTable', () => {
   });
 
   test('shows a dash for every share before any roll', async () => {
-    const renderer = await renderElement(<BoxNumbersTable stats={computeGroupStats([])} />);
+    const renderer = await renderElement(<BetGroupsTable stats={computeGroupStats([])} />);
     const texts = renderer.container.queryAll((n) => typeof n.props.children === 'string').map((n) => n.props.children);
     expect(texts.filter((t) => t === '—').length).toBeGreaterThanOrEqual(6);
   });

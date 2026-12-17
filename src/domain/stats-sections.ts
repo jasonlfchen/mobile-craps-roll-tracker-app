@@ -3,6 +3,7 @@ export const STATS_SECTIONS = [
   'summary',
   'running-srr',
   'number-distribution',
+  // Shown as "Bet Groups". The id is stored in saved collapse state, so it is kept as-is.
   'box-numbers',
   'hard-way-numbers',
 ] as const;

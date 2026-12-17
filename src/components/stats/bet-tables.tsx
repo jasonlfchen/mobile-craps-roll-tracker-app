@@ -8,15 +8,15 @@ import type { GroupStat } from '@/domain/group-stats';
 import type { HardWayStat } from '@/domain/hard-way-stats';
 import { colors, radius, spacing } from '@/theme/tokens';
 
-type BoxNumbersTableProps = {
+type BetGroupsTableProps = {
   stats: GroupStat[];
 };
 
 /**
- * The Box Numbers table: for each bet group, how many rolls landed in it, its share of rolls
+ * The bet groups table: for each bet group, how many rolls landed in it, its share of rolls
  * against the expected share, and its group-to-seven ratio (GSR). Mirrors TossStats A24:K30.
  */
-export function BoxNumbersTable({ stats }: BoxNumbersTableProps) {
+export function BetGroupsTable({ stats }: BetGroupsTableProps) {
   return (
     <SurfaceCard padded={false} style={styles.card}>
       <View style={[styles.row, styles.headerRow]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

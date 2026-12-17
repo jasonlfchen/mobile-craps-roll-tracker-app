@@ -3,7 +3,7 @@ import { SymbolView } from 'expo-symbols';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BoxNumbersTable, HardWayNumbersTable } from '@/components/stats/bet-tables';
+import { BetGroupsTable, HardWayNumbersTable } from '@/components/stats/bet-tables';
 import { NumberDistribution } from '@/components/stats/number-distribution';
 import { probableStatusColor } from '@/components/stats/probable-colors';
 import { RunningSrrChart } from '@/components/stats/running-srr-chart';
@@ -130,17 +130,17 @@ export default function StatsScreen() {
         )}
 
         <SectionHeader
-          title="Box Numbers"
+          title="Bet Groups"
           onToggle={() => toggle('box-numbers')}
           collapsed={isCollapsed('box-numbers')}
           trailing={
             <InfoButton
-              label="Box Numbers"
+              label="Bet Groups"
               info="Each group is a set of totals: Across 4, 5, 6, 8, 9, 10; Inside 5, 6, 8, 9; Outside 4, 5, 9, 10; Field 2, 3, 4, 9, 10, 11, 12; Horn 2, 3, 11, 12; World 2, 3, 7, 11, 12. % Rolls is the share of rolls in the group. Expected is the share of the 36 dice combinations. % Diff is % Rolls minus Expected. GSR is the group count ÷ sevens."
             />
           }
         />
-        {!isCollapsed('box-numbers') && <BoxNumbersTable stats={groupStats} />}
+        {!isCollapsed('box-numbers') && <BetGroupsTable stats={groupStats} />}
 
         <SectionHeader
           title="Hard Way Numbers"

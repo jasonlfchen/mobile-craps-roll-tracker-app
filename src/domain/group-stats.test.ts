@@ -1,7 +1,7 @@
 import { BONETRACKER_TOTALS } from './__fixtures__/bonetracker-rolls';
 import { BET_GROUPS, computeGroupStats } from './group-stats';
 
-// Values from TossStats rows 25–30 (Box Numbers) for the BoneTracker session (142 rolls),
+// Values from TossStats rows 25–30 (the sheet's Box Numbers table, which is the app's bet groups) for the BoneTracker session (142 rolls),
 // in the order Across, Inside, Outside, Field, Horn, World.
 const SHEET_PROBABLE = [94.666666666666671, 71, 55.222222222222229, 63.111111111111114, 23.666666666666664, 47.333333333333329];
 const SHEET_TOSSED = [88, 66, 49, 64, 28, 54];

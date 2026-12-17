@@ -2,7 +2,7 @@ import type { GroupStat } from '@/domain/group-stats';
 import type { HardWayStat } from '@/domain/hard-way-stats';
 
 /**
- * Spoken label for one row of the Box Numbers table. It starts with the group name and a
+ * Spoken label for one row of the bet groups table. It starts with the group name and a
  * comma, such as "Across,", so tests can match the prefix. Signs and percents are spelled out
  * so a screen reader doesn't read "-4.7%" as a dash.
  */

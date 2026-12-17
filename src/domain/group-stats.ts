@@ -11,7 +11,7 @@ export type BetGroup = {
 };
 
 /**
- * The bet groups in the "Box Numbers" table, TossStats A25:A30. Each is a sum of the number
+ * The bet groups in the sheet's "Box Numbers" table, TossStats A25:A30. Each is a sum of the number
  * rows 10–20 (totals 2–12) in the sheet.
  */
 export const BET_GROUPS: readonly BetGroup[] = [

@@ -23,7 +23,7 @@ describe('parseCollapsed', () => {
     expect(parseCollapsed('["number-distribution","summary","summary"]')).toEqual(['summary', 'number-distribution']);
   });
 
-  test('knows the Box Numbers and Hard Way Numbers sections, after the number distribution', () => {
+  test('knows the Bet Groups and Hard Way Numbers sections, after the number distribution', () => {
     expect(parseCollapsed('["hard-way-numbers","box-numbers","number-distribution"]')).toEqual([
       'number-distribution',
       'box-numbers',
