@@ -1,8 +1,13 @@
-import { computeGroupStats } from '../group-stats';
-import { computeHardWayStats } from '../hard-way-stats';
-import { computeNumberStats } from '../number-stats';
-import type { RollAnalysis } from '../roll';
-import { compareToProbable, computeRollStats, PROBABLE_BSR, PROBABLE_SRR } from '../stats';
+import { computeGroupStats } from "../group-stats";
+import { computeHardWayStats } from "../hard-way-stats";
+import { computeNumberStats, waysToRoll } from "../number-stats";
+import type { RollAnalysis } from "../roll";
+import {
+  compareToProbable,
+  computeRollStats,
+  PROBABLE_BSR,
+  PROBABLE_SRR,
+} from "../stats";
 
 /** Fewest rolls before the coach says anything about a session. */
 export const MIN_ROLLS = 36;
@@ -20,17 +25,17 @@ export const MAX_SUBJECT_FINDINGS = 3;
  * Subjects that are never reported when they run cold. A cold seven is not useful to the player
  * this app is for; the exception would be Don't Pass players, who are out of scope.
  */
-export const COLD_SUPPRESSED_KEYS: ReadonlySet<string> = new Set(['number:7']);
+export const COLD_SUPPRESSED_KEYS: ReadonlySet<string> = new Set(["number:7"]);
 
 /** The per-roll fields the engine reads. `analyzeRoll` output satisfies this. */
-export type RollInput = Pick<RollAnalysis, 'total' | 'hardWay'>;
+export type RollInput = Pick<RollAnalysis, "total" | "hardWay">;
 
 /** `above` means the observed value is higher than expected, `below` lower. */
-export type Direction = 'above' | 'below';
+export type Direction = "above" | "below";
 
 /** A number, bet group or hard way compared with its binomial expectation. */
 export type SubjectFinding = {
-  kind: 'number' | 'group' | 'hard-way';
+  kind: "number" | "group" | "hard-way";
   /** Stable identifier, for example `number:7` or `group:across`. */
   key: string;
   /** Name as the Stats screen shows it. */
@@ -58,8 +63,8 @@ export type RatioComparison = {
  * value, so a session finding always has at least one side set.
  */
 export type SessionFinding = {
-  kind: 'session';
-  key: 'session:ratios';
+  kind: "session";
+  key: "session:ratios";
   srr: RatioComparison | null;
   bsr: RatioComparison | null;
   sevenCount: number;
@@ -68,8 +73,8 @@ export type SessionFinding = {
 export type Finding = SubjectFinding | SessionFinding;
 
 export type CoachReport =
-  | { status: 'insufficient-rolls'; rollCount: number; minRolls: number }
-  | { status: 'ok'; rollCount: number; findings: Finding[] };
+  | { status: "insufficient-rolls"; rollCount: number; minRolls: number }
+  | { status: "ok"; rollCount: number; findings: Finding[] };
 
 /**
  * Picks what the coach should talk about. Code makes every decision here; the model only
@@ -78,7 +83,7 @@ export type CoachReport =
 export function findNotableRolls(rolls: readonly RollInput[]): CoachReport {
   const rollCount = rolls.length;
   if (rollCount < MIN_ROLLS) {
-    return { status: 'insufficient-rolls', rollCount, minRolls: MIN_ROLLS };
+    return { status: "insufficient-rolls", rollCount, minRolls: MIN_ROLLS };
   }
 
   const totals = rolls.map((r) => r.total);
@@ -87,7 +92,7 @@ export function findNotableRolls(rolls: readonly RollInput[]): CoachReport {
   const candidates: Candidate[] = [
     ...computeNumberStats(totals).map((row) =>
       candidate({
-        kind: 'number',
+        kind: "number",
         key: `number:${row.total}`,
         label: String(row.total),
         totals: [row.total],
@@ -98,7 +103,7 @@ export function findNotableRolls(rolls: readonly RollInput[]): CoachReport {
     ),
     ...computeGroupStats(totals).map((g) =>
       candidate({
-        kind: 'group',
+        kind: "group",
         key: `group:${g.id}`,
         label: g.name,
         totals: g.totals,
@@ -109,7 +114,7 @@ export function findNotableRolls(rolls: readonly RollInput[]): CoachReport {
     ),
     ...computeHardWayStats(hardWays).map((h) =>
       candidate({
-        kind: 'hard-way',
+        kind: "hard-way",
         key: `hard-way:${h.id}`,
         label: h.name,
         totals: [h.total],
@@ -120,11 +125,22 @@ export function findNotableRolls(rolls: readonly RollInput[]): CoachReport {
     ),
   ].filter((c): c is Candidate => c !== null);
 
-  const subjects = rankAndCap(pruneRedundant(dropSuppressedCold(conditionOnHotNumbers(candidates, rollCount))));
+  const sevenCount = totals.filter((t) => t === 7).length;
+  const subjects = rankAndCap(
+    pruneRedundant(
+      dropSuppressedCold(
+        retestWithoutSevens(
+          conditionOnHotNumbers(candidates, rollCount),
+          rollCount,
+          sevenCount,
+        ),
+      ),
+    ),
+  );
   const session = sessionFinding(totals);
 
   return {
-    status: 'ok',
+    status: "ok",
     rollCount,
     findings: session ? [...subjects, session] : subjects,
   };
@@ -134,7 +150,7 @@ export function findNotableRolls(rolls: readonly RollInput[]): CoachReport {
 type Candidate = { finding: SubjectFinding; p: number; n: number };
 
 type SubjectInput = {
-  kind: SubjectFinding['kind'];
+  kind: SubjectFinding["kind"];
   key: string;
   label: string;
   totals: readonly number[];
@@ -159,7 +175,7 @@ function candidate(s: SubjectInput): Candidate | null {
       key: s.key,
       label: s.label,
       totals: s.totals,
-      direction: z > 0 ? 'above' : 'below',
+      direction: z > 0 ? "above" : "below",
       observed: s.observed,
       expected,
       z,
@@ -175,8 +191,13 @@ function candidate(s: SubjectInput): Candidate | null {
  * side effect rather than a real signal. If it still clears the threshold, it stays. Subjects
  * that include a hot total are left alone.
  */
-function conditionOnHotNumbers(candidates: Candidate[], rollCount: number): Candidate[] {
-  const hot = candidates.filter((c) => c.finding.kind === 'number' && c.finding.direction === 'above');
+function conditionOnHotNumbers(
+  candidates: Candidate[],
+  rollCount: number,
+): Candidate[] {
+  const hot = candidates.filter(
+    (c) => c.finding.kind === "number" && c.finding.direction === "above",
+  );
   if (hot.length === 0) return candidates;
 
   const hotRolls = hot.reduce((sum, c) => sum + c.finding.observed, 0);
@@ -185,7 +206,7 @@ function conditionOnHotNumbers(candidates: Candidate[], rollCount: number): Cand
   const n = rollCount - hotRolls;
 
   return candidates.flatMap((c) => {
-    if (c.finding.direction !== 'below') return [c];
+    if (c.finding.direction !== "below") return [c];
     if (c.finding.totals.some((t) => hotTotals.has(t))) return [c];
 
     const conditional = candidate({
@@ -201,9 +222,50 @@ function conditionOnHotNumbers(candidates: Candidate[], rollCount: number): Cand
   });
 }
 
+/**
+ * A cold group that includes the seven is retested on the rolls that are not sevens. If the
+ * seven is the cause, the group drops out. If its other totals are cold on their own, it stays.
+ * Only groups are retested here. A cold seven is removed by COLD_SUPPRESSED_KEYS.
+ */
+function retestWithoutSevens(
+  candidates: Candidate[],
+  rollCount: number,
+  sevenCount: number,
+): Candidate[] {
+  // With no sevens at all, the seven's share is still removed from the expectation.
+  const n = rollCount - sevenCount;
+
+  return candidates.flatMap((c) => {
+    const { finding } = c;
+    if (
+      finding.direction !== "below" ||
+      finding.kind !== "group" ||
+      !finding.totals.includes(7)
+    )
+      return [c];
+
+    const conditional = candidate({
+      kind: finding.kind,
+      key: finding.key,
+      label: finding.label,
+      totals: finding.totals,
+      observed: finding.observed - sevenCount,
+      p: (c.p - waysToRoll(7) / 36) / (1 - waysToRoll(7) / 36),
+      n,
+    });
+    return conditional ? [conditional] : [];
+  });
+}
+
 /** Removes cold subjects listed in COLD_SUPPRESSED_KEYS. Hot findings for the same subjects are kept. */
 function dropSuppressedCold(candidates: Candidate[]): Candidate[] {
-  return candidates.filter((c) => !(c.finding.direction === 'below' && COLD_SUPPRESSED_KEYS.has(c.finding.key)));
+  return candidates.filter(
+    (c) =>
+      !(
+        c.finding.direction === "below" &&
+        COLD_SUPPRESSED_KEYS.has(c.finding.key)
+      ),
+  );
 }
 
 /**
@@ -211,12 +273,16 @@ function dropSuppressedCold(candidates: Candidate[]): Candidate[] {
  * dropped when 6 is above, and World is dropped when 7 is above.
  */
 function pruneRedundant(candidates: Candidate[]): SubjectFinding[] {
-  const numbers = candidates.map((c) => c.finding).filter((f) => f.kind === 'number');
+  const numbers = candidates
+    .map((c) => c.finding)
+    .filter((f) => f.kind === "number");
   return candidates
     .map((c) => c.finding)
     .filter((f) => {
-      if (f.kind === 'number') return true;
-      return !numbers.some((n) => n.direction === f.direction && f.totals.includes(n.totals[0]));
+      if (f.kind === "number") return true;
+      return !numbers.some(
+        (n) => n.direction === f.direction && f.totals.includes(n.totals[0]),
+      );
     });
 }
 
@@ -239,11 +305,21 @@ function sessionFinding(totals: readonly number[]): SessionFinding | null {
   const bsr = ratioComparison(stats.bsr, PROBABLE_BSR, rollCount);
   if (!srr && !bsr) return null;
 
-  return { kind: 'session', key: 'session:ratios', srr, bsr, sevenCount: stats.sevenCount };
+  return {
+    kind: "session",
+    key: "session:ratios",
+    srr,
+    bsr,
+    sevenCount: stats.sevenCount,
+  };
 }
 
-function ratioComparison(actual: number | null, probable: number, rollCount: number): RatioComparison | null {
+function ratioComparison(
+  actual: number | null,
+  probable: number,
+  rollCount: number,
+): RatioComparison | null {
   const status = compareToProbable(actual, probable, rollCount);
-  if (status === 'on-par') return null;
+  if (status === "on-par") return null;
   return { observed: actual, expected: probable, direction: status };
 }
