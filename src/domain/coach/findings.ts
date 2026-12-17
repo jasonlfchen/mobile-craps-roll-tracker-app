@@ -16,6 +16,12 @@ export const Z_THRESHOLD = 2.5;
 /** Most subject findings shown at once. The session finding is separate and does not count toward this. */
 export const MAX_SUBJECT_FINDINGS = 3;
 
+/**
+ * Subjects that are never reported when they run cold. A cold seven is not useful to the player
+ * this app is for; the exception would be Don't Pass players, who are out of scope.
+ */
+export const COLD_SUPPRESSED_KEYS: ReadonlySet<string> = new Set(['number:7']);
+
 /** The per-roll fields the engine reads. `analyzeRoll` output satisfies this. */
 export type RollInput = Pick<RollAnalysis, 'total' | 'hardWay'>;
 
@@ -114,7 +120,7 @@ export function findNotableRolls(rolls: readonly RollInput[]): CoachReport {
     ),
   ].filter((c): c is Candidate => c !== null);
 
-  const subjects = rankAndCap(pruneRedundant(conditionOnHotNumbers(candidates, rollCount)));
+  const subjects = rankAndCap(pruneRedundant(dropSuppressedCold(conditionOnHotNumbers(candidates, rollCount))));
   const session = sessionFinding(totals);
 
   return {
@@ -193,6 +199,11 @@ function conditionOnHotNumbers(candidates: Candidate[], rollCount: number): Cand
     });
     return conditional ? [conditional] : [];
   });
+}
+
+/** Removes cold subjects listed in COLD_SUPPRESSED_KEYS. Hot findings for the same subjects are kept. */
+function dropSuppressedCold(candidates: Candidate[]): Candidate[] {
+  return candidates.filter((c) => !(c.finding.direction === 'below' && COLD_SUPPRESSED_KEYS.has(c.finding.key)));
 }
 
 /**

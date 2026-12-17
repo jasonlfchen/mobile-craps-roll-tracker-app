@@ -69,6 +69,26 @@ describe('findNotableRolls', () => {
     expect(subjects(findings).some((f) => f.key === 'number:6' && f.direction === 'above')).toBe(true);
   });
 
+  test('a cold seven is not reported, even when it clears the threshold', () => {
+    // Every non-seven total at three times its dice count (90 rolls, no 7s). No total runs hot, so the
+    // conditioning step does not explain the seven away. Its z is about -4.2, so it would be flagged otherwise.
+    const totals = Array.from({ length: 11 }, (_, i) => i + 2)
+      .filter((t) => t !== 7)
+      .flatMap((t) => Array(waysToRoll(t) * 3).fill(t));
+    const findings = findingsOf(totals);
+    expect(subjects(findings).some((f) => f.key === 'number:7')).toBe(false);
+    expect(sessions(findings)).toHaveLength(1);
+  });
+
+  test('a cold number other than seven is still reported', () => {
+    // Every total at its expected count except 6, which never appears (93 rolls).
+    const totals = Array.from({ length: 11 }, (_, i) => i + 2)
+      .filter((t) => t !== 6)
+      .flatMap((t) => Array(waysToRoll(t) * 3).fill(t));
+    const findings = findingsOf(totals);
+    expect(subjects(findings).some((f) => f.key === 'number:6' && f.direction === 'below')).toBe(true);
+  });
+
   test('a genuinely cold number is reported, and the groups it drives are not', () => {
     // Every total at its expected count except 6, which never appears (93 rolls).
     const totals = Array.from({ length: 11 }, (_, i) => i + 2)
