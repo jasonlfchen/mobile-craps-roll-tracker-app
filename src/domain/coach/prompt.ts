@@ -167,5 +167,10 @@ export function buildFindingsMessage(report: CoachReport): string {
           rollCount: report.rollCount,
           findings: report.findings.map(payloadFinding),
         };
+  return formatPayload(payload);
+}
+
+/** The exact text the model receives for a payload. The server uses this too, so both sides format alike. */
+export function formatPayload(payload: CoachPayload): string {
   return JSON.stringify(payload, null, 2);
 }
