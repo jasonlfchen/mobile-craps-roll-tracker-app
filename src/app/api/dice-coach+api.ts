@@ -5,7 +5,7 @@ import { buildSystemPrompt, formatPayload } from '@/domain/coach/prompt';
 import { createFixedWindowLimiter } from '@/domain/coach/rate-limit';
 
 /** Model for the recap. Set by the owner; change it here, not per request. */
-const MODEL = 'claude-sonnet-5-5';
+const MODEL = 'claude-haiku-5-5';
 
 /** The recap is at most four sentences, so this is a ceiling, not a target. */
 const MAX_TOKENS = 400;
@@ -54,10 +54,6 @@ export async function POST(request: Request): Promise<Response> {
       system: buildSystemPrompt(),
       messages: [{ role: 'user', content: formatPayload(payload) }],
       output_config: { effort: 'medium' },
-      // Refusal fallbacks are on by default for this model family. The server re-runs a declined
-      // request on the fallback model inside the same call.
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
     });
 
     if (response.stop_reason === 'refusal') return json({ error: 'declined' }, 422);
