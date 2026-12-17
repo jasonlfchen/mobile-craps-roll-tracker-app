@@ -1,20 +1,27 @@
 import { waysToRoll } from '../number-stats';
-import type { RollInput } from './findings';
+import type { Finding, RollInput, SessionFinding, SubjectFinding } from './findings';
 import { findNotableRolls, MIN_ROLLS } from './findings';
 
 const roll = (total: number): RollInput => ({ total, hardWay: null });
 const fromTotals = (totals: readonly number[]): RollInput[] => totals.map(roll);
 
 /** Each total appears exactly as often as its dice combinations: the expected distribution. */
-function uniformRolls(): RollInput[] {
-  const totals = Array.from({ length: 11 }, (_, i) => i + 2).flatMap((t) => Array(waysToRoll(t)).fill(t));
-  return fromTotals(totals);
+function uniformTotals(): number[] {
+  return Array.from({ length: 11 }, (_, i) => i + 2).flatMap((t) => Array(waysToRoll(t)).fill(t));
 }
+
+function findingsOf(totals: readonly number[]): Finding[] {
+  const report = findNotableRolls(fromTotals(totals));
+  if (report.status !== 'ok') throw new Error('expected an ok report');
+  return report.findings;
+}
+
+const subjects = (findings: Finding[]): SubjectFinding[] => findings.filter((f): f is SubjectFinding => f.kind !== 'session');
+const sessions = (findings: Finding[]): SessionFinding[] => findings.filter((f): f is SessionFinding => f.kind === 'session');
 
 describe('findNotableRolls', () => {
   test('returns insufficient-rolls for an empty session', () => {
-    const report = findNotableRolls([]);
-    expect(report).toEqual({ status: 'insufficient-rolls', rollCount: 0, minRolls: MIN_ROLLS });
+    expect(findNotableRolls([])).toEqual({ status: 'insufficient-rolls', rollCount: 0, minRolls: MIN_ROLLS });
   });
 
   test('returns insufficient-rolls just below the floor', () => {
@@ -22,44 +29,66 @@ describe('findNotableRolls', () => {
     expect(report.status).toBe('insufficient-rolls');
   });
 
-  test('all sevens at 36 rolls yields exactly one finding, the seven running hot', () => {
-    const report = findNotableRolls(fromTotals(Array(36).fill(7)));
-    expect(report.status).toBe('ok');
-    if (report.status !== 'ok') return;
+  test('all sevens at 36 rolls: the seven runs hot, and SRR and BSR come back as one finding', () => {
+    const findings = findingsOf(Array(36).fill(7));
+    expect(findings).toHaveLength(2);
 
-    expect(report.findings).toHaveLength(1);
-    const [top] = report.findings;
-    expect(top.key).toBe('number:7');
-    expect(top.direction).toBe('above');
-    expect(top.observed).toBe(36);
-    expect(top.expected).toBeCloseTo(6, 10);
-    expect(top.z).toBeGreaterThan(12);
+    const [seven] = subjects(findings);
+    expect(seven.key).toBe('number:7');
+    expect(seven.direction).toBe('above');
+    expect(seven.observed).toBe(36);
+    expect(seven.expected).toBeCloseTo(6, 10);
+    expect(seven.z).toBeGreaterThan(12);
+
+    const [session] = sessions(findings);
+    expect(session.sevenCount).toBe(36);
+    expect(session.srr).toEqual({ observed: 1, expected: 6, direction: 'below' });
+    expect(session.bsr).toEqual({ observed: 0, expected: 4, direction: 'below' });
   });
 
-  test('all sevens over 100 rolls still yields exactly one finding', () => {
-    const report = findNotableRolls(fromTotals(Array(100).fill(7)));
-    if (report.status !== 'ok') throw new Error('expected ok');
-    expect(report.findings.map((f) => f.key)).toEqual(['number:7']);
+  test('all sevens over 100 rolls: the seven plus one combined session finding', () => {
+    const findings = findingsOf(Array(100).fill(7));
+    expect(subjects(findings).map((f) => f.key)).toEqual(['number:7']);
+    expect(sessions(findings)).toHaveLength(1);
   });
 
   test('the expected distribution yields no findings', () => {
-    const report = findNotableRolls(uniformRolls());
-    expect(report).toEqual({ status: 'ok', rollCount: 36, findings: [] });
+    expect(findingsOf(uniformTotals())).toEqual([]);
+  });
+
+  test('36+ rolls with no sevens: SRR and BSR are undefined and reported together as above', () => {
+    // Alternating 6 and 8 gives 36 rolls with no seven. The probability of that is about 0.15%.
+    const totals = Array.from({ length: 36 }, (_, i) => (i % 2 === 0 ? 6 : 8));
+    const findings = findingsOf(totals);
+
+    const [session] = sessions(findings);
+    expect(session.sevenCount).toBe(0);
+    expect(session.srr).toEqual({ observed: null, expected: 6, direction: 'above' });
+    expect(session.bsr).toEqual({ observed: null, expected: 4, direction: 'above' });
+
+    expect(subjects(findings).some((f) => f.key === 'number:6' && f.direction === 'above')).toBe(true);
+  });
+
+  test('a genuinely cold number is reported, and the groups it drives are not', () => {
+    // Every total at its expected count except 6, which never appears (93 rolls).
+    const totals = Array.from({ length: 11 }, (_, i) => i + 2)
+      .filter((t) => t !== 6)
+      .flatMap((t) => Array(waysToRoll(t) * 3).fill(t));
+    const findings = findingsOf(totals);
+
+    const cold = subjects(findings).find((f) => f.key === 'number:6');
+    expect(cold?.direction).toBe('below');
+    expect(cold?.observed).toBe(0);
+
+    expect(subjects(findings).some((f) => f.kind === 'group')).toBe(false);
   });
 
   test('a total is not eligible until its expected count reaches the minimum', () => {
     // 12 has one dice combination, so 100 rolls give an expected count of about 2.8, below the minimum of 5.
     // Ten 12s would clear the z threshold on their own, so the gate is what keeps it out.
     const totals = [...Array(10).fill(12), ...Array(90).fill(7)];
-    const report = findNotableRolls(fromTotals(totals));
-    if (report.status !== 'ok') throw new Error('expected ok');
-    expect(report.findings.some((f) => f.key === 'number:12')).toBe(false);
-  });
-
-  test('a session-level finding is not reported alongside a subject finding', () => {
-    const report = findNotableRolls(fromTotals(Array(36).fill(7)));
-    if (report.status !== 'ok') throw new Error('expected ok');
-    expect(report.findings.some((f) => f.kind === 'session')).toBe(false);
+    const findings = findingsOf(totals);
+    expect(subjects(findings).some((f) => f.key === 'number:12')).toBe(false);
   });
 
   test('output is deterministic for the same input', () => {
