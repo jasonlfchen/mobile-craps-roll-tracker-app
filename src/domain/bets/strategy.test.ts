@@ -78,8 +78,8 @@ describe('parseStrategy', () => {
       {
         ...base,
         bets: [
-          { kind: 'field', amount: 5 },
-          { kind: 'field', amount: 5 },
+          { kind: 'field', amount: 'minimum' },
+          { kind: 'field', amount: 'minimum' },
         ],
       },
       /only one field bet/,
@@ -112,5 +112,17 @@ describe('place bets pay exactly', () => {
 
   test('rejects an explicit Place 4 at $16', () => {
     expectError(place(4, 16), /Place 4 must be a multiple of \$5/);
+  });
+});
+
+describe('field bets follow the table minimum', () => {
+  const field = (amount: unknown) => ({ ...base, bets: [{ kind: 'field', amount }] });
+
+  test("accepts the field at 'minimum'", () => {
+    expect(parseStrategy(field('minimum')).ok).toBe(true);
+  });
+
+  test('rejects an explicit field amount', () => {
+    expectError(field(5), /field bets are placed at the table minimum, so amount must be 'minimum'/);
   });
 });

@@ -125,6 +125,16 @@ describe('place bets at the table minimum and auto-buy', () => {
   });
 });
 
+describe('field at the table minimum', () => {
+  test("'minimum' field is the table minimum: $25 on a $25 table wins $50 on a 2", () => {
+    expect(simulate(single([{ kind: 'field', amount: 'minimum' }]), [2], { tableMinimum: 25 }).net).toBe(50);
+  });
+
+  test("'minimum' field on a $15 table loses $15 on a 5", () => {
+    expect(simulate(single([{ kind: 'field', amount: 'minimum' }]), [5]).net).toBe(-15);
+  });
+});
+
 describe('martingale', () => {
   test('doubles after a loss and resets after a win', () => {
     const martingale = single([

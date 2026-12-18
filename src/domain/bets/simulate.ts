@@ -79,6 +79,7 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
   const lineBet = strategy.bets.find((bet): bet is LineBet => bet.kind === 'line') ?? null;
   const placeBets = strategy.bets.filter((bet): bet is PlaceBet => bet.kind === 'place');
   const fieldBet = strategy.bets.find((bet): bet is FieldBet => bet.kind === 'field') ?? null;
+  const fieldAmount = fieldBet ? (fieldBet.amount === 'minimum' ? tableMinimum : fieldBet.amount) : 0;
   const anySevenBet = strategy.bets.find((bet): bet is AnySevenBet => bet.kind === 'anySeven') ?? null;
 
   let state: TableState = COME_OUT;
@@ -122,15 +123,15 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
     }
 
     if (fieldBet) {
-      wagered += fieldBet.amount;
+      wagered += fieldAmount;
       if (FIELD_LOSES.has(total)) {
-        net -= fieldBet.amount;
+        net -= fieldAmount;
       } else if (total === 2) {
-        net += winnings(fieldBet.amount, payouts.fieldTwo);
+        net += winnings(fieldAmount, payouts.fieldTwo);
       } else if (total === 12) {
-        net += winnings(fieldBet.amount, payouts.fieldTwelve);
+        net += winnings(fieldAmount, payouts.fieldTwelve);
       } else {
-        net += fieldBet.amount;
+        net += fieldAmount;
       }
     }
 

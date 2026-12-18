@@ -21,7 +21,8 @@ export type LineBet = {
 export type PlaceBet = { kind: 'place'; point: PointNumber; amount: number | 'minimum' };
 
 /** The field is re-bet every roll. */
-export type FieldBet = { kind: 'field'; amount: number };
+/** The field is re-bet every roll. It is always placed at the table minimum ('minimum'). */
+export type FieldBet = { kind: 'field'; amount: number | 'minimum' };
 
 /** Any 7 is re-bet every roll. */
 export type AnySevenBet = { kind: 'anySeven'; amount: number };
@@ -126,6 +127,12 @@ function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: 
     case 'anySeven': {
       const extra = onlyKeys(raw, ['kind', 'amount']);
       if (extra) return { error: `${where}: ${extra}` };
+      if (raw.kind === 'field') {
+        if (raw.amount !== 'minimum') {
+          return { error: `${where}: field bets are placed at the table minimum, so amount must be 'minimum'` };
+        }
+        return { bet: { kind: 'field', amount: 'minimum' } };
+      }
       const amountError = checkAmount(raw.amount, `${where} amount`);
       if (amountError) return { error: amountError };
       return { bet: { kind: raw.kind, amount: raw.amount as number } };

@@ -31,16 +31,16 @@ export const CATALOG: readonly Strategy[] = [
   {
     id: 'field-only',
     name: 'Field only',
-    description: '$5 on the field every roll.',
-    bets: [{ kind: 'field', amount: 5 }],
+    description: 'The table minimum on the field every roll ($15 on a $15 table).',
+    bets: [{ kind: 'field', amount: 'minimum' }],
   },
   {
     id: 'iron-cross',
     name: 'Iron Cross',
     description:
-      '$5 on the field, and Place 5, 6 and 8 at the table minimum rounded up to an exact payout ($15, $18, $18 on a $15 table).',
+      'The table minimum on the field, and on Place 5, 6 and 8 rounded up to an exact payout ($15, $18, $18 on a $15 table).',
     bets: [
-      { kind: 'field', amount: 5 },
+      { kind: 'field', amount: 'minimum' },
       { kind: 'place', point: 5, amount: 'minimum' },
       { kind: 'place', point: 6, amount: 'minimum' },
       { kind: 'place', point: 8, amount: 'minimum' },
