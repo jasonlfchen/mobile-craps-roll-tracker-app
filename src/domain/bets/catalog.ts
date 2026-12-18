@@ -21,10 +21,11 @@ export const CATALOG: readonly Strategy[] = [
   {
     id: 'place-6-8',
     name: 'Place 6 and 8',
-    description: '$6 on each of the 6 and the 8. They stay up until a 7 takes them down.',
+    description:
+      'Place the 6 and the 8 at the table minimum, rounded up to an exact payout ($18 each on a $15 table). They stay up until a 7 takes them down.',
     bets: [
-      { kind: 'place', point: 6, amount: 6 },
-      { kind: 'place', point: 8, amount: 6 },
+      { kind: 'place', point: 6, amount: 'minimum' },
+      { kind: 'place', point: 8, amount: 'minimum' },
     ],
   },
   {
@@ -36,12 +37,13 @@ export const CATALOG: readonly Strategy[] = [
   {
     id: 'iron-cross',
     name: 'Iron Cross',
-    description: '$5 on the field and Place 5, $6 on Place 6 and Place 8, every roll the bets are up.',
+    description:
+      '$5 on the field, and Place 5, 6 and 8 at the table minimum rounded up to an exact payout ($15, $18, $18 on a $15 table).',
     bets: [
       { kind: 'field', amount: 5 },
-      { kind: 'place', point: 5, amount: 5 },
-      { kind: 'place', point: 6, amount: 6 },
-      { kind: 'place', point: 8, amount: 6 },
+      { kind: 'place', point: 5, amount: 'minimum' },
+      { kind: 'place', point: 6, amount: 'minimum' },
+      { kind: 'place', point: 8, amount: 'minimum' },
     ],
   },
   {

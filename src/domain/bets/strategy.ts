@@ -1,4 +1,4 @@
-import type { PointNumber } from './edge';
+import { PLACE_UNIT, type PointNumber } from './edge';
 
 /** Odds behind a Pass or Don't Pass line bet: none, the table maximum for the point, or a multiple of the line bet (at most 5x). */
 export type OddsSetting = 'none' | 'max' | number;
@@ -13,8 +13,12 @@ export type LineBet = {
   maxDoublings: number;
 };
 
-/** A Place bet stays on until a 7 takes it down. */
-export type PlaceBet = { kind: 'place'; point: PointNumber; amount: number };
+/**
+ * A Place bet stays on until a 7 takes it down. 'minimum' sizes it to the table minimum, rounded up
+ * so it pays exactly (a $15 table takes $18 on the 6). An explicit amount must be a multiple of the
+ * point's unit, so a strategy cannot place a bet that does not pay exactly.
+ */
+export type PlaceBet = { kind: 'place'; point: PointNumber; amount: number | 'minimum' };
 
 /** The field is re-bet every roll. */
 export type FieldBet = { kind: 'field'; amount: number };
@@ -106,9 +110,17 @@ function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: 
       const extra = onlyKeys(raw, ['kind', 'point', 'amount']);
       if (extra) return { error: `${where}: ${extra}` };
       if (!POINTS.includes(raw.point as PointNumber)) return { error: `${where}: point must be 4, 5, 6, 8, 9 or 10` };
+      const point = raw.point as PointNumber;
+      if (raw.amount === 'minimum') return { bet: { kind: 'place', point, amount: 'minimum' } };
       const amountError = checkAmount(raw.amount, `${where} amount`);
       if (amountError) return { error: amountError };
-      return { bet: { kind: 'place', point: raw.point as PointNumber, amount: raw.amount as number } };
+      const unit = PLACE_UNIT[point];
+      if ((raw.amount as number) % unit !== 0) {
+        return {
+          error: `${where}: Place ${point} must be a multiple of $${unit} to pay exactly (use 'minimum' for the table minimum)`,
+        };
+      }
+      return { bet: { kind: 'place', point, amount: raw.amount as number } };
     }
     case 'field':
     case 'anySeven': {

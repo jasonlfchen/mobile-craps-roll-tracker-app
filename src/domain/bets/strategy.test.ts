@@ -90,3 +90,27 @@ describe('parseStrategy', () => {
     expectError({ ...base, bets: [] }, /bets must be a list of 1 to 8/);
   });
 });
+
+describe('place bets pay exactly', () => {
+  const place = (point: number, amount: unknown) => ({
+    ...base,
+    bets: [{ kind: 'place', point, amount }],
+  });
+
+  test("accepts 'minimum' for any point", () => {
+    expect(parseStrategy(place(6, 'minimum')).ok).toBe(true);
+  });
+
+  test('rejects an explicit Place 6 that is not a multiple of 6 and names the fix', () => {
+    expectError(place(6, 15), /Place 6 must be a multiple of \$6 to pay exactly/);
+  });
+
+  test('accepts an explicit Place 6 at $18 and Place 4 at $15', () => {
+    expect(parseStrategy(place(6, 18)).ok).toBe(true);
+    expect(parseStrategy(place(4, 15)).ok).toBe(true);
+  });
+
+  test('rejects an explicit Place 4 at $16', () => {
+    expectError(place(4, 16), /Place 4 must be a multiple of \$5/);
+  });
+});

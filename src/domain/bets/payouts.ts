@@ -24,8 +24,12 @@ export type PayoutConfig = {
   hardSix: number;
   /** Buy and Lay commission rate. */
   commissionRate: number;
-  /** Auto-buy threshold: a Place bet of at least this amount on 4 or 10 is treated as a Buy. [config] */
+  /** Auto-buy threshold: a Place bet of at least this amount on an auto-buy point is treated as a Buy. [config] */
   autoBuyMinimum: number;
+  /** Points whose Place bet auto-buys at or above autoBuyMinimum. Standard craps: 4 and 10. [config] */
+  autoBuyPoints: readonly number[];
+  /** Table minimum, used to size Place bets that are set to 'minimum'. [config] */
+  tableMinimum: number;
   /** Maximum odds multiple by point. [config] */
   maxOdds: { 4: number; 5: number; 6: number; 8: number; 9: number; 10: number };
 };
@@ -41,6 +45,8 @@ export const DEFAULT_PAYOUTS: PayoutConfig = {
   hardFour: 7,
   hardSix: 9,
   commissionRate: 0.05,
-  autoBuyMinimum: 25,
+  autoBuyMinimum: 20,
+  autoBuyPoints: [4, 10],
+  tableMinimum: 15,
   maxOdds: { 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3 },
 };

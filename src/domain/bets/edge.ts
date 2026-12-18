@@ -36,6 +36,21 @@ export const PLACE_PROFIT: Record<PointNumber, number> = {
   10: 9 / 5,
 };
 
+/**
+ * Stake unit for an exact Place payout: the denominator of the payout ratio. A 7:6 bet must be a
+ * multiple of 6 to pay exactly; 9:5 and 7:5 need multiples of 5.
+ */
+export const PLACE_UNIT: Record<PointNumber, number> = { 4: 5, 5: 5, 6: 6, 8: 6, 9: 5, 10: 5 };
+
+/**
+ * The smallest stake at or above the table minimum that pays a Place bet exactly. A $15 table
+ * takes $18 on the 6 or 8 and $15 on the 4, 5, 9 and 10.
+ */
+export function placeAmount(point: PointNumber, tableMinimum: number): number {
+  const unit = PLACE_UNIT[point];
+  return Math.ceil(tableMinimum / unit) * unit;
+}
+
 /** True odds for Buy, as profit per unit staked (2:1, 3:2, 6:5). */
 /** Also the Pass odds profit per unit; Don't Pass lays the reciprocal. */
 export const BUY_TRUE_ODDS: Record<PointNumber, number> = { 4: 2, 5: 1.5, 6: 1.2, 8: 1.2, 9: 1.5, 10: 2 };

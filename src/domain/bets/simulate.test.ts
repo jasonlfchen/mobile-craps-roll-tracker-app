@@ -1,5 +1,6 @@
 import { CATALOG } from './catalog';
 import { houseEdge } from './edge';
+import { DEFAULT_PAYOUTS } from './payouts';
 import { mulberry32, rollTotals } from './random';
 import { monteCarlo, simulate, walkForward } from './simulate';
 import type { Strategy } from './strategy';
@@ -91,6 +92,39 @@ describe('place bets', () => {
   });
 });
 
+describe('place bets at the table minimum and auto-buy', () => {
+  const placeOne = (point: 4 | 6, amount: number | 'minimum') => single([{ kind: 'place', point, amount }]);
+
+  test("'minimum' on a $15 table: Place 6 is $18 and pays $21 on a 6", () => {
+    expect(simulate(placeOne(6, 'minimum'), [6], { tableMinimum: 15 }).net).toBe(21);
+  });
+
+  test("'minimum' on a $15 table: Place 4 is $15 and pays $27 on a 4", () => {
+    expect(simulate(placeOne(4, 'minimum'), [4], { tableMinimum: 15 }).net).toBe(27);
+  });
+
+  test('Place 4 at $20 auto-buys: 2:1 less the $1 commission, so +$39', () => {
+    expect(simulate(placeOne(4, 20), [4]).net).toBe(39);
+  });
+
+  test('Place 4 at $25 auto-buys: $50 less $1 commission, so +$49', () => {
+    expect(simulate(placeOne(4, 25), [4]).net).toBe(49);
+  });
+
+  test('Place 6 never auto-buys: $30 on the 6 is a Place bet paying 7:6, so +$35', () => {
+    expect(simulate(placeOne(6, 30), [6]).net).toBe(35);
+  });
+
+  test('a Place 4 below the threshold is a Place bet at 9:5', () => {
+    expect(simulate(placeOne(4, 15), [4]).net).toBe(27);
+  });
+
+  test('the auto-buy threshold comes from config: raising it turns the $25 Buy back into a Place bet', () => {
+    const high = { ...DEFAULT_PAYOUTS, autoBuyMinimum: 50 };
+    expect(simulate(placeOne(4, 25), [4], { payouts: high }).net).toBe(45);
+  });
+});
+
 describe('martingale', () => {
   test('doubles after a loss and resets after a win', () => {
     const martingale = single([
@@ -130,6 +164,21 @@ describe('simulator against the closed-form house edges (long seeded sessions)',
   test('pass line without odds: edge 1.41%', () => {
     const result = simulate(pass(1), totals);
     expect(-result.net / result.wagered).toBeCloseTo(houseEdge('pass'), 2);
+  });
+
+  test('place 6 at the table minimum ($18 on a $15 table): edge 1.52%', () => {
+    const result = simulate(single([{ kind: 'place', point: 6, amount: 'minimum' }]), totals, { tableMinimum: 15 });
+    expect(-result.net / result.wagered).toBeCloseTo(houseEdge('place6'), 2);
+  });
+
+  test('place 4 at $15: edge 6.67%', () => {
+    const result = simulate(single([{ kind: 'place', point: 4, amount: 'minimum' }]), totals, { tableMinimum: 15 });
+    expect(-result.net / result.wagered).toBeCloseTo(houseEdge('place4'), 2);
+  });
+
+  test('place 4 as a Buy at $100 (no rounding): edge 1.67%', () => {
+    const result = simulate(single([{ kind: 'place', point: 4, amount: 100 }]), totals);
+    expect(-result.net / result.wagered).toBeCloseTo(houseEdge('buy4'), 2);
   });
 
   test("don't pass without odds: edge 1.36%", () => {

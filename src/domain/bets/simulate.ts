@@ -1,5 +1,5 @@
 import { MIN_ROLLS, Z_THRESHOLD } from '../coach/findings';
-import { BUY_TRUE_ODDS, PLACE_PROFIT, type PointNumber } from './edge';
+import { BUY_TRUE_ODDS, PLACE_PROFIT, placeAmount, type PointNumber } from './edge';
 import { mulberry32, rollTotals } from './random';
 import { DEFAULT_PAYOUTS, type PayoutConfig } from './payouts';
 import { SEVEN, STANDARD_RULES, type TableRules } from './rules';
@@ -10,14 +10,31 @@ export type SimOptions = {
   /** Stop betting once the net falls to minus this amount. Infinity means never. */
   bankroll?: number;
   payouts?: PayoutConfig;
+  /** Table minimum for Place bets set to 'minimum'. Defaults to the payout config. */
+  tableMinimum?: number;
   rules?: TableRules;
 };
+
+/** Stake for a Place bet: an explicit amount, or the exact-payout stake at the table minimum. */
+function placeStake(bet: PlaceBet, tableMinimum: number): number {
+  return bet.amount === 'minimum' ? placeAmount(bet.point, tableMinimum) : bet.amount;
+}
+
+/**
+ * Place win, or Buy win for 4 and 10 at or above the auto-buy threshold: 2:1 less the 5% commission,
+ * which is charged on the bet and rounded down. Below the threshold it is the Place payout.
+ */
+function placeWinnings(point: PointNumber, amount: number, payouts: PayoutConfig): number {
+  const autoBuys = payouts.autoBuyPoints.includes(point) && amount >= payouts.autoBuyMinimum;
+  if (!autoBuys) return winnings(amount, PLACE_PROFIT[point]);
+  return winnings(amount, BUY_TRUE_ODDS[point]) - Math.floor(payouts.commissionRate * amount);
+}
 
 export type SimulationResult = {
   rollsPlayed: number;
   /** Money won (positive) or lost (negative) over the session. */
   net: number;
-  /** Stakes on settled bets, including odds and Place bets. Bets still open at the end are left out. */
+  /** Stakes on resolved bets: each roll a Place bet or line bet settles counts its stake. Open bets at the end are left out. */
   wagered: number;
   maxDrawdown: number;
   busted: boolean;
@@ -56,6 +73,7 @@ function nextStake(bet: LineBet, losses: number): number {
  */
 export function simulate(strategy: Strategy, totals: readonly number[], options: SimOptions = {}): SimulationResult {
   const payouts = options.payouts ?? DEFAULT_PAYOUTS;
+  const tableMinimum = options.tableMinimum ?? payouts.tableMinimum;
   const rules = options.rules ?? STANDARD_RULES;
   const bankroll = options.bankroll ?? Infinity;
   const lineBet = strategy.bets.find((bet): bet is LineBet => bet.kind === 'line') ?? null;
@@ -82,20 +100,24 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
     const before = net;
     const { outcome, stateAfter } = stepTable(state, total, rules);
 
-    // Place bets work on every roll until a 7 takes them down.
+    // Place bets work on every roll until a 7 takes them down. A win pays and the bet stays up, so
+    // each roll that resolves a bet counts its stake as wagered (the basis of the house edge).
     if (placeBets.length > 0) {
       for (const bet of placeBets) {
-        if (!placed.has(bet.point)) {
-          placed.set(bet.point, bet.amount);
-          wagered += bet.amount;
-        }
+        if (!placed.has(bet.point)) placed.set(bet.point, placeStake(bet, tableMinimum));
       }
       if (total === SEVEN) {
-        for (const amount of placed.values()) net -= amount;
+        for (const amount of placed.values()) {
+          net -= amount;
+          wagered += amount;
+        }
         placed.clear();
       } else {
         const amount = placed.get(total as PointNumber);
-        if (amount !== undefined) net += winnings(amount, PLACE_PROFIT[total as PointNumber]);
+        if (amount !== undefined) {
+          net += placeWinnings(total as PointNumber, amount, payouts);
+          wagered += amount;
+        }
       }
     }
 
@@ -168,9 +190,8 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
     maxDrawdown = Math.max(maxDrawdown, peak - net);
   }
 
-  // Bets still open at the end are neither won nor lost, so take their stakes out of the total too.
-  let open = line ? line.amount + line.odds : 0;
-  for (const amount of placed.values()) open += amount;
+  // A line bet still open at the end is neither won nor lost, so take its stake out of the total too.
+  const open = line ? line.amount + line.odds : 0;
   return { rollsPlayed: perRoll.length, net, wagered: wagered - open, maxDrawdown, busted, perRoll };
 }
 

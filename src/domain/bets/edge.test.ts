@@ -1,5 +1,5 @@
 import { waysToRoll } from '../number-stats';
-import { houseEdge, pointBeforeSeven, type BetId } from './edge';
+import { houseEdge, placeAmount, PLACE_PROFIT, PLACE_UNIT, pointBeforeSeven, type BetId } from './edge';
 import { DEFAULT_PAYOUTS } from './payouts';
 import { STANDARD_RULES, type TableRules } from './rules';
 
@@ -101,5 +101,33 @@ describe('table rules change the pass-line edge', () => {
 describe('unknown bets', () => {
   test('throws instead of returning a silent edge', () => {
     expect(() => houseEdge('place7' as BetId)).toThrow('unsupported bet');
+  });
+});
+
+describe('place sizing', () => {
+  test('the stake unit is the denominator of each place payout, so the payout is a whole number', () => {
+    for (const point of [4, 5, 6, 8, 9, 10] as const) {
+      expect(Number.isInteger(PLACE_PROFIT[point] * PLACE_UNIT[point])).toBe(true);
+    }
+  });
+
+  test('$15 table: Place 6 and 8 take $18, the others take $15', () => {
+    expect(placeAmount(6, 15)).toBe(18);
+    expect(placeAmount(8, 15)).toBe(18);
+    expect(placeAmount(4, 15)).toBe(15);
+    expect(placeAmount(5, 15)).toBe(15);
+    expect(placeAmount(9, 15)).toBe(15);
+    expect(placeAmount(10, 15)).toBe(15);
+  });
+
+  test('$25 table: Place 6 and 8 take $30, Place 4 and 5 take $25', () => {
+    expect(placeAmount(6, 25)).toBe(30);
+    expect(placeAmount(4, 25)).toBe(25);
+    expect(placeAmount(5, 25)).toBe(25);
+  });
+
+  test('the auto-buy threshold is $20 and applies to 4 and 10 only', () => {
+    expect(DEFAULT_PAYOUTS.autoBuyMinimum).toBe(20);
+    expect(DEFAULT_PAYOUTS.autoBuyPoints).toEqual([4, 10]);
   });
 });
