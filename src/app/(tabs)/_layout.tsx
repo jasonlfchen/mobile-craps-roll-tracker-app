@@ -23,6 +23,11 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>Stats</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="chart.bar.fill" md="bar_chart" />
       </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="dice-coach">
+        <NativeTabs.Trigger.Label>Dice Coach</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="wand.and.stars" md="auto_awesome" />
+      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }

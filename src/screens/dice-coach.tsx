@@ -1,0 +1,104 @@
+import { useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
+import { useEffect, useMemo } from 'react';
+import { ScrollView, StyleSheet, Text } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { RecapCard } from '@/components/coach/recap-card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { RoundAction } from '@/components/ui/round-action';
+import { describeReport } from '@/domain/coach/describe';
+import { findNotableRolls } from '@/domain/coach/findings';
+import { formatPayload, toPayload } from '@/domain/coach/prompt';
+import { useCoachRecap } from '@/hooks/use-coach-recap';
+import { useSession, useSessionRolls } from '@/hooks/use-session';
+import { useSessionAnalysis } from '@/hooks/use-session-analysis';
+import { useActiveSession } from '@/providers/active-session-provider';
+import { colors, spacing } from '@/theme/tokens';
+
+export default function DiceCoachScreen() {
+  const router = useRouter();
+  const { activeSessionId } = useActiveSession();
+  const session = useSession(activeSessionId);
+  const rollState = useSessionRolls(activeSessionId);
+  const { rolls } = useSessionAnalysis(session.data?.diceSet ?? null, rollState.rolls);
+  const { state, request, reset } = useCoachRecap();
+
+  const report = useMemo(() => findNotableRolls(rolls), [rolls]);
+
+  // A recap describes one set of findings. Changing the session or the findings clears it.
+  const payloadText = useMemo(() => formatPayload(toPayload(report)), [report]);
+  useEffect(() => {
+    reset();
+  }, [activeSessionId, payloadText, reset]);
+
+  if (activeSessionId == null && !session.loading) {
+    return (
+      <SafeAreaView style={styles.screen} edges={['top']}>
+        <EmptyState
+          title="No session selected"
+          message="The recap appears once you have a session with rolls."
+          action={
+            <RoundAction
+              label="New session"
+              tone="lavender"
+              icon={<SymbolView name="plus" tintColor={colors.textOnAccent} size={24} />}
+              onPress={() => router.push('/new-session')}
+            />
+          }
+        />
+      </SafeAreaView>
+    );
+  }
+
+  const error = session.error ?? rollState.error;
+  if (error) {
+    return (
+      <SafeAreaView style={styles.screen} edges={['top']}>
+        <EmptyState title="Couldn't load the recap" message={error.message} />
+      </SafeAreaView>
+    );
+  }
+
+  const { summary, lines } = describeReport(report);
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+        <Text style={styles.title}>Dice Coach</Text>
+        <Text style={styles.subtitle}>{session.data?.name ?? ''}</Text>
+
+        <RecapCard
+          summary={summary}
+          lines={lines}
+          state={state}
+          canRequest={report.status === 'ok'}
+          onRequest={() => request(toPayload(report))}
+        />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.xxl,
+    gap: spacing.lg,
+  },
+  title: {
+    color: colors.text,
+    fontSize: 34,
+    fontWeight: '700',
+    marginTop: spacing.md,
+  },
+  subtitle: {
+    color: colors.textMuted,
+    fontSize: 15,
+    marginTop: 2,
+  },
+});

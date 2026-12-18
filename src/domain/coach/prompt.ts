@@ -155,19 +155,15 @@ function payloadFinding(f: Finding): PayloadSubject | PayloadSession {
  * narration may quote, so the model has nothing to recompute.
  */
 export function buildFindingsMessage(report: CoachReport): string {
-  const payload: CoachPayload =
-    report.status === 'insufficient-rolls'
-      ? {
-          status: report.status,
-          rollCount: report.rollCount,
-          minRolls: report.minRolls,
-        }
-      : {
-          status: report.status,
-          rollCount: report.rollCount,
-          findings: report.findings.map(payloadFinding),
-        };
-  return formatPayload(payload);
+  return formatPayload(toPayload(report));
+}
+
+/** The report as the payload the server accepts: rounded, with no raw rolls. */
+export function toPayload(report: CoachReport): CoachPayload {
+  if (report.status === 'insufficient-rolls') {
+    return { status: report.status, rollCount: report.rollCount, minRolls: report.minRolls };
+  }
+  return { status: report.status, rollCount: report.rollCount, findings: report.findings.map(payloadFinding) };
 }
 
 /** The exact text the model receives for a payload. The server uses this too, so both sides format alike. */
