@@ -9,14 +9,15 @@ export const CATALOG: readonly Strategy[] = [
   {
     id: 'pass-max-odds',
     name: 'Pass line with max odds',
-    description: '$10 on the Pass line, with the table maximum odds behind the point.',
-    bets: [{ kind: 'line', line: 'pass', amount: 10, odds: 'max', progression: 'flat', maxDoublings: 0 }],
+    description:
+      '$15 on the Pass line (the table minimum on a $15 table), with the table maximum odds behind the point.',
+    bets: [{ kind: 'line', line: 'pass', amount: 15, odds: 'max', progression: 'flat', maxDoublings: 0 }],
   },
   {
     id: 'dont-pass-max-odds',
     name: "Don't pass with max odds",
-    description: "$10 on Don't Pass, with the table maximum lay odds behind the point.",
-    bets: [{ kind: 'line', line: 'dontPass', amount: 10, odds: 'max', progression: 'flat', maxDoublings: 0 }],
+    description: "$15 on Don't Pass, with the table maximum lay odds behind the point.",
+    bets: [{ kind: 'line', line: 'dontPass', amount: 15, odds: 'max', progression: 'flat', maxDoublings: 0 }],
   },
   {
     id: 'place-6-8',
@@ -49,8 +50,8 @@ export const CATALOG: readonly Strategy[] = [
   {
     id: 'martingale-pass',
     name: 'Martingale on the Pass line',
-    description: '$5 on the Pass line, doubled after each loss for up to 6 doublings, no odds.',
-    bets: [{ kind: 'line', line: 'pass', amount: 5, odds: 'none', progression: 'martingale', maxDoublings: 6 }],
+    description: '$15 on the Pass line, doubled after each loss for up to 6 doublings, no odds.',
+    bets: [{ kind: 'line', line: 'pass', amount: 15, odds: 'none', progression: 'martingale', maxDoublings: 6 }],
   },
 ];
 

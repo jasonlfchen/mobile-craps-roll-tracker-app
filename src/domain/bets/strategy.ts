@@ -1,5 +1,6 @@
 import { PLACE_UNIT, type PointNumber } from './edge';
 import { DEFAULT_PAYOUTS } from './payouts';
+import { tableMinimumViolation } from './minimums';
 
 /** Odds behind a Pass or Don't Pass line bet: none, the table maximum for the point, or a multiple of the line bet (at most 5x). */
 export type OddsSetting = 'none' | 'max' | number;
@@ -70,7 +71,7 @@ function checkAmount(value: unknown, label: string): string | null {
   return null;
 }
 
-function parseBet(raw: unknown, index: number, tableMinimum: number): { bet: StrategyBet } | { error: string } {
+function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: string } {
   const where = `bet ${index + 1}`;
   if (!isObject(raw)) return { error: `${where} must be an object` };
   switch (raw.kind) {
@@ -136,9 +137,6 @@ function parseBet(raw: unknown, index: number, tableMinimum: number): { bet: Str
         if (raw.amount === 'minimum') return { bet: { kind: 'field', amount: 'minimum' } };
         const amountError = checkAmount(raw.amount, `${where} amount`);
         if (amountError) return { error: amountError };
-        if ((raw.amount as number) < tableMinimum) {
-          return { error: `${where}: a field bet cannot be below the table minimum of $${tableMinimum}` };
-        }
         return { bet: { kind: 'field', amount: raw.amount as number } };
       }
       const amountError = checkAmount(raw.amount, `${where} amount`);
@@ -173,10 +171,12 @@ export function parseStrategy(input: unknown, tableMinimum: number = DEFAULT_PAY
   }
   const bets: StrategyBet[] = [];
   for (const [index, raw] of input.bets.entries()) {
-    const parsed = parseBet(raw, index, tableMinimum);
+    const parsed = parseBet(raw, index);
     if ('error' in parsed) return { ok: false, error: parsed.error };
     bets.push(parsed.bet);
   }
+  const violation = tableMinimumViolation(bets, tableMinimum);
+  if (violation) return { ok: false, error: violation };
   const counts = new Map<string, number>();
   for (const bet of bets) {
     const key = bet.kind === 'place' ? `place${bet.point}` : bet.kind;

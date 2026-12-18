@@ -1,11 +1,11 @@
 import { CATALOG, findStrategy } from './catalog';
 import { parseStrategy } from './strategy';
 
-const passBet = { kind: 'line', line: 'pass', amount: 10, odds: 'none', progression: 'flat', maxDoublings: 0 };
+const passBet = { kind: 'line', line: 'pass', amount: 15, odds: 'none', progression: 'flat', maxDoublings: 0 };
 const base = { id: 'test-strategy', name: 'Test', description: '', bets: [passBet] };
 
-function expectError(input: unknown, pattern: RegExp) {
-  const result = parseStrategy(input);
+function expectError(input: unknown, pattern: RegExp, tableMinimum?: number) {
+  const result = tableMinimum === undefined ? parseStrategy(input) : parseStrategy(input, tableMinimum);
   expect(result.ok).toBe(false);
   if (!result.ok) expect(result.error).toMatch(pattern);
 }
@@ -68,8 +68,8 @@ describe('parseStrategy', () => {
       {
         ...base,
         bets: [
-          { kind: 'place', point: 6, amount: 6 },
-          { kind: 'place', point: 6, amount: 12 },
+          { kind: 'place', point: 6, amount: 18 },
+          { kind: 'place', point: 6, amount: 24 },
         ],
       },
       /only one place6 bet/,
@@ -134,5 +134,39 @@ describe('field bets follow the table minimum', () => {
   test('checks the field against the table minimum it is given', () => {
     expect(parseStrategy(field(5), 5).ok).toBe(true);
     expect(parseStrategy(field(10), 25).ok).toBe(false);
+  });
+});
+
+describe('table minimums in the validator', () => {
+  const withBets = (bets: unknown[]) => ({ ...base, bets });
+
+  test('rejects a Pass line bet below the table minimum and accepts one at it', () => {
+    expectError(withBets([{ ...passBet, amount: 10 }]), /a Pass line bet cannot be below the table minimum of \$15/);
+    expect(parseStrategy(withBets([{ ...passBet, amount: 15 }])).ok).toBe(true);
+    expect(parseStrategy(withBets([{ ...passBet, amount: 20 }])).ok).toBe(true);
+  });
+
+  test('rejects a martingale base below the minimum', () => {
+    expectError(
+      withBets([{ ...passBet, amount: 5, progression: 'martingale', maxDoublings: 6 }]),
+      /cannot be below the table minimum/,
+    );
+  });
+
+  test('rejects an explicit Place bet below the minimum, even when it is a multiple of its unit', () => {
+    expectError(
+      withBets([{ kind: 'place', point: 6, amount: 12 }]),
+      /a Place 6 bet cannot be below the table minimum of \$15/,
+    );
+    expect(parseStrategy(withBets([{ kind: 'place', point: 6, amount: 18 }])).ok).toBe(true);
+  });
+
+  test('allows Any Seven below the table minimum', () => {
+    expect(parseStrategy(withBets([{ kind: 'anySeven', amount: 1 }])).ok).toBe(true);
+  });
+
+  test('checks against a table minimum passed in', () => {
+    expectError(withBets([{ ...passBet, amount: 15 }]), /table minimum of \$25/, 25);
+    expect(parseStrategy(withBets([{ ...passBet, amount: 15 }]), 15).ok).toBe(true);
   });
 });

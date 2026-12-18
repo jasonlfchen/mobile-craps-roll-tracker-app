@@ -1,4 +1,5 @@
 import { MIN_ROLLS, Z_THRESHOLD } from '../coach/findings';
+import { tableMinimumViolation } from './minimums';
 import { BUY_TRUE_ODDS, PLACE_PROFIT, placeAmount, type PointNumber } from './edge';
 import { mulberry32, rollTotals } from './random';
 import { DEFAULT_PAYOUTS, type PayoutConfig } from './payouts';
@@ -79,9 +80,8 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
   const lineBet = strategy.bets.find((bet): bet is LineBet => bet.kind === 'line') ?? null;
   const placeBets = strategy.bets.filter((bet): bet is PlaceBet => bet.kind === 'place');
   const fieldBet = strategy.bets.find((bet): bet is FieldBet => bet.kind === 'field') ?? null;
-  if (fieldBet && fieldBet.amount !== 'minimum' && fieldBet.amount < tableMinimum) {
-    throw new Error(`field bet of $${fieldBet.amount} is below the table minimum of $${tableMinimum}`);
-  }
+  const violation = tableMinimumViolation(strategy.bets, tableMinimum);
+  if (violation) throw new Error(violation);
   const fieldAmount = fieldBet ? (fieldBet.amount === 'minimum' ? tableMinimum : fieldBet.amount) : 0;
   const anySevenBet = strategy.bets.find((bet): bet is AnySevenBet => bet.kind === 'anySeven') ?? null;
 

@@ -1,0 +1,76 @@
+import type { BetId } from './edge';
+import type { StrategyBet } from './strategy';
+
+/**
+ * How a bet relates to the table minimum.
+ * - at-or-above: a wager must be at least the table minimum.
+ * - below-allowed: a wager may be below the table minimum.
+ * - to-confirm: the owner has not ruled yet; nothing is enforced.
+ */
+export type MinimumRule = 'at-or-above' | 'below-allowed' | 'to-confirm';
+
+/**
+ * The minimum rule for every bet the engine knows. Typed as a Record over BetId, so adding a bet to
+ * edge.ts is a compile error until it has a rule here.
+ */
+export const MINIMUM_RULES: Record<BetId, MinimumRule> = {
+  pass: 'at-or-above',
+  dontPass: 'at-or-above',
+  odds: 'to-confirm',
+  field: 'at-or-above',
+  anySeven: 'below-allowed',
+  anyCraps: 'below-allowed',
+  aces: 'to-confirm',
+  boxcars: 'to-confirm',
+  aceDeuce: 'to-confirm',
+  place4: 'at-or-above',
+  place5: 'at-or-above',
+  place6: 'at-or-above',
+  place8: 'at-or-above',
+  place9: 'at-or-above',
+  place10: 'at-or-above',
+  buy4: 'to-confirm',
+  buy5: 'to-confirm',
+  buy6: 'to-confirm',
+  buy8: 'to-confirm',
+  buy9: 'to-confirm',
+  buy10: 'to-confirm',
+  lay4: 'to-confirm',
+  lay5: 'to-confirm',
+  lay6: 'to-confirm',
+  lay8: 'to-confirm',
+  lay9: 'to-confirm',
+  lay10: 'to-confirm',
+  hardFour: 'to-confirm',
+  hardSix: 'to-confirm',
+  hardEight: 'to-confirm',
+  hardTen: 'to-confirm',
+};
+
+/**
+ * The first strategy bet that is below the table minimum where the rules require it, as a message
+ * for the player, or null when every bet is allowed. Used by the validator and the simulator, so the
+ * two cannot disagree.
+ */
+export function tableMinimumViolation(bets: readonly StrategyBet[], tableMinimum: number): string | null {
+  const below = (amount: number) => amount < tableMinimum;
+  for (const bet of bets) {
+    if (bet.kind === 'line') {
+      const id: BetId = bet.line;
+      if (MINIMUM_RULES[id] === 'at-or-above' && typeof bet.amount === 'number' && below(bet.amount)) {
+        const label = bet.line === 'pass' ? 'a Pass line bet' : "a Don't Pass bet";
+        return `${label} cannot be below the table minimum of $${tableMinimum}`;
+      }
+    } else if (bet.kind === 'place') {
+      const id: BetId = `place${bet.point}`;
+      if (MINIMUM_RULES[id] === 'at-or-above' && typeof bet.amount === 'number' && below(bet.amount)) {
+        return `a Place ${bet.point} bet cannot be below the table minimum of $${tableMinimum}`;
+      }
+    } else if (bet.kind === 'field') {
+      if (MINIMUM_RULES.field === 'at-or-above' && typeof bet.amount === 'number' && below(bet.amount)) {
+        return `a field bet cannot be below the table minimum of $${tableMinimum}`;
+      }
+    }
+  }
+  return null;
+}
