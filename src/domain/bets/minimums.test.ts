@@ -20,6 +20,13 @@ describe('MINIMUM_RULES', () => {
     }
   });
 
+  test('Buy, Lay and hardways are at or above; odds and hop-style bets may be below', () => {
+    expect(MINIMUM_RULES.buy4).toBe('at-or-above');
+    expect(MINIMUM_RULES.lay10).toBe('at-or-above');
+    expect(MINIMUM_RULES.hardSix).toBe('at-or-above');
+    expect(MINIMUM_RULES.odds).toBe('below-allowed');
+  });
+
   test('any craps and any seven may be below the table minimum', () => {
     expect(MINIMUM_RULES.anyCraps).toBe('below-allowed');
     expect(MINIMUM_RULES.anySeven).toBe('below-allowed');
