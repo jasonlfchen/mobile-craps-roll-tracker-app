@@ -1,4 +1,5 @@
 import { PLACE_UNIT, type PointNumber } from './edge';
+import { DEFAULT_PAYOUTS } from './payouts';
 
 /** Odds behind a Pass or Don't Pass line bet: none, the table maximum for the point, or a multiple of the line bet (at most 5x). */
 export type OddsSetting = 'none' | 'max' | number;
@@ -22,6 +23,10 @@ export type PlaceBet = { kind: 'place'; point: PointNumber; amount: number | 'mi
 
 /** The field is re-bet every roll. */
 /** The field is re-bet every roll. It is always placed at the table minimum ('minimum'). */
+/**
+ * The field is re-bet every roll. Any amount at or above the table minimum; 'minimum' means exactly
+ * the table minimum.
+ */
 export type FieldBet = { kind: 'field'; amount: number | 'minimum' };
 
 /** Any 7 is re-bet every roll. */
@@ -65,7 +70,7 @@ function checkAmount(value: unknown, label: string): string | null {
   return null;
 }
 
-function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: string } {
+function parseBet(raw: unknown, index: number, tableMinimum: number): { bet: StrategyBet } | { error: string } {
   const where = `bet ${index + 1}`;
   if (!isObject(raw)) return { error: `${where} must be an object` };
   switch (raw.kind) {
@@ -128,10 +133,13 @@ function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: 
       const extra = onlyKeys(raw, ['kind', 'amount']);
       if (extra) return { error: `${where}: ${extra}` };
       if (raw.kind === 'field') {
-        if (raw.amount !== 'minimum') {
-          return { error: `${where}: field bets are placed at the table minimum, so amount must be 'minimum'` };
+        if (raw.amount === 'minimum') return { bet: { kind: 'field', amount: 'minimum' } };
+        const amountError = checkAmount(raw.amount, `${where} amount`);
+        if (amountError) return { error: amountError };
+        if ((raw.amount as number) < tableMinimum) {
+          return { error: `${where}: a field bet cannot be below the table minimum of $${tableMinimum}` };
         }
-        return { bet: { kind: 'field', amount: 'minimum' } };
+        return { bet: { kind: 'field', amount: raw.amount as number } };
       }
       const amountError = checkAmount(raw.amount, `${where} amount`);
       if (amountError) return { error: amountError };
@@ -147,7 +155,7 @@ function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: 
  * the first problem. Limits: at most one line bet, one place bet per point, one field and one
  * any-seven bet, and at most MAX_BETS bets in all.
  */
-export function parseStrategy(input: unknown): ParseResult {
+export function parseStrategy(input: unknown, tableMinimum: number = DEFAULT_PAYOUTS.tableMinimum): ParseResult {
   if (!isObject(input)) return { ok: false, error: 'strategy must be an object' };
   const extra = onlyKeys(input, ['id', 'name', 'description', 'bets']);
   if (extra) return { ok: false, error: extra };
@@ -165,7 +173,7 @@ export function parseStrategy(input: unknown): ParseResult {
   }
   const bets: StrategyBet[] = [];
   for (const [index, raw] of input.bets.entries()) {
-    const parsed = parseBet(raw, index);
+    const parsed = parseBet(raw, index, tableMinimum);
     if ('error' in parsed) return { ok: false, error: parsed.error };
     bets.push(parsed.bet);
   }

@@ -14,10 +14,10 @@ const dontPass = (amount: number, odds: 'none' | 'max' = 'none') =>
 describe('field bet', () => {
   test('wins on 2 at 2:1, 12 at 3:1, other field numbers at 1:1, loses on 5 to 8', () => {
     const field = single([{ kind: 'field', amount: 5 }]);
-    expect(simulate(field, [2]).net).toBe(10);
-    expect(simulate(field, [12]).net).toBe(15);
-    expect(simulate(field, [4]).net).toBe(5);
-    expect(simulate(field, [6]).net).toBe(-5);
+    expect(simulate(field, [2], { tableMinimum: 5 }).net).toBe(10);
+    expect(simulate(field, [12], { tableMinimum: 5 }).net).toBe(15);
+    expect(simulate(field, [4], { tableMinimum: 5 }).net).toBe(5);
+    expect(simulate(field, [6], { tableMinimum: 5 }).net).toBe(-5);
   });
 });
 
@@ -135,6 +135,16 @@ describe('field at the table minimum', () => {
   });
 });
 
+describe('field below the table minimum', () => {
+  test('a $5 field bet on a $15 table is refused, not simulated', () => {
+    expect(() => simulate(single([{ kind: 'field', amount: 5 }]), [2])).toThrow(/below the table minimum of \$15/);
+  });
+
+  test('a field bet above the minimum is allowed: $20 on a $15 table wins $40 on a 2', () => {
+    expect(simulate(single([{ kind: 'field', amount: 20 }]), [2]).net).toBe(40);
+  });
+});
+
 describe('martingale', () => {
   test('doubles after a loss and resets after a win', () => {
     const martingale = single([
@@ -167,7 +177,7 @@ describe('simulator against the closed-form house edges (long seeded sessions)',
   const totals = rollTotals(mulberry32(20260101), ROLLS);
 
   test('field: edge 1/36 on every roll', () => {
-    const result = simulate(single([{ kind: 'field', amount: 1 }]), totals.slice(0, 200_000));
+    const result = simulate(single([{ kind: 'field', amount: 1 }]), totals.slice(0, 200_000), { tableMinimum: 1 });
     expect(-result.net / result.wagered).toBeCloseTo(houseEdge('field'), 2);
   });
 

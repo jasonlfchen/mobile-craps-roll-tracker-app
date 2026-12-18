@@ -122,7 +122,17 @@ describe('field bets follow the table minimum', () => {
     expect(parseStrategy(field('minimum')).ok).toBe(true);
   });
 
-  test('rejects an explicit field amount', () => {
-    expectError(field(5), /field bets are placed at the table minimum, so amount must be 'minimum'/);
+  test('rejects a field bet below the table minimum', () => {
+    expectError(field(5), /a field bet cannot be below the table minimum of \$15/);
+  });
+
+  test('accepts a field bet above the table minimum', () => {
+    expect(parseStrategy(field(20)).ok).toBe(true);
+    expect(parseStrategy(field(15)).ok).toBe(true);
+  });
+
+  test('checks the field against the table minimum it is given', () => {
+    expect(parseStrategy(field(5), 5).ok).toBe(true);
+    expect(parseStrategy(field(10), 25).ok).toBe(false);
   });
 });
