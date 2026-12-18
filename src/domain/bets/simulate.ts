@@ -36,6 +36,14 @@ function oddsStake(setting: OddsSetting, point: number, amount: number, payouts:
   return multiple * amount;
 }
 
+/**
+ * Winnings on a stake at a payout ratio, rounded down to whole dollars as casinos pay in chips.
+ * The small epsilon stops float error (6 x 7/6) from rounding 7 down to 6.
+ */
+export function winnings(stake: number, ratio: number): number {
+  return Math.floor(stake * ratio + 1e-9);
+}
+
 /** The line bet's stake for the next come-out: the base amount, doubled per loss for a martingale. */
 function nextStake(bet: LineBet, losses: number): number {
   return bet.progression === 'martingale' ? bet.amount * 2 ** Math.min(losses, bet.maxDoublings) : bet.amount;
@@ -87,7 +95,7 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
         placed.clear();
       } else {
         const amount = placed.get(total as PointNumber);
-        if (amount !== undefined) net += amount * PLACE_PROFIT[total as PointNumber];
+        if (amount !== undefined) net += winnings(amount, PLACE_PROFIT[total as PointNumber]);
       }
     }
 
@@ -96,9 +104,9 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
       if (FIELD_LOSES.has(total)) {
         net -= fieldBet.amount;
       } else if (total === 2) {
-        net += fieldBet.amount * payouts.fieldTwo;
+        net += winnings(fieldBet.amount, payouts.fieldTwo);
       } else if (total === 12) {
-        net += fieldBet.amount * payouts.fieldTwelve;
+        net += winnings(fieldBet.amount, payouts.fieldTwelve);
       } else {
         net += fieldBet.amount;
       }
@@ -106,7 +114,7 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
 
     if (anySevenBet) {
       wagered += anySevenBet.amount;
-      net += total === SEVEN ? anySevenBet.amount * payouts.anySeven : -anySevenBet.amount;
+      net += total === SEVEN ? winnings(anySevenBet.amount, payouts.anySeven) : -anySevenBet.amount;
     }
 
     if (lineBet) {
@@ -140,9 +148,9 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
           settled = true;
           const ratio = BUY_TRUE_ODDS[line.point as PointNumber];
           if (lineBet.line === 'pass') {
-            lineNet = outcome === 'point-made' ? amount + odds * ratio : -(amount + odds);
+            lineNet = outcome === 'point-made' ? amount + winnings(odds, ratio) : -(amount + odds);
           } else {
-            lineNet = outcome === 'point-made' ? -(amount + odds) : amount + odds / ratio;
+            lineNet = outcome === 'point-made' ? -(amount + odds) : amount + winnings(odds, 1 / ratio);
           }
         }
         if (settled) {

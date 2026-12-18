@@ -63,6 +63,10 @@ describe("don't pass, hand-checked", () => {
     expect(simulate(dontPass(10), [6, 7]).net).toBe(10);
     expect(simulate(dontPass(10), [6, 6]).net).toBe(-10);
   });
+
+  test('lay odds win rounded down: max odds on a 6 ($50 laid) pays $41 on a seven, so $10 + $41', () => {
+    expect(simulate(dontPass(10, 'max'), [6, 7]).net).toBe(51);
+  });
 });
 
 describe('place bets', () => {
@@ -80,6 +84,10 @@ describe('place bets', () => {
       { kind: 'place', point: 8, amount: 6 },
     ]);
     expect(simulate(both, [6, 7]).net).toBe(7 - 12);
+  });
+
+  test('payouts are rounded down to whole dollars: $5 on the 6 pays $5, not $5.83', () => {
+    expect(simulate(single([{ kind: 'place', point: 6, amount: 5 }]), [6]).net).toBe(5);
   });
 });
 
