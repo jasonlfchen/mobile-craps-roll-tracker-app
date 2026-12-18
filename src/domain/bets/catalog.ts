@@ -1,0 +1,57 @@
+import type { Strategy } from './strategy';
+
+/**
+ * Named strategies the coach can evaluate. Each is written as the JSON a model would produce, so
+ * the same validator checks both. Every one has a negative expectation on the table: the catalog
+ * exists to compare them, not to recommend them.
+ */
+export const CATALOG: readonly Strategy[] = [
+  {
+    id: 'pass-max-odds',
+    name: 'Pass line with max odds',
+    description: '$10 on the Pass line, with the table maximum odds behind the point.',
+    bets: [{ kind: 'line', line: 'pass', amount: 10, odds: 'max', progression: 'flat', maxDoublings: 0 }],
+  },
+  {
+    id: 'dont-pass-max-odds',
+    name: "Don't pass with max odds",
+    description: "$10 on Don't Pass, with the table maximum lay odds behind the point.",
+    bets: [{ kind: 'line', line: 'dontPass', amount: 10, odds: 'max', progression: 'flat', maxDoublings: 0 }],
+  },
+  {
+    id: 'place-6-8',
+    name: 'Place 6 and 8',
+    description: '$6 on each of the 6 and the 8. They stay up until a 7 takes them down.',
+    bets: [
+      { kind: 'place', point: 6, amount: 6 },
+      { kind: 'place', point: 8, amount: 6 },
+    ],
+  },
+  {
+    id: 'field-only',
+    name: 'Field only',
+    description: '$5 on the field every roll.',
+    bets: [{ kind: 'field', amount: 5 }],
+  },
+  {
+    id: 'iron-cross',
+    name: 'Iron Cross',
+    description: '$5 on the field and Place 5, $6 on Place 6 and Place 8, every roll the bets are up.',
+    bets: [
+      { kind: 'field', amount: 5 },
+      { kind: 'place', point: 5, amount: 5 },
+      { kind: 'place', point: 6, amount: 6 },
+      { kind: 'place', point: 8, amount: 6 },
+    ],
+  },
+  {
+    id: 'martingale-pass',
+    name: 'Martingale on the Pass line',
+    description: '$5 on the Pass line, doubled after each loss for up to 6 doublings, no odds.',
+    bets: [{ kind: 'line', line: 'pass', amount: 5, odds: 'none', progression: 'martingale', maxDoublings: 6 }],
+  },
+];
+
+export function findStrategy(id: string): Strategy | undefined {
+  return CATALOG.find((strategy) => strategy.id === id);
+}

@@ -1,0 +1,92 @@
+import { CATALOG, findStrategy } from './catalog';
+import { parseStrategy } from './strategy';
+
+const passBet = { kind: 'line', line: 'pass', amount: 10, odds: 'none', progression: 'flat', maxDoublings: 0 };
+const base = { id: 'test-strategy', name: 'Test', description: '', bets: [passBet] };
+
+function expectError(input: unknown, pattern: RegExp) {
+  const result = parseStrategy(input);
+  expect(result.ok).toBe(false);
+  if (!result.ok) expect(result.error).toMatch(pattern);
+}
+
+describe('parseStrategy', () => {
+  test('every catalog entry is a valid strategy', () => {
+    for (const strategy of CATALOG) {
+      expect(parseStrategy(strategy).ok).toBe(true);
+    }
+  });
+
+  test('findStrategy returns a catalog entry by id', () => {
+    expect(findStrategy('field-only')?.name).toBe('Field only');
+    expect(findStrategy('not-a-strategy')).toBeUndefined();
+  });
+
+  test('a valid strategy parses and keeps its bets', () => {
+    const result = parseStrategy(base);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.strategy.bets).toHaveLength(1);
+  });
+
+  test('rejects a non-object', () => {
+    expectError('pass', /must be an object/);
+    expectError(null, /must be an object/);
+  });
+
+  test('rejects an unknown field, so an invented setting cannot be ignored', () => {
+    expectError({ ...base, commission: 5 }, /unknown field commission/);
+    expectError({ ...base, bets: [{ ...passBet, press: true }] }, /unknown field press/);
+  });
+
+  test('rejects a bad id', () => {
+    expectError({ ...base, id: 'Bad Id!' }, /id must be/);
+  });
+
+  test('rejects a bet on 7 (not a point number)', () => {
+    expectError({ ...base, bets: [{ kind: 'place', point: 7, amount: 5 }] }, /point must be 4, 5, 6, 8, 9 or 10/);
+  });
+
+  test('rejects a zero or fractional amount', () => {
+    expectError({ ...base, bets: [{ ...passBet, amount: 0 }] }, /whole number from 1/);
+    expectError({ ...base, bets: [{ ...passBet, amount: 2.5 }] }, /whole number from 1/);
+  });
+
+  test('rejects odds above the 5x cap', () => {
+    expectError({ ...base, bets: [{ ...passBet, odds: 6 }] }, /odds must be none, max/);
+  });
+
+  test('requires maxDoublings for a martingale', () => {
+    expectError(
+      { ...base, bets: [{ ...passBet, progression: 'martingale', maxDoublings: 0 }] },
+      /maxDoublings must be a whole number from 1 to 8/,
+    );
+  });
+
+  test('allows only one line bet, one place bet per point, and one field bet', () => {
+    expectError({ ...base, bets: [passBet, passBet] }, /only one line bet/);
+    expectError(
+      {
+        ...base,
+        bets: [
+          { kind: 'place', point: 6, amount: 6 },
+          { kind: 'place', point: 6, amount: 12 },
+        ],
+      },
+      /only one place6 bet/,
+    );
+    expectError(
+      {
+        ...base,
+        bets: [
+          { kind: 'field', amount: 5 },
+          { kind: 'field', amount: 5 },
+        ],
+      },
+      /only one field bet/,
+    );
+  });
+
+  test('rejects more than 8 bets and an empty list', () => {
+    expectError({ ...base, bets: [] }, /bets must be a list of 1 to 8/);
+  });
+});

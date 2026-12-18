@@ -1,0 +1,165 @@
+import type { PointNumber } from './edge';
+
+/** Odds behind a Pass or Don't Pass line bet: none, the table maximum for the point, or a multiple of the line bet (at most 5x). */
+export type OddsSetting = 'none' | 'max' | number;
+
+export type LineBet = {
+  kind: 'line';
+  line: 'pass' | 'dontPass';
+  amount: number;
+  odds: OddsSetting;
+  /** flat keeps the amount; martingale doubles after each loss, up to maxDoublings. */
+  progression: 'flat' | 'martingale';
+  maxDoublings: number;
+};
+
+/** A Place bet stays on until a 7 takes it down. */
+export type PlaceBet = { kind: 'place'; point: PointNumber; amount: number };
+
+/** The field is re-bet every roll. */
+export type FieldBet = { kind: 'field'; amount: number };
+
+/** Any 7 is re-bet every roll. */
+export type AnySevenBet = { kind: 'anySeven'; amount: number };
+
+export type StrategyBet = LineBet | PlaceBet | FieldBet | AnySevenBet;
+
+/** A betting strategy as plain JSON, so a model can propose one and the simulator can check it. */
+export type Strategy = {
+  id: string;
+  name: string;
+  description: string;
+  bets: StrategyBet[];
+};
+
+export type ParseResult = { ok: true; strategy: Strategy } | { ok: false; error: string };
+
+export const MAX_BETS = 8;
+export const MAX_AMOUNT = 10_000;
+export const MAX_ODDS_MULTIPLE = 5;
+export const MAX_DOUBLINGS = 8;
+const POINTS: readonly PointNumber[] = [4, 5, 6, 8, 9, 10];
+const ID_PATTERN = /^[a-z0-9-]{1,40}$/;
+
+type Obj = Record<string, unknown>;
+
+function isObject(value: unknown): value is Obj {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Fails on any key outside the allowed set, so an invented field is an error, not a silent no-op. */
+function onlyKeys(obj: Obj, allowed: string[]): string | null {
+  const extra = Object.keys(obj).filter((key) => !allowed.includes(key));
+  return extra.length > 0 ? `unknown field ${extra.join(', ')}` : null;
+}
+
+function checkAmount(value: unknown, label: string): string | null {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > MAX_AMOUNT) {
+    return `${label} must be a whole number from 1 to ${MAX_AMOUNT}`;
+  }
+  return null;
+}
+
+function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: string } {
+  const where = `bet ${index + 1}`;
+  if (!isObject(raw)) return { error: `${where} must be an object` };
+  switch (raw.kind) {
+    case 'line': {
+      const extra = onlyKeys(raw, ['kind', 'line', 'amount', 'odds', 'progression', 'maxDoublings']);
+      if (extra) return { error: `${where}: ${extra}` };
+      if (raw.line !== 'pass' && raw.line !== 'dontPass') return { error: `${where}: line must be pass or dontPass` };
+      const amountError = checkAmount(raw.amount, `${where} amount`);
+      if (amountError) return { error: amountError };
+      const odds = raw.odds ?? 'none';
+      const oddsOk =
+        odds === 'none' ||
+        odds === 'max' ||
+        (typeof odds === 'number' && Number.isInteger(odds) && odds >= 1 && odds <= MAX_ODDS_MULTIPLE);
+      if (!oddsOk)
+        return { error: `${where}: odds must be none, max, or a whole multiple from 1 to ${MAX_ODDS_MULTIPLE}` };
+      if (raw.progression !== 'flat' && raw.progression !== 'martingale') {
+        return { error: `${where}: progression must be flat or martingale` };
+      }
+      const doublings = raw.maxDoublings ?? 0;
+      if (raw.progression === 'martingale') {
+        if (
+          typeof doublings !== 'number' ||
+          !Number.isInteger(doublings) ||
+          doublings < 1 ||
+          doublings > MAX_DOUBLINGS
+        ) {
+          return { error: `${where}: maxDoublings must be a whole number from 1 to ${MAX_DOUBLINGS}` };
+        }
+      }
+      return {
+        bet: {
+          kind: 'line',
+          line: raw.line,
+          amount: raw.amount as number,
+          odds: odds as OddsSetting,
+          progression: raw.progression,
+          maxDoublings: typeof doublings === 'number' ? doublings : 0,
+        },
+      };
+    }
+    case 'place': {
+      const extra = onlyKeys(raw, ['kind', 'point', 'amount']);
+      if (extra) return { error: `${where}: ${extra}` };
+      if (!POINTS.includes(raw.point as PointNumber)) return { error: `${where}: point must be 4, 5, 6, 8, 9 or 10` };
+      const amountError = checkAmount(raw.amount, `${where} amount`);
+      if (amountError) return { error: amountError };
+      return { bet: { kind: 'place', point: raw.point as PointNumber, amount: raw.amount as number } };
+    }
+    case 'field':
+    case 'anySeven': {
+      const extra = onlyKeys(raw, ['kind', 'amount']);
+      if (extra) return { error: `${where}: ${extra}` };
+      const amountError = checkAmount(raw.amount, `${where} amount`);
+      if (amountError) return { error: amountError };
+      return { bet: { kind: raw.kind, amount: raw.amount as number } };
+    }
+    default:
+      return { error: `${where}: kind must be line, place, field or anySeven` };
+  }
+}
+
+/**
+ * Checks untrusted JSON (for example, a strategy a model wrote) and returns a typed Strategy or
+ * the first problem. Limits: at most one line bet, one place bet per point, one field and one
+ * any-seven bet, and at most MAX_BETS bets in all.
+ */
+export function parseStrategy(input: unknown): ParseResult {
+  if (!isObject(input)) return { ok: false, error: 'strategy must be an object' };
+  const extra = onlyKeys(input, ['id', 'name', 'description', 'bets']);
+  if (extra) return { ok: false, error: extra };
+  if (typeof input.id !== 'string' || !ID_PATTERN.test(input.id)) {
+    return { ok: false, error: 'id must be lowercase letters, digits or dashes, up to 40 characters' };
+  }
+  if (typeof input.name !== 'string' || input.name.length < 1 || input.name.length > 80) {
+    return { ok: false, error: 'name must be 1 to 80 characters' };
+  }
+  if (typeof input.description !== 'string' || input.description.length > 400) {
+    return { ok: false, error: 'description must be at most 400 characters' };
+  }
+  if (!Array.isArray(input.bets) || input.bets.length < 1 || input.bets.length > MAX_BETS) {
+    return { ok: false, error: `bets must be a list of 1 to ${MAX_BETS}` };
+  }
+  const bets: StrategyBet[] = [];
+  for (const [index, raw] of input.bets.entries()) {
+    const parsed = parseBet(raw, index);
+    if ('error' in parsed) return { ok: false, error: parsed.error };
+    bets.push(parsed.bet);
+  }
+  const counts = new Map<string, number>();
+  for (const bet of bets) {
+    const key = bet.kind === 'place' ? `place${bet.point}` : bet.kind;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  for (const [key, count] of counts) {
+    if (count > 1) return { ok: false, error: `only one ${key} bet is allowed` };
+  }
+  return {
+    ok: true,
+    strategy: { id: input.id, name: input.name, description: input.description, bets },
+  };
+}

@@ -1,0 +1,266 @@
+import { MIN_ROLLS, Z_THRESHOLD } from '../coach/findings';
+import { BUY_TRUE_ODDS, PLACE_PROFIT, type PointNumber } from './edge';
+import { mulberry32, rollTotals } from './random';
+import { DEFAULT_PAYOUTS, type PayoutConfig } from './payouts';
+import { SEVEN, STANDARD_RULES, type TableRules } from './rules';
+import { COME_OUT, stepTable, type TableState } from './table-state';
+import type { AnySevenBet, FieldBet, LineBet, OddsSetting, PlaceBet, Strategy } from './strategy';
+
+export type SimOptions = {
+  /** Stop betting once the net falls to minus this amount. Infinity means never. */
+  bankroll?: number;
+  payouts?: PayoutConfig;
+  rules?: TableRules;
+};
+
+export type SimulationResult = {
+  rollsPlayed: number;
+  /** Money won (positive) or lost (negative) over the session. */
+  net: number;
+  /** Stakes on settled bets, including odds and Place bets. Bets still open at the end are left out. */
+  wagered: number;
+  maxDrawdown: number;
+  busted: boolean;
+  /** Net change on each roll, for statistics. */
+  perRoll: number[];
+};
+
+/** Field outcomes that lose: 5, 6, 7 and 8. */
+const FIELD_LOSES = new Set([5, 6, 7, 8]);
+
+/** Stake placed behind a line bet, in dollars. Capped at the table maximum for the point. */
+function oddsStake(setting: OddsSetting, point: number, amount: number, payouts: PayoutConfig): number {
+  if (setting === 'none') return 0;
+  const max = payouts.maxOdds[point as PointNumber];
+  const multiple = setting === 'max' ? max : Math.min(setting, max);
+  return multiple * amount;
+}
+
+/** The line bet's stake for the next come-out: the base amount, doubled per loss for a martingale. */
+function nextStake(bet: LineBet, losses: number): number {
+  return bet.progression === 'martingale' ? bet.amount * 2 ** Math.min(losses, bet.maxDoublings) : bet.amount;
+}
+
+/**
+ * Plays a strategy over a sequence of roll totals, resolving every bet against the table state.
+ * Exact for the rules it models: the simulator and the closed-form edges in edge.ts share the
+ * payouts and table rules, so their results should agree (checked in simulate.test.ts).
+ */
+export function simulate(strategy: Strategy, totals: readonly number[], options: SimOptions = {}): SimulationResult {
+  const payouts = options.payouts ?? DEFAULT_PAYOUTS;
+  const rules = options.rules ?? STANDARD_RULES;
+  const bankroll = options.bankroll ?? Infinity;
+  const lineBet = strategy.bets.find((bet): bet is LineBet => bet.kind === 'line') ?? null;
+  const placeBets = strategy.bets.filter((bet): bet is PlaceBet => bet.kind === 'place');
+  const fieldBet = strategy.bets.find((bet): bet is FieldBet => bet.kind === 'field') ?? null;
+  const anySevenBet = strategy.bets.find((bet): bet is AnySevenBet => bet.kind === 'anySeven') ?? null;
+
+  let state: TableState = COME_OUT;
+  let losses = 0;
+  let line: { bet: LineBet; amount: number; odds: number; point: number | null } | null = null;
+  const placed = new Map<PointNumber, number>();
+  let net = 0;
+  let peak = 0;
+  let maxDrawdown = 0;
+  let wagered = 0;
+  let busted = false;
+  const perRoll: number[] = [];
+
+  for (const total of totals) {
+    if (net <= -bankroll) {
+      busted = true;
+      break;
+    }
+    const before = net;
+    const { outcome, stateAfter } = stepTable(state, total, rules);
+
+    // Place bets work on every roll until a 7 takes them down.
+    if (placeBets.length > 0) {
+      for (const bet of placeBets) {
+        if (!placed.has(bet.point)) {
+          placed.set(bet.point, bet.amount);
+          wagered += bet.amount;
+        }
+      }
+      if (total === SEVEN) {
+        for (const amount of placed.values()) net -= amount;
+        placed.clear();
+      } else {
+        const amount = placed.get(total as PointNumber);
+        if (amount !== undefined) net += amount * PLACE_PROFIT[total as PointNumber];
+      }
+    }
+
+    if (fieldBet) {
+      wagered += fieldBet.amount;
+      if (FIELD_LOSES.has(total)) {
+        net -= fieldBet.amount;
+      } else if (total === 2) {
+        net += fieldBet.amount * payouts.fieldTwo;
+      } else if (total === 12) {
+        net += fieldBet.amount * payouts.fieldTwelve;
+      } else {
+        net += fieldBet.amount;
+      }
+    }
+
+    if (anySevenBet) {
+      wagered += anySevenBet.amount;
+      net += total === SEVEN ? anySevenBet.amount * payouts.anySeven : -anySevenBet.amount;
+    }
+
+    if (lineBet) {
+      if (line == null && state.phase === 'come-out') {
+        const amount = nextStake(lineBet, losses);
+        line = { bet: lineBet, amount, odds: 0, point: null };
+        wagered += amount;
+      }
+      if (line) {
+        const { amount, odds } = line;
+        let lineNet = 0;
+        let settled = false;
+        if (line.point == null) {
+          // The come-out roll for this line bet.
+          if (outcome === 'point-set') {
+            line.point = total;
+            line.odds = oddsStake(lineBet.odds, total, amount, payouts);
+            wagered += line.odds;
+          } else {
+            settled = true;
+            if (lineBet.line === 'pass') {
+              lineNet = outcome === 'natural' ? amount : -amount;
+            } else if (outcome === 'natural') {
+              lineNet = -amount;
+            } else {
+              // Don't Pass: a come-out craps wins, except the pushes (12 under standard rules).
+              lineNet = rules.comeOutPushes.includes(total) ? 0 : amount;
+            }
+          }
+        } else if (outcome === 'point-made' || outcome === 'seven-out') {
+          settled = true;
+          const ratio = BUY_TRUE_ODDS[line.point as PointNumber];
+          if (lineBet.line === 'pass') {
+            lineNet = outcome === 'point-made' ? amount + odds * ratio : -(amount + odds);
+          } else {
+            lineNet = outcome === 'point-made' ? -(amount + odds) : amount + odds / ratio;
+          }
+        }
+        if (settled) {
+          net += lineNet;
+          if (lineNet > 0) losses = 0;
+          else if (lineNet < 0) losses = Math.min(losses + 1, lineBet.maxDoublings);
+          line = null;
+        }
+      }
+    }
+
+    state = stateAfter;
+    perRoll.push(net - before);
+    peak = Math.max(peak, net);
+    maxDrawdown = Math.max(maxDrawdown, peak - net);
+  }
+
+  // Bets still open at the end are neither won nor lost, so take their stakes out of the total too.
+  let open = line ? line.amount + line.odds : 0;
+  for (const amount of placed.values()) open += amount;
+  return { rollsPlayed: perRoll.length, net, wagered: wagered - open, maxDrawdown, busted, perRoll };
+}
+
+export type MonteCarloOptions = SimOptions & {
+  seed: number;
+  sessions: number;
+  rollsPerSession: number;
+};
+
+export type MonteCarloResult = {
+  sessions: number;
+  rollsPerSession: number;
+  meanNet: number;
+  sdNet: number;
+  /** House edge measured on all settled stakes: -net / wagered. Compare with the closed-form edge. */
+  houseEdge: number;
+  /** Share of sessions that hit the bankroll limit. */
+  riskOfRuin: number;
+};
+
+/** Plays many seeded sessions of the same length and reports the spread of outcomes. */
+export function monteCarlo(strategy: Strategy, options: MonteCarloOptions): MonteCarloResult {
+  const rng = mulberry32(options.seed);
+  let sumNet = 0;
+  let sumSquares = 0;
+  let totalWagered = 0;
+  let totalNet = 0;
+  let busted = 0;
+  for (let i = 0; i < options.sessions; i++) {
+    const result = simulate(strategy, rollTotals(rng, options.rollsPerSession), options);
+    sumNet += result.net;
+    sumSquares += result.net * result.net;
+    totalNet += result.net;
+    totalWagered += result.wagered;
+    if (result.busted) busted++;
+  }
+  const n = options.sessions;
+  const mean = sumNet / n;
+  const variance = n > 1 ? (sumSquares - n * mean * mean) / (n - 1) : 0;
+  return {
+    sessions: n,
+    rollsPerSession: options.rollsPerSession,
+    meanNet: mean,
+    sdNet: Math.sqrt(Math.max(variance, 0)),
+    houseEdge: totalWagered > 0 ? -totalNet / totalWagered : 0,
+    riskOfRuin: busted / n,
+  };
+}
+
+export type WalkForwardSegment = {
+  rolls: number;
+  net: number;
+  wagered: number;
+  /** Mean net per roll divided by its standard error. Null when there is too little variation to compute it. */
+  z: number | null;
+};
+
+export type WalkForwardResult = {
+  inSample: WalkForwardSegment;
+  outOfSample: WalkForwardSegment;
+  /**
+   * Judged on the out-of-sample half only. "positive" or "negative" needs |z| at or above the
+   * findings threshold and at least MIN_ROLLS rolls. Everything else is "no-evidence".
+   */
+  verdict: 'insufficient-rolls' | 'no-evidence' | 'positive' | 'negative';
+  /** The first half looked significantly positive but the second half did not. */
+  overfitWarning: boolean;
+};
+
+function segment(result: SimulationResult): WalkForwardSegment {
+  const n = result.perRoll.length;
+  let z: number | null = null;
+  if (n >= 2) {
+    const mean = result.perRoll.reduce((sum, x) => sum + x, 0) / n;
+    const variance = result.perRoll.reduce((sum, x) => sum + (x - mean) ** 2, 0) / (n - 1);
+    if (variance > 0) z = mean / Math.sqrt(variance / n);
+  }
+  return { rolls: n, net: result.net, wagered: result.wagered, z };
+}
+
+/**
+ * Splits one session in two: the first part is the "in-sample" run and the second part is held
+ * out. Use it to test whether an apparent result in the first half survives in the second.
+ */
+export function walkForward(
+  strategy: Strategy,
+  totals: readonly number[],
+  options: SimOptions & { splitAt?: number } = {},
+): WalkForwardResult {
+  const splitAt = options.splitAt ?? Math.floor(totals.length / 2);
+  const inSample = segment(simulate(strategy, totals.slice(0, splitAt), options));
+  const outOfSample = segment(simulate(strategy, totals.slice(splitAt), options));
+
+  let verdict: WalkForwardResult['verdict'] = 'no-evidence';
+  if (outOfSample.rolls < MIN_ROLLS) verdict = 'insufficient-rolls';
+  else if (outOfSample.z != null && outOfSample.z >= Z_THRESHOLD) verdict = 'positive';
+  else if (outOfSample.z != null && outOfSample.z <= -Z_THRESHOLD) verdict = 'negative';
+
+  const inSampleLooked = inSample.z != null && inSample.z >= Z_THRESHOLD;
+  return { inSample, outOfSample, verdict, overfitWarning: inSampleLooked && verdict !== 'positive' };
+}

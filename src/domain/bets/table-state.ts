@@ -18,7 +18,8 @@ export type RollStep = {
 
 export const COME_OUT: TableState = { phase: 'come-out' };
 
-function step(state: TableState, total: number, rules: TableRules): RollStep {
+/** What one roll does to the table from a given state. Shared by the replay and the simulator. */
+export function stepTable(state: TableState, total: number, rules: TableRules = STANDARD_RULES): RollStep {
   if (state.phase === 'come-out') {
     if (rules.naturals.includes(total)) return { outcome: 'natural', stateBefore: state, stateAfter: COME_OUT };
     if (rules.craps.includes(total)) return { outcome: 'craps', stateBefore: state, stateAfter: COME_OUT };
@@ -38,7 +39,7 @@ export function replayTable(totals: readonly number[], rules: TableRules = STAND
   const steps: RollStep[] = [];
   let state = COME_OUT;
   for (const total of totals) {
-    const next = step(state, total, rules);
+    const next = stepTable(state, total, rules);
     steps.push(next);
     state = next.stateAfter;
   }

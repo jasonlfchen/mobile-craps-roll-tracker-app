@@ -27,10 +27,18 @@ const TOTAL_COMBINATIONS = 36;
 const SEVEN_WAYS = waysToRoll(7);
 
 /** Place payouts are fixed by the true odds (9:5, 7:5, 7:6). */
-const PLACE_PROFIT: Record<PointNumber, number> = { 4: 9 / 5, 5: 7 / 5, 6: 7 / 6, 8: 7 / 6, 9: 7 / 5, 10: 9 / 5 };
+export const PLACE_PROFIT: Record<PointNumber, number> = {
+  4: 9 / 5,
+  5: 7 / 5,
+  6: 7 / 6,
+  8: 7 / 6,
+  9: 7 / 5,
+  10: 9 / 5,
+};
 
 /** True odds for Buy, as profit per unit staked (2:1, 3:2, 6:5). */
-const BUY_TRUE_ODDS: Record<PointNumber, number> = { 4: 2, 5: 1.5, 6: 1.2, 8: 1.2, 9: 1.5, 10: 2 };
+/** Also the Pass odds profit per unit; Don't Pass lays the reciprocal. */
+export const BUY_TRUE_ODDS: Record<PointNumber, number> = { 4: 2, 5: 1.5, 6: 1.2, 8: 1.2, 9: 1.5, 10: 2 };
 
 /** Lay profit per unit risked (1:2, 2:3, 5:6). */
 const LAY_PROFIT_PER_RISK: Record<PointNumber, number> = { 4: 0.5, 5: 2 / 3, 6: 5 / 6, 8: 5 / 6, 9: 2 / 3, 10: 0.5 };
