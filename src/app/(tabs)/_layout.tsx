@@ -24,6 +24,11 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf="chart.bar.fill" md="bar_chart" />
       </NativeTabs.Trigger>
 
+      <NativeTabs.Trigger name="betting">
+        <NativeTabs.Trigger.Label>Betting</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="dollarsign.circle.fill" md="paid" />
+      </NativeTabs.Trigger>
+
       <NativeTabs.Trigger name="dice-coach">
         <NativeTabs.Trigger.Label>Dice Coach</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="wand.and.stars" md="auto_awesome" />
