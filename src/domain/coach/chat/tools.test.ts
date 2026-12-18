@@ -71,14 +71,14 @@ describe('evaluate_strategy', () => {
     expect(result).toEqual({ ok: false, error: 'a Pass line bet cannot be below the table minimum of $15' });
   });
 
-  test('refuses a catalog strategy that does not fit the table', () => {
+  test('sizes a catalog line strategy to the table minimum, so it fits any table', () => {
     const result = runTool(
       'evaluate_strategy',
       { strategy_id: 'pass-max-odds', strategy_json: null },
       { rolls: [], tableMinimum: 25 },
     );
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toMatch(/does not fit this table/);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect((result.data as { tableMinimum: number }).tableMinimum).toBe(25);
   });
 
   test('refuses an unknown catalog id', () => {

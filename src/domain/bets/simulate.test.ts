@@ -135,6 +135,21 @@ describe('field at the table minimum', () => {
     expect(run(single([{ kind: 'field', amount: 'minimum' }]), [2], { tableMinimum: 25 }).net).toBe(50);
   });
 
+  test("'minimum' Pass line follows the table: $25 on a $25 table wins $25 on a 7", () => {
+    const pass = single([
+      { kind: 'line', line: 'pass', amount: 'minimum', odds: 'none', progression: 'flat', maxDoublings: 0 },
+    ]);
+    expect(run(pass, [7], { tableMinimum: 25 }).net).toBe(25);
+  });
+
+  test("'minimum' martingale Pass line doubles from the table minimum: $25, lose, then win $50 back", () => {
+    const martingale = single([
+      { kind: 'line', line: 'pass', amount: 'minimum', odds: 'none', progression: 'martingale', maxDoublings: 2 },
+    ]);
+    // Come-out 2 loses $25; the next come-out bets $50 and wins on 7: net $25.
+    expect(run(martingale, [2, 7], { tableMinimum: 25 }).net).toBe(25);
+  });
+
   test("'minimum' field on a $15 table loses $15 on a 5", () => {
     expect(simulate(single([{ kind: 'field', amount: 'minimum' }]), [5]).net).toBe(-15);
   });

@@ -63,8 +63,9 @@ export function winnings(stake: number, ratio: number): number {
 }
 
 /** The line bet's stake for the next come-out: the base amount, doubled per loss for a martingale. */
-function nextStake(bet: LineBet, losses: number): number {
-  return bet.progression === 'martingale' ? bet.amount * 2 ** Math.min(losses, bet.maxDoublings) : bet.amount;
+function nextStake(bet: LineBet, losses: number, tableMinimum: number): number {
+  const base = bet.amount === 'minimum' ? tableMinimum : bet.amount;
+  return bet.progression === 'martingale' ? base * 2 ** Math.min(losses, bet.maxDoublings) : base;
 }
 
 /**
@@ -145,7 +146,7 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
 
     if (lineBet) {
       if (line == null && state.phase === 'come-out') {
-        const amount = nextStake(lineBet, losses);
+        const amount = nextStake(lineBet, losses, tableMinimum);
         line = { bet: lineBet, amount, odds: 0, point: null };
         wagered += amount;
       }

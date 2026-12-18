@@ -140,6 +140,14 @@ describe('field bets follow the table minimum', () => {
 describe('table minimums in the validator', () => {
   const withBets = (bets: unknown[]) => ({ ...base, bets });
 
+  test("accepts a line bet at 'minimum'", () => {
+    expect(parseStrategy(withBets([{ ...passBet, amount: 'minimum' }])).ok).toBe(true);
+  });
+
+  test("rejects a line bet amount that is neither a number nor 'minimum'", () => {
+    expect(parseStrategy(withBets([{ ...passBet, amount: 'max' }])).ok).toBe(false);
+  });
+
   test('rejects a Pass line bet below the table minimum and accepts one at it', () => {
     expectError(withBets([{ ...passBet, amount: 10 }]), /a Pass line bet cannot be below the table minimum of \$15/);
     expect(parseStrategy(withBets([{ ...passBet, amount: 15 }])).ok).toBe(true);

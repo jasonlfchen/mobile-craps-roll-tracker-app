@@ -8,7 +8,8 @@ export type OddsSetting = 'none' | 'max' | number;
 export type LineBet = {
   kind: 'line';
   line: 'pass' | 'dontPass';
-  amount: number;
+  /** 'minimum' sizes the line bet to the table minimum, like the field. */
+  amount: number | 'minimum';
   odds: OddsSetting;
   /** flat keeps the amount; martingale doubles after each loss, up to maxDoublings. */
   progression: 'flat' | 'martingale';
@@ -79,8 +80,10 @@ function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: 
       const extra = onlyKeys(raw, ['kind', 'line', 'amount', 'odds', 'progression', 'maxDoublings']);
       if (extra) return { error: `${where}: ${extra}` };
       if (raw.line !== 'pass' && raw.line !== 'dontPass') return { error: `${where}: line must be pass or dontPass` };
-      const amountError = checkAmount(raw.amount, `${where} amount`);
-      if (amountError) return { error: amountError };
+      if (raw.amount !== 'minimum') {
+        const amountError = checkAmount(raw.amount, `${where} amount`);
+        if (amountError) return { error: amountError };
+      }
       const odds = raw.odds ?? 'none';
       const oddsOk =
         odds === 'none' ||
@@ -106,7 +109,7 @@ function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: 
         bet: {
           kind: 'line',
           line: raw.line,
-          amount: raw.amount as number,
+          amount: raw.amount as number | 'minimum',
           odds: odds as OddsSetting,
           progression: raw.progression,
           maxDoublings: typeof doublings === 'number' ? doublings : 0,
