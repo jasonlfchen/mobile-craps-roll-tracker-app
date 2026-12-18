@@ -13,6 +13,7 @@ A mobile and web app for logging dice rolls and reviewing the results. You set u
 - **Collapsible sections**: tap a Stats section header to hide or show that section. The choice is remembered on the device.
 - **Live updates**: the Sessions summary, Roll tab and Stats tab refresh as soon as a roll is added, edited or removed.
 - **Dice Coach**: a fourth tab that describes what stood out in the active session, in plain language, with no network needed. Tap **Get recap** for a short written summary from a model. See [Dice Coach](#dice-coach).
+- **Betting**: replays the active session's rolls through a named strategy from a starting bankroll and shows where the bankroll ends. See [Betting tab](#betting-tab).
 - **Offline storage**: sessions and rolls are kept in a local SQLite database with versioned migrations. Display preferences are kept with `expo-sqlite`'s key-value store. There is no backend. The Dice Coach is the only feature that makes a network request, and only when you ask for a recap.
 
 ## Tech stack
@@ -86,6 +87,16 @@ For production, set `ANTHROPIC_API_KEY` as a secret in EAS environment variables
 ### Evaluating the recap
 
 `npm run eval` runs each fixture several times and scores the results. A recap fails outright on a banned phrase, too many sentences, markdown, or a number that isn't in the prompt or the findings. Passing recaps are scored by a Claude judge on five weighted dimensions. The run passes if the mean is at least 4.0, the 5th percentile is at least 3.0, and gate failures are at most 2%. Live runs call the API and cost money, so set `RUN_EVAL=1` to start one. The details are in [test/eval/README.md](test/eval/README.md).
+
+## Betting tab
+
+The Betting tab replays the active session's recorded rolls through one of six named strategies, from a starting bankroll you choose, and shows where the bankroll ends. It is a replay of rolls you have already recorded. It does not predict future rolls, and it is not advice on what to bet.
+
+- **Setup:** table minimum (a preset or any whole dollar amount), starting bankroll and strategy. Each session keeps its own setup, so a $25 table and a $15 table can sit side by side.
+- **Result:** ending bankroll, net, lowest point, rolls bet, total wagered, the roll that busted the bankroll (if any), and a chart of the bankroll after each roll.
+- **Assumptions:** the replay starts at a come-out roll. Payouts round down to whole dollars, as at a casino. A line bet still open after the last roll is neither won nor lost. Play stops when the bankroll reaches zero, and the bankroll never shows below zero.
+
+The engine is `src/domain/bets/bankroll.ts` (built on `simulate.ts`). The setup rules are in `src/domain/bets/setup.ts`, and the same table-minimum limits are used by the Dice Coach chat.
 
 ## UI tests (Mobilewright)
 
