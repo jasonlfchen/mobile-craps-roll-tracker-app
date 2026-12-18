@@ -1,6 +1,7 @@
 import { mulberry32, rollTotals } from '../../bets/random';
 import { CATALOG } from '../../bets/catalog';
-import { runTool, type ToolContext } from './tools';
+import { parseStrategy } from '../../bets/strategy';
+import { runTool, STRATEGY_EXAMPLE, STRATEGY_FORMAT, TOOL_DEFINITIONS, type ToolContext } from './tools';
 
 const sessionOf = (count: number, seed = 9): ToolContext => ({
   rolls: rollTotals(mulberry32(seed), count).map((total) => ({ total, hardWay: null })),
@@ -140,4 +141,45 @@ describe('session_findings', () => {
 
 test('an unknown tool is an error, not a throw', () => {
   expect(runTool('make_money', {}, empty)).toEqual({ ok: false, error: 'unknown tool make_money' });
+});
+
+describe('documented strategy format', () => {
+  test('the example in the tool description is a valid strategy', () => {
+    const parsed = parseStrategy(STRATEGY_EXAMPLE, 15);
+    expect(parsed.ok).toBe(true);
+  });
+
+  test('the tool description carries the format', () => {
+    const tool = TOOL_DEFINITIONS.find((t) => t.name === 'evaluate_strategy');
+    const description = (tool?.input_schema as { properties: { strategy_json: { description: string } } }).properties
+      .strategy_json.description;
+    expect(description).toContain(STRATEGY_FORMAT);
+  });
+
+  test('an invented field is refused and the error names the allowed fields', () => {
+    const bad = JSON.stringify({
+      id: 'bad',
+      name: 'Bad',
+      description: '',
+      bets: [{ kind: 'place', point: 8, number: 8, amount: 'minimum' }],
+    });
+    const result = runTool(
+      'evaluate_strategy',
+      { strategy_id: null, strategy_json: bad },
+      { rolls: [], tableMinimum: 15 },
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/unknown field number \(allowed: kind, point, amount\)/);
+  });
+
+  test('a wrong kind names the value it got', () => {
+    const bad = JSON.stringify({ id: 'bad', name: 'Bad', description: '', bets: [{ kind: 'hop', amount: 5 }] });
+    const result = runTool(
+      'evaluate_strategy',
+      { strategy_id: null, strategy_json: bad },
+      { rolls: [], tableMinimum: 15 },
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/got "hop"/);
+  });
 });

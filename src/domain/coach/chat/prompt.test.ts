@@ -13,6 +13,10 @@ describe('buildChatSystemPrompt', () => {
     expect(prompt).toContain('hypothesis, not an edge');
   });
 
+  test('tells the model to fix a strategy error once and not guess field names', () => {
+    expect(buildChatSystemPrompt(15)).toContain('retry once');
+  });
+
   test('bans the same phrases as the recap prompt', () => {
     const prompt = buildChatSystemPrompt(15);
     for (const phrase of BANNED_PHRASES) expect(prompt).toContain(phrase);

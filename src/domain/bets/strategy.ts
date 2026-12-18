@@ -61,7 +61,7 @@ function isObject(value: unknown): value is Obj {
 /** Fails on any key outside the allowed set, so an invented field is an error, not a silent no-op. */
 function onlyKeys(obj: Obj, allowed: string[]): string | null {
   const extra = Object.keys(obj).filter((key) => !allowed.includes(key));
-  return extra.length > 0 ? `unknown field ${extra.join(', ')}` : null;
+  return extra.length > 0 ? `unknown field ${extra.join(', ')} (allowed: ${allowed.join(', ')})` : null;
 }
 
 function checkAmount(value: unknown, label: string): string | null {
@@ -144,7 +144,7 @@ function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: 
       return { bet: { kind: raw.kind, amount: raw.amount as number } };
     }
     default:
-      return { error: `${where}: kind must be line, place, field or anySeven` };
+      return { error: `${where}: kind must be line, place, field or anySeven (got ${JSON.stringify(raw.kind)})` };
   }
 }
 

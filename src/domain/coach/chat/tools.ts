@@ -20,6 +20,29 @@ export type ToolContext = { rolls: readonly SessionRoll[]; tableMinimum: number 
 export type ToolResult = { ok: true; data: unknown } | { ok: false; error: string };
 
 /** Anthropic tool definitions. Strict, with no extra fields, so the model's arguments follow the schema. */
+/**
+ * The strategy JSON format, shown to the model. Built from the same example the tests parse with
+ * parseStrategy, so the documented format cannot drift from the validator.
+ */
+export const STRATEGY_EXAMPLE = {
+  id: 'place-6-8',
+  name: 'Place 6 and 8',
+  description: 'Place the 6 and 8 at the table minimum.',
+  bets: [
+    { kind: 'place', point: 6, amount: 'minimum' },
+    { kind: 'place', point: 8, amount: 'minimum' },
+  ],
+};
+
+export const STRATEGY_FORMAT =
+  'JSON object {id (lowercase letters, digits, dashes), name, description, bets (1 to 8 items)}. ' +
+  'Each bet is one of: ' +
+  '{kind:"line", line:"pass"|"dontPass", amount, odds:"none"|"max"|1-5, progression:"flat"|"martingale", maxDoublings (1-8 if martingale, else 0)}; ' +
+  '{kind:"place", point:4|5|6|8|9|10, amount: whole number or "minimum"}; ' +
+  '{kind:"field", amount: whole number or "minimum"}; ' +
+  '{kind:"anySeven", amount}. ' +
+  `Example: ${JSON.stringify(STRATEGY_EXAMPLE)}`;
+
 export const TOOL_DEFINITIONS = [
   {
     name: 'list_strategies',
@@ -38,8 +61,7 @@ export const TOOL_DEFINITIONS = [
         strategy_id: { type: ['string', 'null'], description: 'A catalog id, or null when strategy_json is used.' },
         strategy_json: {
           type: ['string', 'null'],
-          description:
-            'A strategy as JSON text: {"id","name","description","bets":[...]}. Null when strategy_id is used.',
+          description: `A strategy as JSON text, or null when strategy_id is used. Format: ${STRATEGY_FORMAT}`,
         },
       },
       required: ['strategy_id', 'strategy_json'],
