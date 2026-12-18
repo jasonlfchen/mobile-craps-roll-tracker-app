@@ -1,0 +1,10 @@
+#!/bin/sh
+# Blocks a commit that stages a secret. Scans only what is staged, not the whole working tree.
+# Install gitleaks once: brew install gitleaks
+# This hook is active after: git config core.hooksPath .githooks
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed, so the commit cannot be checked for secrets." >&2
+  echo "pre-commit: install it with: brew install gitleaks" >&2
+  exit 1
+fi
+exec gitleaks protect --staged --redact --no-banner --verbose

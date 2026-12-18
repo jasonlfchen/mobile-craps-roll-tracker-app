@@ -30,6 +30,13 @@ npm install
 npm start          # or: npm run web / npm run ios / npm run android
 ```
 
+Once per clone, set up the pre-commit secret check. It blocks a commit that stages a key, using gitleaks and the rules in `.gitleaks.toml`:
+
+```bash
+brew install gitleaks
+git config core.hooksPath .githooks
+```
+
 The app has run in Expo Go on Android (SDK 58), but not every feature has been tested there. A development build (`npx expo run:ios` or `npx expo run:android`) is the reliable way to run the whole app.
 
 - **Web:** `npm run web`. `metro.config.js` sets the cross-origin isolation headers and `.wasm` asset support that `expo-sqlite` needs on the web.

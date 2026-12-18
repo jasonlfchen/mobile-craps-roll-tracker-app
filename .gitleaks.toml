@@ -1,0 +1,11 @@
+# Extends gitleaks' default rules and adds the Anthropic key format, which the defaults miss.
+title = "craps-roll-tracker"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "anthropic-api-key"
+description = "Anthropic API key"
+regex = '''sk-ant-(?:api|admin)\d{2}-[A-Za-z0-9_\-]{20,}'''
+keywords = ["sk-ant-"]
