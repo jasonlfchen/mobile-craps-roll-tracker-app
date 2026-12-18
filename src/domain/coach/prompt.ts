@@ -45,8 +45,9 @@ function groupLine(group: BetGroup): string {
  */
 function glossary(): string {
   return [
-    `- SRR (sevens-to-rolls ratio) is rolls ÷ sevens. Probable is ${PROBABLE_SRR}. Higher is better.`,
-    `- BSR (box-number-to-sevens ratio) is box-number rolls ÷ sevens. Box numbers are ${BOX_NUMBERS.join(', ')}. Probable is ${PROBABLE_BSR}. Higher is better.`,
+    `- SRR is rolls per seven: total rolls ÷ sevens. A probable SRR is ${PROBABLE_SRR}, so a higher SRR means sevens came less often than expected. Higher is better for the shooter.`,
+    `- BSR is box-number rolls per seven: box-number rolls ÷ sevens. Box numbers are ${BOX_NUMBERS.join(', ')}. A probable BSR is ${PROBABLE_BSR}. Higher is better for the shooter.`,
+    `- Quote SRR and BSR values exactly as given in the session numbers. Never invert them or call a low SRR a high one.`,
     `- Bet groups are sets of totals. Each group's expected share is the dice combinations for its totals ÷ 36:`,
     ...BET_GROUPS.map(groupLine),
     `- A hard way is a double (both dice the same). Each hard way has an expected share of ${(HARD_WAY_EXPECTED_PERCENT * 100).toFixed(2)}% (1 of 36).`,

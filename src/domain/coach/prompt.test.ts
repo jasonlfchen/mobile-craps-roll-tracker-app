@@ -26,8 +26,9 @@ describe('buildSystemPrompt', () => {
   });
 
   test('defines SRR, BSR and the probable values from the code', () => {
-    expect(prompt).toContain('SRR (sevens-to-rolls ratio) is rolls ÷ sevens. Probable is 6.');
-    expect(prompt).toContain('Box numbers are 4, 5, 6, 8, 9, 10. Probable is 4.');
+    expect(prompt).toContain('SRR is rolls per seven: total rolls ÷ sevens.');
+    expect(prompt).toContain('A probable SRR is 6');
+    expect(prompt).toContain('Box numbers are 4, 5, 6, 8, 9, 10. A probable BSR is 4.');
   });
 
   test('tells the model to use only the numbers it is given', () => {
