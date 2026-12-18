@@ -25,6 +25,8 @@ describe('MINIMUM_RULES', () => {
     expect(MINIMUM_RULES.lay10).toBe('at-or-above');
     expect(MINIMUM_RULES.hardSix).toBe('at-or-above');
     expect(MINIMUM_RULES.odds).toBe('below-allowed');
+    expect(MINIMUM_RULES.aces).toBe('below-allowed');
+    expect(MINIMUM_RULES.aceDeuce).toBe('below-allowed');
   });
 
   test('any craps and any seven may be below the table minimum', () => {
