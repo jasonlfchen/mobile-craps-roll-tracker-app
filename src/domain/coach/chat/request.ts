@@ -1,3 +1,4 @@
+import { DEFAULT_TABLE_MINIMUM, MAX_TABLE_MINIMUM } from '../../bets/setup';
 import { MAX_CHAT_MESSAGES, MAX_MESSAGE_CHARS, MAX_SESSION_ROLLS } from './config';
 
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };
@@ -11,8 +12,6 @@ export type ChatRequest = {
   tableMinimum: number;
 };
 
-export const MAX_TABLE_MINIMUM = 1_000;
-export const DEFAULT_TABLE_MINIMUM = 15;
 
 type Obj = Record<string, unknown>;
 
