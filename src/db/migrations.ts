@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 export const DATABASE_NAME = 'craps-roll-tracker.db';
 
-const LATEST_VERSION = 1;
+const LATEST_VERSION = 2;
 
 /**
  * Runs on the provider's connection before any screen renders.
@@ -41,6 +41,18 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
         created_at  INTEGER NOT NULL,
         UNIQUE (session_id, seq)
       );
+    `);
+  }
+
+  // Version 2: the Betting tab's setup, kept per session. Existing sessions get the defaults.
+  // The defaults here match DEFAULT_BETTING_SETUP in src/domain/bets/setup.ts (a test checks it).
+  if (version < 2) {
+    await db.execAsync(`
+      ALTER TABLE sessions ADD COLUMN table_minimum INTEGER NOT NULL DEFAULT 15
+        CHECK (table_minimum BETWEEN 1 AND 1000);
+      ALTER TABLE sessions ADD COLUMN bankroll INTEGER NOT NULL DEFAULT 500
+        CHECK (bankroll BETWEEN 1 AND 1000000);
+      ALTER TABLE sessions ADD COLUMN strategy_id TEXT NOT NULL DEFAULT 'pass-max-odds';
     `);
   }
 

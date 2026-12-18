@@ -12,9 +12,8 @@ type Params = Parameters<SQLiteDatabase['runAsync']>[1];
 
 const bind = (params: Params) => (params ?? []) as unknown as SQLInputValue[];
 
-export async function createTestDatabase(): Promise<SQLiteDatabase> {
-  const raw = new DatabaseSync(':memory:');
-
+/** Wraps a raw node:sqlite connection in the expo-sqlite interface, without running migrations. */
+export function adaptRaw(raw: DatabaseSync): SQLiteDatabase {
   const db = {
     async execAsync(sql: string) {
       raw.exec(sql);
@@ -41,7 +40,11 @@ export async function createTestDatabase(): Promise<SQLiteDatabase> {
     },
   };
 
-  const testDb = db as unknown as SQLiteDatabase;
+  return db as unknown as SQLiteDatabase;
+}
+
+export async function createTestDatabase(): Promise<SQLiteDatabase> {
+  const testDb = adaptRaw(new DatabaseSync(':memory:'));
   await migrateDatabase(testDb);
   return testDb;
 }

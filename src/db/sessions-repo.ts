@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 import type { Face } from '@/domain/dice';
 import type { DieOrientation, DiceSet } from '@/domain/dice-set';
+import { type BettingSetup, parseBettingSetup } from '@/domain/bets/setup';
 
 export type SessionInput = {
   name: string;
@@ -13,6 +14,8 @@ export type SessionRecord = SessionInput & {
   id: number;
   createdAt: number;
   updatedAt: number;
+  /** The Betting tab's table minimum, bankroll and strategy for this session. */
+  betting: BettingSetup;
 };
 
 export type SessionSummary = {
@@ -33,6 +36,9 @@ type SessionRow = {
   right_front: Face;
   created_at: number;
   updated_at: number;
+  table_minimum: number;
+  bankroll: number;
+  strategy_id: string;
 };
 
 type SummaryRow = {
@@ -107,6 +113,21 @@ export async function deleteSession(db: SQLiteDatabase, id: number): Promise<voi
   await db.runAsync('DELETE FROM sessions WHERE id = ?', [id]);
 }
 
+/**
+ * Saves the Betting tab's setup for one session. Does not bump updated_at, so changing a setting
+ * does not reorder the session list. Throws on an invalid setup rather than storing it.
+ */
+export async function updateBettingSetup(db: SQLiteDatabase, id: number, setup: BettingSetup): Promise<void> {
+  const parsed = parseBettingSetup(setup);
+  if (!parsed.ok) throw new Error(`Invalid betting setup: ${Object.values(parsed.errors).join('; ')}`);
+  await db.runAsync('UPDATE sessions SET table_minimum = ?, bankroll = ?, strategy_id = ? WHERE id = ?', [
+    setup.tableMinimum,
+    setup.bankroll,
+    setup.strategyId,
+    id,
+  ]);
+}
+
 /** Bumps updated_at so the most recently used session sorts first. */
 export async function touchSession(db: SQLiteDatabase, id: number): Promise<void> {
   await db.runAsync('UPDATE sessions SET updated_at = ? WHERE id = ?', [Date.now(), id]);
@@ -124,5 +145,10 @@ function toRecord(row: SessionRow): SessionRecord {
     },
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    betting: {
+      tableMinimum: row.table_minimum,
+      bankroll: row.bankroll,
+      strategyId: row.strategy_id,
+    },
   };
 }
