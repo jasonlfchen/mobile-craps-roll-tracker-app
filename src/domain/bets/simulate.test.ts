@@ -4,10 +4,11 @@ import { DEFAULT_PAYOUTS } from './payouts';
 import { mulberry32, rollTotals } from './random';
 import { monteCarlo, simulate, walkForward, type SimOptions } from './simulate';
 
+import type { Strategy } from './strategy';
+
 /** Mechanics tests run with no table minimum; the minimum rules have their own tests at the end. */
 const run = (strategy: Strategy, totals: readonly number[], options: SimOptions = {}) =>
   simulate(strategy, totals, { tableMinimum: 1, ...options });
-import type { Strategy } from './strategy';
 
 const single = (bets: Strategy['bets']): Strategy => ({ id: 't', name: 't', description: '', bets });
 const pass = (amount: number, odds: 'none' | 'max' = 'none') =>
