@@ -12,12 +12,14 @@ A mobile and web app for logging dice rolls and reviewing the results. You set u
 - **Stats**: summary tiles for roll count, SRR and BSR, coloured against the probable values. A running SRR chart, and a number distribution table that compares tossed and probable counts for each total with a 2 standard deviation range.
 - **Collapsible sections**: tap a Stats section header to hide or show that section. The choice is remembered on the device.
 - **Live updates**: the Sessions summary, Roll tab and Stats tab refresh as soon as a roll is added, edited or removed.
-- **Offline storage**: sessions and rolls are kept in a local SQLite database with versioned migrations. Display preferences are kept with `expo-sqlite`'s key-value store. There is no backend.
+- **Dice Coach**: a fourth tab that describes what stood out in the active session, in plain language, with no network needed. Tap **Get recap** for a short written summary from a model. See [Dice Coach](#dice-coach).
+- **Offline storage**: sessions and rolls are kept in a local SQLite database with versioned migrations. Display preferences are kept with `expo-sqlite`'s key-value store. There is no backend. The Dice Coach is the only feature that makes a network request, and only when you ask for a recap.
 
 ## Tech stack
 
 - Expo SDK 58 and React Native 0.88 with React 19
-- Expo Router (file-based routes in `src/app`)
+- Expo Router (file-based routes in `src/app`, including the server route `src/app/api/dice-coach+api.ts`)
+- `@anthropic-ai/sdk`, used only by the Dice Coach API route
 - `expo-sqlite`, `expo-image`, `@expo/ui` (the presets dropdown), `react-native-gesture-handler` (swipe to delete), `react-native-reanimated`, `react-native-svg`
 - React Compiler and typed routes enabled
 - TypeScript, ESLint (`expo lint`) and Jest (`jest-expo`)
@@ -52,8 +54,38 @@ The app has run in Expo Go on Android (SDK 58), but not every feature has been t
 | `npm test` | Run the Jest suite |
 | `npm run lint` | Run ESLint through `expo lint` |
 | `npx tsc --noEmit` | Typecheck |
+| `npm run eval` | Scored eval of the Dice Coach recap. Does nothing unless `RUN_EVAL=1` is set, because a live run calls the API. See [test/eval/README.md](test/eval/README.md) |
 
 The UI test commands run from `test/mobilewright/`, not the root.
+
+## Dice Coach
+
+The Dice Coach describes a session's rolls in plain language. Code decides what is worth mentioning, and a model only writes the summary.
+
+### How it works
+
+1. **Findings (on the device, no AI).** `src/domain/coach/findings.ts` compares each total, bet group and hard way with its expected count, and picks up to three that stand out. It needs at least 36 rolls, and a subject needs at least 5 expected rolls. A finding needs |z| of at least 2.5, stricter than the Stats screen's 2 standard deviations. Cold numbers are reported. A cold 7, or a bet group that is cold only because of its 7, is not. SRR and BSR are one session finding.
+2. **Plain-language lines (on the device).** `describe.ts` turns the findings into the lines the card shows before any recap is requested.
+3. **Recap (on the server).** Tapping **Get recap** sends the findings, not the rolls, to `POST /api/dice-coach`. The route validates the payload and rebuilds it from known fields, then calls the model with the system prompt in `prompt.ts`. That prompt holds the rules: rolls are independent, never say a number is due, use only the numbers provided, and keep the answer to four sentences.
+
+The model is `claude-haiku-5-5`. Its settings live in `src/domain/coach/config.ts`, which the route and the eval both read.
+
+### Setup
+
+Locally, copy `.env.example` to `.env.local` and set `ANTHROPIC_API_KEY`. The file is gitignored. Expo's dev server loads it, and the route reads the key on the server only. Never give the key an `EXPO_PUBLIC_` prefix, because that bundles it into the app.
+
+Without a key, the findings still show, and the route returns 503 `not-configured`.
+
+For production, set `ANTHROPIC_API_KEY` as a secret in EAS environment variables. Expo Hosting does not read `.env` files.
+
+### Limits
+
+- **Rate limit:** 20 requests per minute per client address. It is held in memory, so each server instance counts separately. The real bound is the spend limit set in the Anthropic console.
+- **Production origin (not set yet):** native builds send recap requests to the deployed server, so `app.json` needs the server URL in the `expo-router` plugin config as `origin`. The URL is not known yet.
+
+### Evaluating the recap
+
+`npm run eval` runs each fixture several times and scores the results. A recap fails outright on a banned phrase, too many sentences, markdown, or a number that isn't in the prompt or the findings. Passing recaps are scored by a Claude judge on five weighted dimensions. The run passes if the mean is at least 4.0, the 5th percentile is at least 3.0, and gate failures are at most 2%. Live runs call the API and cost money, so set `RUN_EVAL=1` to start one. The details are in [test/eval/README.md](test/eval/README.md).
 
 ## UI tests (Mobilewright)
 
@@ -81,17 +113,19 @@ The full setup, tags and known issues are in [test/mobilewright/README.md](test/
 
 ```
 src/
-  app/          Routes only: tabs (sessions, roll, stats), new-session, root layout
+  app/          Routes only: tabs (sessions, roll, stats, dice-coach), new-session, root layout, api/ (server routes)
   screens/      One screen per route (sessions/ also holds its row and delete action)
-  components/   dice/ (die faces, keypad, pickers), stats/ (running SRR chart, number distribution), ui/ (shared)
+  components/   dice/ (die faces, keypad, pickers), stats/ (running SRR chart, number distribution), coach/ (recap card), ui/ (shared)
   hooks/        Data and UI hooks (sessions, analysis, DB queries, collapsed sections, double tap)
   providers/    Active-session provider
   domain/       Pure dice, dice-set, presets, roll and stats logic (no React)
+  domain/coach/ Dice Coach findings, prompt, payload validation and eval scoring (no React)
   db/           SQLite migrations, repositories and change notifications
   theme/        Colour and spacing tokens
   testUtils/    Shared test helpers
   __mocks__/    Jest mocks for third-party libraries
 test/
+  eval/         Scored eval for the Dice Coach recap (run with npm run eval)
   mobilewright/ Mobilewright UI tests (own package): specs, page objects, test data
 ```
 
