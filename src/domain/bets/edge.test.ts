@@ -9,8 +9,6 @@ const TABLE: [BetId, number][] = [
   ['place4', 0.0667],
   ['place5', 0.04],
   ['place6', 0.0152],
-  ['bigSix', 0.0909],
-  ['bigEight', 0.0909],
   ['buy4', 0.0167],
   ['buy5', 0.02],
   ['buy6', 0.0227],

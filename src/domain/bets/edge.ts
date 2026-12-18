@@ -17,8 +17,6 @@ export type BetId =
   | `place${PointNumber}`
   | `buy${PointNumber}`
   | `lay${PointNumber}`
-  | 'bigSix'
-  | 'bigEight'
   | 'hardFour'
   | 'hardSix'
   | 'hardEight'
@@ -99,10 +97,6 @@ export function houseEdge(bet: BetId, payouts: PayoutConfig = DEFAULT_PAYOUTS): 
     case 'hardSix':
     case 'hardEight':
       return hardWayEdge(6, payouts.hardSix);
-    case 'bigSix':
-      return placeEdge(6, 1);
-    case 'bigEight':
-      return placeEdge(8, 1);
     default:
       return placeOrBuyOrLayEdge(bet, payouts);
   }
