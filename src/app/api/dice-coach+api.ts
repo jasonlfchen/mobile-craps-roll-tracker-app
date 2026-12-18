@@ -2,13 +2,8 @@ import Anthropic from '@anthropic-ai/sdk';
 
 import { parseCoachPayload, MAX_PAYLOAD_CHARS } from '@/domain/coach/payload';
 import { buildSystemPrompt, formatPayload } from '@/domain/coach/prompt';
+import { RECAP_EFFORT, RECAP_MAX_TOKENS, RECAP_MODEL } from '@/domain/coach/config';
 import { createFixedWindowLimiter } from '@/domain/coach/rate-limit';
-
-/** Model for the recap. Set by the owner; change it here, not per request. */
-const MODEL = 'claude-haiku-5-5';
-
-/** The recap is at most four sentences, so this is a ceiling, not a target. */
-const MAX_TOKENS = 400;
 
 /** Per client address, per minute. In-memory, so per server instance. See rate-limit.ts. */
 const limiter = createFixedWindowLimiter({ limit: 20, windowMs: 60_000 });
@@ -49,11 +44,11 @@ export async function POST(request: Request): Promise<Response> {
   const anthropic = new Anthropic({ apiKey });
   try {
     const response = await anthropic.beta.messages.create({
-      model: MODEL,
-      max_tokens: MAX_TOKENS,
+      model: RECAP_MODEL,
+      max_tokens: RECAP_MAX_TOKENS,
       system: buildSystemPrompt(),
       messages: [{ role: 'user', content: formatPayload(payload) }],
-      output_config: { effort: 'medium' },
+      output_config: { effort: RECAP_EFFORT },
     });
 
     if (response.stop_reason === 'refusal') return json({ error: 'declined' }, 422);
