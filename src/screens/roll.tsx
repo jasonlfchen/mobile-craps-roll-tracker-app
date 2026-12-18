@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DieFace } from '@/components/dice/die-face';
 import { DieKeypad } from '@/components/dice/die-keypad';
+import { outcomeColor, tableStateLabel } from '@/components/dice/outcome-color';
 import { RollRow, type AnalyzedRoll } from '@/components/dice/roll-row';
 import { EmptyState } from '@/components/ui/empty-state';
 import { RoundAction } from '@/components/ui/round-action';
@@ -154,12 +155,15 @@ export default function RollScreen() {
                 <DieSlot label="Left" face={pendingLeft ?? editing?.leftDie ?? null} tone="lavender" />
                 <View style={styles.total}>
                   <Text style={styles.totalLabel}>{editing ? `Editing ${editing.seq}` : `Roll ${nextRoll}`}</Text>
-                  <Text style={styles.totalValue}>
+                  <Text style={[styles.totalValue, editing && { color: outcomeColor(editing.outcome) }]}>
                     {pendingLeft != null
                       ? '…'
                       : editing
                         ? String(editing.total)
                         : '—'}
+                  </Text>
+                  <Text style={styles.stateLabel}>
+                    {tableStateLabel(editing ? editing.stateBefore : analysis.tableState)}
                   </Text>
                 </View>
                 <DieSlot label="Right" face={editing?.rightDie ?? null} tone="peach" />
@@ -299,6 +303,11 @@ const styles = StyleSheet.create({
     fontSize: 40,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
+  },
+  stateLabel: {
+    color: colors.lavender,
+    fontSize: 13,
+    fontWeight: '600',
   },
   stageHint: {
     color: colors.textMuted,

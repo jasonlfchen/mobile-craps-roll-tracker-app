@@ -1,5 +1,6 @@
 import { waysToRoll } from '../number-stats';
 import { DEFAULT_PAYOUTS, type PayoutConfig } from './payouts';
+import { STANDARD_RULES, type TableRules } from './rules';
 
 /** Point numbers, the totals that can be made the point. */
 export type PointNumber = 4 | 5 | 6 | 8 | 9 | 10;
@@ -35,29 +36,35 @@ const BUY_TRUE_ODDS: Record<PointNumber, number> = { 4: 2, 5: 1.5, 6: 1.2, 8: 1.
 const LAY_PROFIT_PER_RISK: Record<PointNumber, number> = { 4: 0.5, 5: 2 / 3, 6: 5 / 6, 8: 5 / 6, 9: 2 / 3, 10: 0.5 };
 
 /** Probability the point repeats before a 7, given the point has been made (per roll, ignoring others). */
-export function pointBeforeSeven(point: PointNumber): number {
+export function pointBeforeSeven(point: number): number {
   const ways = waysToRoll(point);
   return ways / (ways + SEVEN_WAYS);
 }
 
 /**
  * Exact house edge for a bet: the expected loss as a fraction of the amount wagered, from the
- * payout config. Positive means the house wins. Commission-free bets are exact; Buy and Lay
- * include the commission before any dollar rounding.
+ * payout config and table rules. Positive means the house wins. Commission-free bets are exact;
+ * Buy and Lay include the commission before any dollar rounding.
  */
-export function houseEdge(bet: BetId, payouts: PayoutConfig = DEFAULT_PAYOUTS): number {
+export function houseEdge(
+  bet: BetId,
+  payouts: PayoutConfig = DEFAULT_PAYOUTS,
+  rules: TableRules = STANDARD_RULES,
+): number {
   switch (bet) {
     case 'pass': {
-      // Pass wins on 7 and 11 on the come-out, and on the point repeating before a 7. Pushes do not exist.
-      let win = (waysToRoll(7) + waysToRoll(11)) / TOTAL_COMBINATIONS;
-      for (const p of [4, 5, 6, 8, 9, 10] as const) win += (waysToRoll(p) / TOTAL_COMBINATIONS) * pointBeforeSeven(p);
+      // Pass wins on a natural, or on a point repeating before a 7. There are no pushes.
+      let win = rules.naturals.reduce((sum, total) => sum + waysToRoll(total), 0) / TOTAL_COMBINATIONS;
+      for (const p of rules.points) win += (waysToRoll(p) / TOTAL_COMBINATIONS) * pointBeforeSeven(p);
       return 1 - 2 * win;
     }
     case 'dontPass': {
-      // Don't pass wins on 2 and 3, loses on 7 and 11, and 12 pushes (excluded from the edge).
-      let win = (waysToRoll(2) + waysToRoll(3)) / TOTAL_COMBINATIONS;
-      let lose = (SEVEN_WAYS + waysToRoll(11)) / TOTAL_COMBINATIONS;
-      for (const p of [4, 5, 6, 8, 9, 10] as const) {
+      // Don't pass wins on craps (not pushes), loses on a natural, and pushes on the come-out pushes.
+      const pushes = new Set(rules.comeOutPushes);
+      let win =
+        rules.craps.filter((t) => !pushes.has(t)).reduce((sum, t) => sum + waysToRoll(t), 0) / TOTAL_COMBINATIONS;
+      let lose = rules.naturals.reduce((sum, t) => sum + waysToRoll(t), 0) / TOTAL_COMBINATIONS;
+      for (const p of rules.points) {
         const share = waysToRoll(p) / TOTAL_COMBINATIONS;
         win += share * (1 - pointBeforeSeven(p));
         lose += share * pointBeforeSeven(p);

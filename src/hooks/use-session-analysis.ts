@@ -7,10 +7,13 @@ import { type GroupStat, computeGroupStats } from '@/domain/group-stats';
 import { type HardWayStat, computeHardWayStats } from '@/domain/hard-way-stats';
 import type { DiceSet } from '@/domain/dice-set';
 import type { StoredRoll } from '@/db/rolls-repo';
+import { type RollStep, type TableState, nextTableState, replayTable } from '@/domain/bets/table-state';
 
 export type SessionAnalysis = {
   /** One analysis per roll, in roll order. Parallel to the `rolls` input. */
-  rolls: (StoredRoll & RollAnalysis)[];
+  rolls: (StoredRoll & RollAnalysis & RollStep)[];
+  /** The come-out or point state the next roll will be thrown into. */
+  tableState: TableState;
   stats: RollStats;
   /** Running SRR after each roll, for the Running SRR chart. */
   srrSeries: (number | null)[];
@@ -30,8 +33,11 @@ export function useSessionAnalysis(diceSet: DiceSet | null, rolls: StoredRoll[] 
       ? source.map((roll) => ({ ...roll, ...analyzeRoll(diceSet, roll) }))
       : [];
     const totals = analyzed.map((roll) => roll.total);
+    // Replayed over every roll, so editing an earlier roll recolors the ones after it.
+    const steps = replayTable(totals);
     return {
-      rolls: analyzed,
+      rolls: analyzed.map((roll, i) => ({ ...roll, ...steps[i] })),
+      tableState: nextTableState(totals),
       stats: computeRollStats(totals),
       srrSeries: runningSrr(totals),
       numberStats: computeNumberStats(totals),

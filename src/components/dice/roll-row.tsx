@@ -1,11 +1,13 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DieFace } from '@/components/dice/die-face';
+import { outcomeColor, outcomeWords } from '@/components/dice/outcome-color';
+import type { RollStep } from '@/domain/bets/table-state';
 import type { RollAnalysis, AxisZone, Pitch } from '@/domain/roll';
 import type { StoredRoll } from '@/db/rolls-repo';
 import { colors, radius, spacing } from '@/theme/tokens';
 
-export type AnalyzedRoll = StoredRoll & RollAnalysis;
+export type AnalyzedRoll = StoredRoll & RollAnalysis & RollStep;
 
 type RollRowProps = {
   roll: AnalyzedRoll;
@@ -48,7 +50,9 @@ export function RollRow({ roll, selected = false, onPress }: RollRowProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Roll ${roll.seq}, ${roll.leftDie} and ${roll.rightDie}, total ${roll.total}`}
+      accessibilityLabel={`Roll ${roll.seq}, ${roll.leftDie} and ${roll.rightDie}, total ${roll.total}${
+        outcomeWords(roll.outcome) ? `, ${outcomeWords(roll.outcome)}` : ''
+      }`}
       accessibilityState={{ selected }}
       onPress={onPress}
       disabled={!onPress}
@@ -67,7 +71,7 @@ export function RollRow({ roll, selected = false, onPress }: RollRowProps) {
           ))}
         </View>
       </View>
-      <Text style={[styles.total, roll.total === 7 && styles.seven]}>{roll.total}</Text>
+      <Text style={[styles.total, { color: outcomeColor(roll.outcome) }]}>{roll.total}</Text>
     </Pressable>
   );
 }
@@ -128,8 +132,5 @@ const styles = StyleSheet.create({
     minWidth: 28,
     textAlign: 'right',
     fontVariant: ['tabular-nums'],
-  },
-  seven: {
-    color: colors.peach,
   },
 });

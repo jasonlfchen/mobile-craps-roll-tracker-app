@@ -1,6 +1,7 @@
 import { waysToRoll } from '../number-stats';
 import { houseEdge, pointBeforeSeven, type BetId } from './edge';
 import { DEFAULT_PAYOUTS } from './payouts';
+import { STANDARD_RULES, type TableRules } from './rules';
 
 /** Table values from docs/craps-payouts.md, given to two decimal places of a percent. */
 const TABLE: [BetId, number][] = [
@@ -73,6 +74,27 @@ describe('configurable payouts change the edge', () => {
   test('Aces at 31:1 is 11.11%', () => {
     const edge = houseEdge('aces', { ...DEFAULT_PAYOUTS, aces: 31 });
     expect(Math.abs(edge - 0.1111)).toBeLessThanOrEqual(ROUNDING);
+  });
+});
+
+describe('table rules change the pass-line edge', () => {
+  // Crapless rules, defined inline to prove the edge reads its rules. Not shipped.
+  const CRAPLESS: TableRules = {
+    naturals: [7],
+    craps: [],
+    points: [2, 3, 4, 5, 6, 8, 9, 10, 11, 12],
+    comeOutPushes: [],
+  };
+
+  test('standard rules give 7/495', () => {
+    expect(houseEdge('pass', DEFAULT_PAYOUTS, STANDARD_RULES)).toBeCloseTo(7 / 495, 12);
+  });
+
+  test('crapless pass line is 1 - 2 * (6 + sum of point wins) / 36, about 5.38%', () => {
+    // Come-out 7 wins (6/36). Each point now also includes 2, 3, 11 and 12, which win with
+    // chance 1/7, 2/8, 2/8 and 1/7: (6 + 11.03) / 36 = 0.4731. Standard is (8 + 9.75) / 36 = 0.4929.
+    // Edge = 1 - 2 * win.
+    expect(houseEdge('pass', DEFAULT_PAYOUTS, CRAPLESS)).toBeCloseTo(0.053824, 5);
   });
 });
 

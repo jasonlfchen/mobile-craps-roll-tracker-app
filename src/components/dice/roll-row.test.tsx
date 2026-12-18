@@ -1,9 +1,17 @@
 import type { AnalyzedRoll } from './roll-row';
 import { hardWayChip, RollRow } from './roll-row';
+import { outcomeColor, outcomeWords, tableStateLabel } from './outcome-color';
+import type { RollOutcome } from '@/domain/bets/table-state';
+import { colors } from '@/theme/tokens';
 import { renderElement } from '@/testUtils';
 
-/** A roll with the analysis fields the row reads. Only the chips matter for these tests. */
-function analyzed(leftDie: number, rightDie: number, hardWay: number | null): AnalyzedRoll {
+/** A roll with the analysis fields the row reads. Only the chips and outcome matter for these tests. */
+function analyzed(
+  leftDie: number,
+  rightDie: number,
+  hardWay: number | null,
+  outcome: RollOutcome = 'neutral',
+): AnalyzedRoll {
   return {
     id: 1,
     sessionId: 1,
@@ -15,7 +23,50 @@ function analyzed(leftDie: number, rightDie: number, hardWay: number | null): An
     pitch: 'S',
     doublePitch: false,
     hardWay,
+    outcome,
+    stateBefore: { phase: 'come-out' },
+    stateAfter: { phase: 'come-out' },
   } as unknown as AnalyzedRoll;
+}
+
+describe('outcome colors', () => {
+  test.each<[RollOutcome, string]>([
+    ['natural', colors.success],
+    ['point-made', colors.success],
+    ['craps', colors.danger],
+    ['seven-out', colors.danger],
+    ['point-set', colors.text],
+    ['neutral', colors.text],
+  ])('%s is colored %s', (outcome, color) => {
+    expect(outcomeColor(outcome)).toBe(color);
+  });
+});
+
+describe('table state label', () => {
+  test('come-out reads Come-out, a point reads its number', () => {
+    expect(tableStateLabel({ phase: 'come-out' })).toBe('Come-out');
+    expect(tableStateLabel({ phase: 'point', point: 6 })).toBe('Point: 6');
+  });
+});
+
+describe('outcome words on the row', () => {
+  test('the label names a seven-out, so color is not the only signal', async () => {
+    const renderer = await renderElement(<RollRow roll={analyzed(3, 4, null, 'seven-out')} />);
+    expect(labels(renderer)).toContain('Roll 1, 3 and 4, total 7, seven out');
+  });
+
+  test('a neutral roll adds no outcome words', async () => {
+    const renderer = await renderElement(<RollRow roll={analyzed(2, 5, null, 'neutral')} />);
+    expect(labels(renderer)).toContain('Roll 1, 2 and 5, total 7');
+    expect(outcomeWords('neutral')).toBe('');
+  });
+});
+
+/** Every accessibility label rendered in the row. */
+function labels(renderer: Awaited<ReturnType<typeof renderElement>>): string[] {
+  return renderer.container
+    .queryAll((n) => typeof n.props.accessibilityLabel === 'string')
+    .map((n) => n.props.accessibilityLabel as string);
 }
 
 describe('hardWayChip', () => {
