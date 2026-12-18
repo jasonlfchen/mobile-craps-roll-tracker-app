@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 
 import { parseCoachPayload, MAX_PAYLOAD_CHARS } from '@/domain/coach/payload';
 import { buildSystemPrompt, formatPayload } from '@/domain/coach/prompt';
-import { RECAP_EFFORT, RECAP_MAX_TOKENS, RECAP_MODEL } from '@/domain/coach/config';
+import { RECAP_EFFORT, RECAP_MAX_TOKENS, RECAP_MODEL, RECAP_THINKING } from '@/domain/coach/config';
 import { createFixedWindowLimiter } from '@/domain/coach/rate-limit';
 
 /** Per client address, per minute. In-memory, so per server instance. See rate-limit.ts. */
@@ -46,6 +46,7 @@ export async function POST(request: Request): Promise<Response> {
     const response = await anthropic.beta.messages.create({
       model: RECAP_MODEL,
       max_tokens: RECAP_MAX_TOKENS,
+      thinking: RECAP_THINKING,
       system: buildSystemPrompt(),
       messages: [{ role: 'user', content: formatPayload(payload) }],
       output_config: { effort: RECAP_EFFORT },

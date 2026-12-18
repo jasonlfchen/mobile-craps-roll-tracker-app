@@ -8,7 +8,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { mkdirSync, writeFileSync } from 'fs';
 import path from 'path';
 
-import { RECAP_EFFORT, RECAP_MAX_TOKENS, RECAP_MODEL } from '@/domain/coach/config';
+import { RECAP_EFFORT, RECAP_MAX_TOKENS, RECAP_MODEL, RECAP_THINKING } from '@/domain/coach/config';
 import { runGates, type GateFailure } from '@/domain/coach/eval-gates';
 import { buildJudgePrompt, parseJudgeReply, type JudgeReply } from '@/domain/coach/eval-judge';
 import { runScore, verdict, type RunRecord } from '@/domain/coach/eval-scoring';
@@ -45,6 +45,7 @@ async function generate(client: Anthropic, fixture: EvalFixture): Promise<string
   const response = await client.messages.create({
     model: RECAP_MODEL,
     max_tokens: RECAP_MAX_TOKENS,
+    thinking: RECAP_THINKING,
     system: fixture.systemPrompt,
     messages: [{ role: 'user', content: fixture.findingsMessage }],
     output_config: { effort: RECAP_EFFORT },
