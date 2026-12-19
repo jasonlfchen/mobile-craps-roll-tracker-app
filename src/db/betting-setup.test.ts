@@ -75,10 +75,31 @@ describe('betting setup storage', () => {
     await migrateDatabase(old);
 
     const version = await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-    expect(version?.user_version).toBe(2);
+    expect(version?.user_version).toBe(3);
     const sessions = await listSessions(old);
     expect(sessions.map((s) => s.name)).toEqual(['Old session']);
     const [only] = sessions;
     expect((await getSession(old, only.id))?.betting).toEqual(DEFAULT_BETTING_SETUP);
+  });
+
+  test('a session saved on the removed martingale strategy moves to the power press', async () => {
+    const id = await createSession(db, { name: 'Friday', notes: '', diceSet: DICE });
+    await db.runAsync("UPDATE sessions SET strategy_id = 'martingale-pass' WHERE id = ?", [id]);
+    await db.execAsync('PRAGMA user_version = 2;');
+
+    await migrateDatabase(db);
+
+    expect((await getSession(db, id))?.betting.strategyId).toBe('power-press-inside');
+  });
+
+  test('a session on a strategy that still exists is not changed by the migration', async () => {
+    const id = await createSession(db, { name: 'Friday', notes: '', diceSet: DICE });
+    const setup = { tableMinimum: 25, bankroll: 300, strategyId: 'field-only' };
+    await updateBettingSetup(db, id, setup);
+    await db.execAsync('PRAGMA user_version = 2;');
+
+    await migrateDatabase(db);
+
+    expect((await getSession(db, id))?.betting).toEqual(setup);
   });
 });

@@ -47,10 +47,16 @@ export const CATALOG: readonly Strategy[] = [
     ],
   },
   {
-    id: 'martingale-pass',
-    name: 'Martingale on the Pass line',
-    description: 'The table minimum on the Pass line, doubled after each loss for up to 6 doublings, no odds.',
-    bets: [{ kind: 'line', line: 'pass', amount: 'minimum', odds: 'none', progression: 'martingale', maxDoublings: 6 }],
+    id: 'power-press-inside',
+    name: 'Power press on 5, 6, 8 and 9',
+    description:
+      'The table minimum on Place 5, 6, 8 and 9, each rounded up to an exact payout ($15, $18, $18, $15 on a $15 table). Each win doubles that bet, twice. The third win collects and drops it back to the base, and the cycle starts again. A 7 takes all four down.',
+    bets: [
+      { kind: 'place', point: 5, amount: 'minimum', presses: 2 },
+      { kind: 'place', point: 6, amount: 'minimum', presses: 2 },
+      { kind: 'place', point: 8, amount: 'minimum', presses: 2 },
+      { kind: 'place', point: 9, amount: 'minimum', presses: 2 },
+    ],
   },
 ];
 

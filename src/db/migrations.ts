@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 export const DATABASE_NAME = 'craps-roll-tracker.db';
 
-const LATEST_VERSION = 2;
+const LATEST_VERSION = 3;
 
 /**
  * Runs on the provider's connection before any screen renders.
@@ -54,6 +54,14 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
         CHECK (bankroll BETWEEN 1 AND 1000000);
       ALTER TABLE sessions ADD COLUMN strategy_id TEXT NOT NULL DEFAULT 'pass-max-odds';
     `);
+  }
+
+  // Version 3: the martingale-pass strategy was removed. A session saved on it moves to the power press,
+  // so its Betting tab still shows a strategy instead of an empty screen.
+  if (version < 3) {
+    await db.execAsync(
+      "UPDATE sessions SET strategy_id = 'power-press-inside' WHERE strategy_id = 'martingale-pass';",
+    );
   }
 
   await db.execAsync(`PRAGMA user_version = ${LATEST_VERSION};`);

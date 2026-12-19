@@ -208,6 +208,15 @@ describe('power press on a Place bet, $15 table', () => {
     expect(run(pressed, [6, 6, 7, 6], table).net).toBe(12);
   });
 
+  test('the catalog power press has a house edge between the 6/8 and 5/9 edges, as every table bet does', () => {
+    const strategy = CATALOG.find((s) => s.id === 'power-press-inside');
+    expect(strategy).toBeDefined();
+    const result = monteCarlo(strategy!, { seed: 11, sessions: 400, rollsPerSession: 300, tableMinimum: 15 });
+    // 6 and 8 carry 1.52%, 5 and 9 carry 4%. Pressing changes the stake, not the edge per dollar.
+    expect(result.houseEdge).toBeGreaterThan(0.01);
+    expect(result.houseEdge).toBeLessThan(0.05);
+  });
+
   test('the monte carlo house edge for the pressed Place 6 stays close to the flat bet', () => {
     const result = monteCarlo(pressed, { seed: 7, sessions: 400, rollsPerSession: 300, tableMinimum: 15 });
     expect(result.houseEdge).toBeGreaterThan(0);

@@ -38,7 +38,7 @@ export const STRATEGY_FORMAT =
   'JSON object {id (lowercase letters, digits, dashes), name, description, bets (1 to 8 items)}. ' +
   'Each bet is one of: ' +
   '{kind:"line", line:"pass"|"dontPass", amount: whole number or "minimum", odds:"none"|"max"|1-5, progression:"flat"|"martingale", maxDoublings (1-8 if martingale, else 0)}; ' +
-  '{kind:"place", point:4|5|6|8|9|10, amount: whole number or "minimum"}; ' +
+  '{kind:"place", point:4|5|6|8|9|10, amount: whole number or "minimum", presses: optional 1-4 (each win doubles the bet, then the next win collects and drops it back to the base)}; ' +
   '{kind:"field", amount: whole number or "minimum"}; ' +
   '{kind:"anySeven", amount}. ' +
   `Example: ${JSON.stringify(STRATEGY_EXAMPLE)}`;
