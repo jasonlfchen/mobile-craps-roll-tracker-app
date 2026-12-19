@@ -1,0 +1,13 @@
+{
+  "_comment": "Expected values for the dev seed's four sample sessions. Names, roll counts, SRR and BSR come from src/domain/__fixtures__/bonetracker-sessions.ts, rounded to two decimals as the Stats tiles show them. The rolls are not here: the app's dev seed loads them.",
+  "seedAlert": {
+    "added": "Added 4 sample sessions.",
+    "alreadyLoaded": "The sample sessions are already loaded."
+  },
+  "sessions": [
+    { "name": "BoneTracker July 2025", "rollCount": 738, "srr": "6.83", "bsr": "4.58" },
+    { "name": "BoneTracker August 2025 (44 hardways)", "rollCount": 1479, "srr": "6.72", "bsr": "4.65" },
+    { "name": "BoneTracker September 2025 (44 hardways)", "rollCount": 1313, "srr": "6.31", "bsr": "4.25" },
+    { "name": "BoneTracker October 2025 (44 hardways)", "rollCount": 675, "srr": "7.26", "bsr": "4.87" }
+  ]
+}
