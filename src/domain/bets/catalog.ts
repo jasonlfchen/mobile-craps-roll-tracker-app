@@ -47,6 +47,18 @@ export const CATALOG: readonly Strategy[] = [
     ],
   },
   {
+    id: 'uptown-press',
+    name: 'Uptown press on 6, 8, 9 and 10',
+    description:
+      'The table minimum on Place 6, 8, 9 and 10, rounded up to exact payouts: about $110 on the board on a $25 table. The first two wins on any of the four double that bet. The third win collects it, and every uptown bet drops back to the base. A 7 before the third win takes the board.',
+    bets: [
+      { kind: 'place', point: 6, amount: 'minimum', presses: 2, pressScope: 'group' },
+      { kind: 'place', point: 8, amount: 'minimum', presses: 2, pressScope: 'group' },
+      { kind: 'place', point: 9, amount: 'minimum', presses: 2, pressScope: 'group' },
+      { kind: 'place', point: 10, amount: 'minimum', presses: 2, pressScope: 'group' },
+    ],
+  },
+  {
     id: 'power-press-inside',
     name: 'Power press on 5, 6, 8 and 9',
     description:

@@ -280,6 +280,16 @@ describe('uptown press: one shared count across the group, $25 table', () => {
   });
 });
 
+describe('uptown press catalog entry', () => {
+  test('the catalog uptown press has a house edge between the 6/8 and the 9/10 edges', () => {
+    const strategy = CATALOG.find((s) => s.id === 'uptown-press');
+    expect(strategy).toBeDefined();
+    const result = monteCarlo(strategy!, { seed: 13, sessions: 400, rollsPerSession: 300, tableMinimum: 25 });
+    expect(result.houseEdge).toBeGreaterThan(0.01);
+    expect(result.houseEdge).toBeLessThan(0.05);
+  });
+});
+
 describe('bankroll limit', () => {
   test('stops betting once the net reaches minus the bankroll', () => {
     const result = run(pass(10), [2, 2, 2], { bankroll: 10 });

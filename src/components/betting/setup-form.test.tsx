@@ -81,11 +81,11 @@ describe('SetupForm', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  test('lists the six catalog strategies and saves the one tapped', async () => {
+  test('lists the seven catalog strategies and saves the one tapped', async () => {
     const { onSave, render } = setup();
     const renderer = await render();
     const radios = renderer.container.queryAll((n) => n.props.accessibilityRole === 'radio');
-    expect(radios).toHaveLength(6);
+    expect(radios).toHaveLength(7);
     await press(renderer, 'Field only');
     expect(onSave).toHaveBeenCalledWith({ tableMinimum: 15, bankroll: 500, strategyId: 'field-only' });
   });
