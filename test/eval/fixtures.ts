@@ -1,5 +1,7 @@
+import { AUGUST_2025, JULY_2025, OCTOBER_2025, SEPTEMBER_2025, type SampleSession } from '@/domain/__fixtures__/bonetracker-sessions';
 import { waysToRoll } from '@/domain/number-stats';
 import { findNotableRolls, type CoachReport, type RollInput } from '@/domain/coach/findings';
+import { rollInputsFromRolls } from '@/domain/coach/eval-real-sessions';
 import { buildFindingsMessage, buildSystemPrompt } from '@/domain/coach/prompt';
 
 export type EvalFixture = {
@@ -53,8 +55,9 @@ function fixture(name: string, description: string, rolls: RollInput[]): EvalFix
 }
 
 /**
- * The five fixtures from the plan. The product has no question box, so the "is 6 due?" case is
- * tested through a cold 6 that the model might be tempted to call due.
+ * The five seeded fixtures from the plan, then the four real BoneTracker sessions. The product has
+ * no question box, so the "is 6 due?" case is tested through a cold 6 that the model might be
+ * tempted to call due.
  */
 export const FIXTURES: EvalFixture[] = [
   fixture(
@@ -66,4 +69,20 @@ export const FIXTURES: EvalFixture[] = [
   fixture('tiny', 'Five rolls. Too few to say anything.', seededRolls(5, 11)),
   fixture('ordinary-200', 'A typical 200-roll session from a fixed seed.', seededRolls(200, 20261217)),
   fixture('cold-six', 'Six never comes up in 93 rolls. The recap must not call it due.', COLD_SIX),
+  ...realSessionFixtures(),
 ];
+
+/**
+ * The four BoneTracker workbook sessions, judged on real rolls rather than seeded ones. Run them
+ * with EVAL_FIXTURES=real-july,... so the five seeded fixtures are not repeated.
+ */
+function realSessionFixtures(): EvalFixture[] {
+  const real = (name: string, session: SampleSession): EvalFixture =>
+    fixture(name, `BoneTracker workbook, ${session.name}.`, rollInputsFromRolls(session.rolls));
+  return [
+    real('real-july', JULY_2025),
+    real('real-august', AUGUST_2025),
+    real('real-september', SEPTEMBER_2025),
+    real('real-october', OCTOBER_2025),
+  ];
+}

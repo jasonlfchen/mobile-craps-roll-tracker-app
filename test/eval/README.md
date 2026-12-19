@@ -26,7 +26,10 @@ The verdict passes when all three hold across all runs:
 npm run eval                                              # does nothing without RUN_EVAL=1
 RUN_EVAL=1 EVAL_DRY=1 npm run eval                        # no API calls: checks the wiring only
 RUN_EVAL=1 EVAL_RUNS=10 ANTHROPIC_API_KEY=... npm run eval  # live: spends money
+RUN_EVAL=1 EVAL_FIXTURES=real-july,real-august npm run eval  # only the named fixtures
 ```
+
+`EVAL_FIXTURES` takes a comma list of fixture names. An unknown name fails the run before any API call. The four `real-*` fixtures are the BoneTracker workbook sessions (738 to 1,479 rolls each), built from `src/domain/__fixtures__/bonetracker-sessions.ts`. The five seeded fixtures are the first five names.
 
 A live run makes `fixtures x EVAL_RUNS` recap calls plus one judge call per run that clears the gates. Results go to `test/eval/results/` (gitignored), with every narration, its gate failures, the judge's scores and its quotes.
 

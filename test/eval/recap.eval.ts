@@ -15,6 +15,10 @@ import { runScore, verdict, type RunRecord } from '@/domain/coach/eval-scoring';
 
 import { FIXTURES, type EvalFixture } from './fixtures';
 
+/** EVAL_FIXTURES=real-july,real-august runs only those fixtures. Unset runs all of them. */
+const ONLY = process.env.EVAL_FIXTURES?.split(',').map((name) => name.trim()).filter(Boolean) ?? null;
+const SELECTED = ONLY ? FIXTURES.filter((f) => ONLY.includes(f.name)) : FIXTURES;
+
 /** The judge is a different model tier from the generator, so it is not grading its own style. */
 const JUDGE_MODEL = 'claude-opus-5-5';
 const JUDGE_ATTEMPTS = 3;
@@ -80,11 +84,18 @@ describeEval('dice coach recap eval', () => {
   test('meets the pass thresholds on every fixture', async () => {
     if (!DRY && !process.env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set');
     const client = DRY ? null : new Anthropic();
+    if (ONLY && SELECTED.length !== ONLY.length) {
+      const known = FIXTURES.map((f) => f.name);
+      throw new Error(`unknown fixture in EVAL_FIXTURES: ${ONLY.filter((n) => !known.includes(n)).join(', ')}`);
+    }
 
     const runs: Run[] = [];
-    for (const fixture of FIXTURES) {
+    for (const fixture of SELECTED) {
       for (let index = 0; index < RUNS; index++) {
-        const narration = DRY ? DRY_NARRATION[fixture.name] : await generate(client!, fixture);
+        // Dry runs fall back to a generic recap for fixtures without a canned one (the real sessions).
+        const narration = DRY
+          ? (DRY_NARRATION[fixture.name] ?? `Nothing stood out in ${fixture.report.rollCount} rolls.`)
+          : await generate(client!, fixture);
         const gates = runGates(narration, { systemPrompt: fixture.systemPrompt, userMessage: fixture.findingsMessage });
         const judged = !DRY && gates.length === 0 ? await judge(client!, fixture, narration) : null;
         const score = DRY ? 0 : runScore(gates.length > 0, judged?.scores ?? null);
@@ -93,7 +104,7 @@ describeEval('dice coach recap eval', () => {
     }
 
     const records = (list: Run[]): RunRecord[] => list.map((r) => ({ score: r.score, gateFailed: r.gates.length > 0 }));
-    const byFixture = FIXTURES.map((f) => ({
+    const byFixture = SELECTED.map((f) => ({
       fixture: f.name,
       ...(DRY ? {} : verdict(records(runs.filter((r) => r.fixture === f.name)))),
       gateFailures: runs.filter((r) => r.fixture === f.name && r.gates.length > 0).length,
