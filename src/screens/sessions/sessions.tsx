@@ -26,6 +26,7 @@ import { useActiveSession } from '@/providers/active-session-provider';
 import { colors, spacing } from '@/theme/tokens';
 
 import { DeleteAction } from './delete-action';
+import { DevSeedButton } from './dev-seed-button';
 import { SessionRow } from './session-row';
 
 export default function SessionsScreen() {
@@ -100,6 +101,7 @@ export default function SessionsScreen() {
           onPress={() => router.navigate('/stats')}
         />
       </View>
+      {__DEV__ ? <DevSeedButton onSeeded={reloadSessions} /> : null}
       <SectionHeader title="All sessions" />
       <Text style={styles.hint}>Tap to preview · double-tap to roll</Text>
     </View>
