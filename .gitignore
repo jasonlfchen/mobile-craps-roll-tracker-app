@@ -47,3 +47,5 @@ example
 
 # Eval results (scored recap runs)
 test/eval/results/
+# Judge calibration working files (sheet, key, human scores, report)
+test/eval/calibration/
