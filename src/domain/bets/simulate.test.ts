@@ -177,6 +177,44 @@ describe('martingale', () => {
   });
 });
 
+describe('power press on a Place bet, $15 table', () => {
+  // Place 6 at the table minimum is $18, which pays 7:6, so each win is $21 on $18.
+  const press = (presses?: number) =>
+    single([{ kind: 'place', point: 6, amount: 'minimum', ...(presses ? { presses } : {}) }]);
+  const pressed = press(2);
+  const table = { tableMinimum: 15 };
+
+  test('without a press the bet stays at $18: four wins are four $21 profits', () => {
+    expect(run(press(), [6, 6, 6, 6], table).net).toBe(84);
+  });
+
+  test('two presses double the bet, the third win collects and drops it back to $18, the cycle repeats', () => {
+    // Wins: $21 on $18, $42 on $36, $84 on $72 (collect, back to $18), then $21 on $18.
+    expect(run(pressed, [6, 6, 6, 6], table).net).toBe(168);
+  });
+
+  test('a seven after two presses takes the doubled $72 down', () => {
+    // Wins $21 and $42, then the $72 bet is lost.
+    expect(run(pressed, [6, 6, 7], table).net).toBe(-9);
+  });
+
+  test('a seven after the collect takes only the base $18', () => {
+    // Wins $21, $42 and $84, then the $18 base is lost.
+    expect(run(pressed, [6, 6, 6, 7], table).net).toBe(129);
+  });
+
+  test('a seven restarts the press cycle from the base bet', () => {
+    // -$9 after the first seven, then a single $18 win pays $21 with no press in progress.
+    expect(run(pressed, [6, 6, 7, 6], table).net).toBe(12);
+  });
+
+  test('the monte carlo house edge for the pressed Place 6 stays close to the flat bet', () => {
+    const result = monteCarlo(pressed, { seed: 7, sessions: 400, rollsPerSession: 300, tableMinimum: 15 });
+    expect(result.houseEdge).toBeGreaterThan(0);
+    expect(result.houseEdge).toBeLessThan(0.02);
+  });
+});
+
 describe('bankroll limit', () => {
   test('stops betting once the net reaches minus the bankroll', () => {
     const result = run(pass(10), [2, 2, 2], { bankroll: 10 });

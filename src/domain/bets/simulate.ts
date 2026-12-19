@@ -90,6 +90,8 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
   let losses = 0;
   let line: { bet: LineBet; amount: number; odds: number; point: number | null } | null = null;
   const placed = new Map<PointNumber, number>();
+  /** Wins on each pressed Place bet since its last press cycle started. */
+  const pressHits = new Map<PointNumber, number>();
   let net = 0;
   let peak = 0;
   let maxDrawdown = 0;
@@ -117,11 +119,26 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
           wagered += amount;
         }
         placed.clear();
+        pressHits.clear();
       } else {
-        const amount = placed.get(total as PointNumber);
+        const point = total as PointNumber;
+        const amount = placed.get(point);
         if (amount !== undefined) {
-          net += placeWinnings(total as PointNumber, amount, payouts);
+          net += placeWinnings(point, amount, payouts);
           wagered += amount;
+          // A power press: the first `presses` wins double the bet, and the next win collects and
+          // drops it back to the base. Winnings are banked, so only the principal changes here.
+          const bet = placeBets.find((b) => b.point === point);
+          if (bet?.presses) {
+            const hits = (pressHits.get(point) ?? 0) + 1;
+            if (hits <= bet.presses) {
+              placed.set(point, amount * 2);
+              pressHits.set(point, hits);
+            } else {
+              placed.set(point, placeStake(bet, tableMinimum));
+              pressHits.set(point, 0);
+            }
+          }
         }
       }
     }

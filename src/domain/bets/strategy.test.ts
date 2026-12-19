@@ -91,6 +91,28 @@ describe('parseStrategy', () => {
   });
 });
 
+describe('place bet presses', () => {
+  const place = (extra: Record<string, unknown>) => ({
+    ...base,
+    bets: [{ kind: 'place', point: 6, amount: 'minimum', ...extra }],
+  });
+
+  test('accepts a press count from 1 to 4', () => {
+    expect(parseStrategy(place({ presses: 1 })).ok).toBe(true);
+    expect(parseStrategy(place({ presses: 4 })).ok).toBe(true);
+  });
+
+  test('rejects a press count outside 1 to 4 or not a whole number', () => {
+    for (const presses of [0, 5, 1.5, 'two']) {
+      expectError(place({ presses }), /presses must be a whole number from 1 to 4/);
+    }
+  });
+
+  test('presses is only for a place bet', () => {
+    expectError({ ...base, bets: [{ ...passBet, presses: 2 }] }, /unknown field presses/);
+  });
+});
+
 describe('place bets pay exactly', () => {
   const place = (point: number, amount: unknown) => ({
     ...base,

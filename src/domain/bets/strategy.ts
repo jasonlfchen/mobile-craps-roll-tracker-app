@@ -21,7 +21,17 @@ export type LineBet = {
  * so it pays exactly (a $15 table takes $18 on the 6). An explicit amount must be a multiple of the
  * point's unit, so a strategy cannot place a bet that does not pay exactly.
  */
-export type PlaceBet = { kind: 'place'; point: PointNumber; amount: number | 'minimum' };
+export type PlaceBet = {
+  kind: 'place';
+  point: PointNumber;
+  amount: number | 'minimum';
+  /**
+   * Power press: after each win the bet doubles, for this many presses. The next win after that
+   * collects, and the bet drops back to its base amount and starts the cycle again. Omitted means
+   * no pressing. A 7 takes the bet down and everything starts over.
+   */
+  presses?: number;
+};
 
 /** The field is re-bet every roll. */
 /** The field is re-bet every roll. It is always placed at the table minimum ('minimum'). */
@@ -50,6 +60,7 @@ export const MAX_BETS = 8;
 export const MAX_AMOUNT = 10_000;
 export const MAX_ODDS_MULTIPLE = 5;
 export const MAX_DOUBLINGS = 8;
+export const MAX_PRESSES = 4;
 const POINTS: readonly PointNumber[] = [4, 5, 6, 8, 9, 10];
 const ID_PATTERN = /^[a-z0-9-]{1,40}$/;
 
@@ -117,11 +128,18 @@ function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: 
       };
     }
     case 'place': {
-      const extra = onlyKeys(raw, ['kind', 'point', 'amount']);
+      const extra = onlyKeys(raw, ['kind', 'point', 'amount', 'presses']);
       if (extra) return { error: `${where}: ${extra}` };
       if (!POINTS.includes(raw.point as PointNumber)) return { error: `${where}: point must be 4, 5, 6, 8, 9 or 10` };
       const point = raw.point as PointNumber;
-      if (raw.amount === 'minimum') return { bet: { kind: 'place', point, amount: 'minimum' } };
+      const presses = raw.presses;
+      if (presses !== undefined) {
+        if (typeof presses !== 'number' || !Number.isInteger(presses) || presses < 1 || presses > MAX_PRESSES) {
+          return { error: `${where}: presses must be a whole number from 1 to ${MAX_PRESSES}` };
+        }
+      }
+      const pressed = presses === undefined ? {} : { presses: presses as number };
+      if (raw.amount === 'minimum') return { bet: { kind: 'place', point, amount: 'minimum', ...pressed } };
       const amountError = checkAmount(raw.amount, `${where} amount`);
       if (amountError) return { error: amountError };
       const unit = PLACE_UNIT[point];
@@ -130,7 +148,7 @@ function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: 
           error: `${where}: Place ${point} must be a multiple of $${unit} to pay exactly (use 'minimum' for the table minimum)`,
         };
       }
-      return { bet: { kind: 'place', point, amount: raw.amount as number } };
+      return { bet: { kind: 'place', point, amount: raw.amount as number, ...pressed } };
     }
     case 'field':
     case 'anySeven': {
