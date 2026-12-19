@@ -59,6 +59,8 @@ The app has run in Expo Go on Android (SDK 58), but not every feature has been t
 
 The UI test commands run from `test/mobilewright/`, not the root.
 
+Four BoneTracker workbook sessions (July to October 2025) are in `src/domain/__fixtures__/bonetracker-sessions.ts`, and the Jest tests check the stats against them. In a dev build, the Sessions screen has a "Load sample sessions" button that adds the same four sessions to the app. The button does not appear in release builds.
+
 ## Dice Coach
 
 The Dice Coach describes a session's rolls in plain language. Code decides what is worth mentioning, and a model only writes the summary.
