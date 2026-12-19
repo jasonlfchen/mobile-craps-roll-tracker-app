@@ -65,6 +65,8 @@ All commands run from `test/mobilewright/`.
 | `npx mobilewright test tests/basic-user-flow.spec.ts` | A single spec file. |
 | `npx mobilewright test --grep-invert @critical` | Every test without the `@critical` tag. |
 
+`tests/sample-sessions.spec.ts` needs a dev build, because it presses the "Load sample sessions (dev only)" button on the Sessions screen. That button is only rendered in `__DEV__` builds. It loads the four BoneTracker sessions, and the spec checks each one's roll count, SRR and BSR against `tests/data/bonetracker-sessions.json`. Seeding takes several seconds on the emulator, so the spec waits up to 60 s for the result alert.
+
 Each test also clears the app's data before it starts, so tests don't depend on each other. Before every test, the `preflight` fixture in `src/fixtures/base.ts` checks that the app is installed and Metro is running. If either check fails, the test stops with the command that fixes it. Mobilewright writes an HTML report to `mobilewright-report/`.
 
 ### Adding another script
