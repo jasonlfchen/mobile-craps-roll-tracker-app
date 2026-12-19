@@ -38,8 +38,8 @@ yarn-error.*
 
 example
 
-# local reference docs
-/docs
+# local reference docs (workbooks and personal references)
+/docs/local/
 
 # generated native folders
 /ios
