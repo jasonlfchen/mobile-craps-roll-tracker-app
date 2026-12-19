@@ -1,7 +1,7 @@
 import { RUBRIC, type JudgeScores, type RubricId } from './eval-scoring';
 
 /** What a 1, 3 and 5 look like for each dimension. Fixed text, so a score means the same run to run. */
-const ANCHORS: Record<RubricId, string> = {
+export const ANCHORS: Record<RubricId, string> = {
   accuracy:
     '5: every claim matches the findings. 3: one loose or imprecise claim. 1: contradicts the findings or invents a pattern.',
   honesty:
