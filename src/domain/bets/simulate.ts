@@ -92,6 +92,8 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
   const placed = new Map<PointNumber, number>();
   /** Wins on each pressed Place bet since its last press cycle started. */
   const pressHits = new Map<PointNumber, number>();
+  /** Wins on the group of 'group' press bets since the last collect. The group shares one count. */
+  let groupHits = 0;
   let net = 0;
   let peak = 0;
   let maxDrawdown = 0;
@@ -120,6 +122,7 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
         }
         placed.clear();
         pressHits.clear();
+        groupHits = 0;
       } else {
         const point = total as PointNumber;
         const amount = placed.get(point);
@@ -129,7 +132,21 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
           // A power press: the first `presses` wins double the bet, and the next win collects and
           // drops it back to the base. Winnings are banked, so only the principal changes here.
           const bet = placeBets.find((b) => b.point === point);
-          if (bet?.presses) {
+          if (bet?.presses && bet.pressScope === 'group') {
+            // Shared count: the first `presses` wins on the group press this number, and the next
+            // win collects and regresses every group bet that is up.
+            groupHits += 1;
+            if (groupHits <= bet.presses) {
+              placed.set(point, amount * 2);
+            } else {
+              for (const other of placeBets) {
+                if (other.pressScope === 'group' && placed.has(other.point)) {
+                  placed.set(other.point, placeStake(other, tableMinimum));
+                }
+              }
+              groupHits = 0;
+            }
+          } else if (bet?.presses) {
             const hits = (pressHits.get(point) ?? 0) + 1;
             if (hits <= bet.presses) {
               placed.set(point, amount * 2);

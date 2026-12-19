@@ -113,6 +113,34 @@ describe('place bet presses', () => {
   });
 });
 
+describe('place bet press scope', () => {
+  const place = (extra: Record<string, unknown>, point = 6) => ({
+    ...base,
+    bets: [{ kind: 'place', point, amount: 'minimum', ...extra }],
+  });
+
+  test('accepts a group press scope with a press count', () => {
+    expect(parseStrategy(place({ presses: 2, pressScope: 'group' })).ok).toBe(true);
+    expect(parseStrategy(place({ presses: 2, pressScope: 'self' })).ok).toBe(true);
+  });
+
+  test('rejects a press scope without a press count', () => {
+    expectError(place({ pressScope: 'group' }), /pressScope needs presses/);
+  });
+
+  test('rejects a press scope other than self or group', () => {
+    expectError(place({ presses: 2, pressScope: 'all' }), /pressScope must be self or group/);
+  });
+
+  test('group bets must all share one press count', () => {
+    const bets = [
+      { kind: 'place', point: 6, amount: 'minimum', presses: 2, pressScope: 'group' },
+      { kind: 'place', point: 8, amount: 'minimum', presses: 1, pressScope: 'group' },
+    ];
+    expectError({ ...base, bets }, /every group press bet must have the same presses count/);
+  });
+});
+
 describe('place bets pay exactly', () => {
   const place = (point: number, amount: unknown) => ({
     ...base,

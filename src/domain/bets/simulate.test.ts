@@ -4,7 +4,8 @@ import { DEFAULT_PAYOUTS } from './payouts';
 import { mulberry32, rollTotals } from './random';
 import { monteCarlo, simulate, walkForward, type SimOptions } from './simulate';
 
-import type { Strategy } from './strategy';
+import type { PlaceBet, Strategy } from './strategy';
+import type { PointNumber } from './edge';
 
 /** Mechanics tests run with no table minimum; the minimum rules have their own tests at the end. */
 const run = (strategy: Strategy, totals: readonly number[], options: SimOptions = {}) =>
@@ -221,6 +222,61 @@ describe('power press on a Place bet, $15 table', () => {
     const result = monteCarlo(pressed, { seed: 7, sessions: 400, rollsPerSession: 300, tableMinimum: 15 });
     expect(result.houseEdge).toBeGreaterThan(0);
     expect(result.houseEdge).toBeLessThan(0.02);
+  });
+});
+
+describe('uptown press: one shared count across the group, $25 table', () => {
+  // 6 and 8 at $30 pay $35 on a win. 9 and 10 at $25 pay $35 (9 is 7:5; 10 is a Buy here, not tested).
+  const table = { tableMinimum: 25 };
+  const place = (point: number, presses?: number, group = true): PlaceBet => ({
+    kind: 'place' as const,
+    point: point as PointNumber,
+    amount: 'minimum' as const,
+    ...(presses ? { presses } : {}),
+    ...(presses && group ? { pressScope: 'group' as const } : {}),
+  });
+  const uptown = (points: number[]) => single(points.map((point) => place(point, 2)));
+  const selfPress = (points: number[]) => single(points.map((point) => place(point, 2, false)));
+
+  test('two presses on any numbers, the third win collects and regresses every group bet', () => {
+    // 6 wins $35 and presses to $60, 9 wins $35 and presses to $50, the pressed 6 wins $70 and collects.
+    expect(run(uptown([6, 9]), [6, 9, 6], table).net).toBe(140);
+  });
+
+  test('after the collect the 9 is back at $25, so its next win is $35 again', () => {
+    expect(run(uptown([6, 9]), [6, 9, 6, 9], table).net).toBe(175);
+  });
+
+  test('a collect on an unpressed number still regresses the pressed ones', () => {
+    // $35 (6 to $60), $35 (9 to $50), then the 8 at $30 wins $35 and collects. The 6, 8 and 9 are all at base.
+    // A 7 then takes $30 + $30 + $25 = $85 from $105 of wins, so the net is $20.
+    expect(run(uptown([6, 8, 9]), [6, 9, 8, 7], table).net).toBe(20);
+  });
+
+  test('a seven before the third hit loses the pressed amounts and the initial bets', () => {
+    // Wins $35 and $35. The pressed 6 ($60) and 9 ($50) go down: -$110. Net -$40.
+    expect(run(uptown([6, 9]), [6, 9, 7], table).net).toBe(-40);
+  });
+
+  test('the full four-number board costs $110 when a seven comes first', () => {
+    expect(run(uptown([6, 8, 9, 10]), [7], table).net).toBe(-110);
+  });
+
+  test('a 7 after one press loses the pressed six and the rest of the board', () => {
+    // Win $35 on 6 (pressed to $60). The 7 takes $60 + $30 + $25 + $25 = $140. Net -$105.
+    expect(run(uptown([6, 8, 9, 10]), [6, 7], table).net).toBe(-105);
+  });
+
+  test('a seven restarts the shared count', () => {
+    // -$40 after the 7 (wins $70, loses $110), then a single 6 at base wins $35: -$5.
+    expect(run(uptown([6, 9]), [6, 9, 7, 6], table).net).toBe(-5);
+  });
+
+  test('per-number scope keeps each number on its own count, so the board differs after the same rolls', () => {
+    // Group: the third win (the 9) collects both, so the 7 takes only $30 + $25 = $55 and the net is $85.
+    expect(run(uptown([6, 9]), [6, 9, 9, 7], table).net).toBe(85);
+    // Per number: the 6 is still pressed to $60 and the 9 to $100 when the 7 comes, so it takes $160 and the net is -$20.
+    expect(run(selfPress([6, 9]), [6, 9, 9, 7], table).net).toBe(-20);
   });
 });
 

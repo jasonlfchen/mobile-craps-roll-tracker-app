@@ -31,6 +31,11 @@ export type PlaceBet = {
    * no pressing. A 7 takes the bet down and everything starts over.
    */
   presses?: number;
+  /**
+   * 'self' (default): each number keeps its own press count. 'group': every group bet shares one count,
+   * so any two wins on the group are presses and the third collects and regresses all of them.
+   */
+  pressScope?: 'self' | 'group';
 };
 
 /** The field is re-bet every roll. */
@@ -128,7 +133,7 @@ function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: 
       };
     }
     case 'place': {
-      const extra = onlyKeys(raw, ['kind', 'point', 'amount', 'presses']);
+      const extra = onlyKeys(raw, ['kind', 'point', 'amount', 'presses', 'pressScope']);
       if (extra) return { error: `${where}: ${extra}` };
       if (!POINTS.includes(raw.point as PointNumber)) return { error: `${where}: point must be 4, 5, 6, 8, 9 or 10` };
       const point = raw.point as PointNumber;
@@ -138,7 +143,17 @@ function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: 
           return { error: `${where}: presses must be a whole number from 1 to ${MAX_PRESSES}` };
         }
       }
-      const pressed = presses === undefined ? {} : { presses: presses as number };
+      const scope = raw.pressScope;
+      if (scope !== undefined && scope !== 'self' && scope !== 'group') {
+        return { error: `${where}: pressScope must be self or group` };
+      }
+      if (scope !== undefined && presses === undefined) {
+        return { error: `${where}: pressScope needs presses` };
+      }
+      const pressed = {
+        ...(presses === undefined ? {} : { presses: presses as number }),
+        ...(scope === undefined ? {} : { pressScope: scope as 'self' | 'group' }),
+      };
       if (raw.amount === 'minimum') return { bet: { kind: 'place', point, amount: 'minimum', ...pressed } };
       const amountError = checkAmount(raw.amount, `${where} amount`);
       if (amountError) return { error: amountError };
@@ -205,6 +220,13 @@ export function parseStrategy(input: unknown, tableMinimum: number = DEFAULT_PAY
   }
   for (const [key, count] of counts) {
     if (count > 1) return { ok: false, error: `only one ${key} bet is allowed` };
+  }
+  // Group bets share one press count, so they must all agree on it.
+  const groupPresses = new Set(
+    bets.flatMap((bet) => (bet.kind === 'place' && bet.pressScope === 'group' ? [bet.presses] : [])),
+  );
+  if (groupPresses.size > 1) {
+    return { ok: false, error: 'every group press bet must have the same presses count' };
   }
   return {
     ok: true,

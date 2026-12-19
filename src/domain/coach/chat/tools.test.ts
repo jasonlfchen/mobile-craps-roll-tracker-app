@@ -169,7 +169,7 @@ describe('documented strategy format', () => {
       { rolls: [], tableMinimum: 15 },
     );
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toMatch(/unknown field number \(allowed: kind, point, amount, presses\)/);
+    if (!result.ok) expect(result.error).toMatch(/unknown field number \(allowed: kind, point, amount, presses, pressScope\)/);
   });
 
   test('a wrong kind names the value it got', () => {
