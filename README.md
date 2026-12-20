@@ -55,7 +55,8 @@ The app has run in Expo Go on Android (SDK 58), but not every feature has been t
 | `npm test` | Run the Jest suite |
 | `npm run lint` | Run ESLint through `expo lint` |
 | `npx tsc --noEmit` | Typecheck |
-| `npm run eval` | Scored eval of the Dice Coach recap. Does nothing unless `RUN_EVAL=1` is set, because a live run calls the API. See [test/eval/README.md](test/eval/README.md) |
+| `npm run eval` | Scored eval of the Dice Coach recap. Does nothing unless `RUN_EVAL=1` is set, because a live run calls the API. Live spend is capped at `EVAL_BUDGET_USD` (default $3). See [test/eval/README.md](test/eval/README.md) |
+| `RUN_CALIBRATION=build\|score\|secondlook\|apply npm run eval` | Judge calibration against a person's scores. Makes no API calls. See [test/eval/README.md](test/eval/README.md#judge-calibration) |
 
 The UI test commands run from `test/mobilewright/`, not the root.
 
@@ -67,9 +68,9 @@ The Dice Coach describes a session's rolls in plain language. Code decides what 
 
 ### How it works
 
-1. **Findings (on the device, no AI).** `src/domain/coach/findings.ts` compares each total, bet group and hard way with its expected count, and picks up to three that stand out. It needs at least 36 rolls, and a subject needs at least 5 expected rolls. A finding needs |z| of at least 2.5, stricter than the Stats screen's 2 standard deviations. Cold numbers are reported. A cold 7, or a bet group that is cold only because of its 7, is not. SRR and BSR are one session finding.
+1. **Findings (on the device, no AI).** `src/domain/coach/findings.ts` compares each total, bet group and hard way with its expected count, and picks up to three that stand out. It needs at least 36 rolls, and a subject needs at least 5 expected rolls. A finding needs |z| of at least 2.5, stricter than the Stats screen's 2 standard deviations. Cold numbers are reported. A cold 7, or a bet group that is cold only because of its 7, is not. SRR and BSR are not findings: they are always sent as a separate `session` object, with a status of above, below or on-par, so the recap can quote both even when neither stands out.
 2. **Plain-language lines (on the device).** `describe.ts` turns the findings into the lines the card shows before any recap is requested.
-3. **Recap (on the server).** Tapping **Get recap** sends the findings, not the rolls, to `POST /api/dice-coach`. The route validates the payload and rebuilds it from known fields, then calls the model with the system prompt in `prompt.ts`. That prompt holds the rules: rolls are independent, never say a number is due, use only the numbers provided, and keep the answer to four sentences.
+3. **Recap (on the server).** Tapping **Get recap** sends the findings and the session ratios, not the rolls, to `POST /api/dice-coach`. The route validates the payload and rebuilds it from known fields, then calls the model with the system prompt in `prompt.ts`. That prompt holds the rules: rolls are independent, never say a number is due, use only the numbers provided, and keep the answer to four sentences.
 
 The model is `claude-haiku-5-5`. Its settings live in `src/domain/coach/config.ts`, which the route and the eval both read.
 
@@ -83,16 +84,21 @@ For production, set `ANTHROPIC_API_KEY` as a secret in EAS environment variables
 
 ### Limits
 
+- **Payload version:** the route requires the `session` object (SRR and BSR). An app build from before that change gets a 400 until it is updated.
 - **Rate limit:** 20 requests per minute per client address. It is held in memory, so each server instance counts separately. The real bound is the spend limit set in the Anthropic console.
 - **Production origin (not set yet):** native builds send recap requests to the deployed server, so `app.json` needs the server URL in the `expo-router` plugin config as `origin`. The URL is not known yet.
 
 ### Evaluating the recap
 
-`npm run eval` runs each fixture several times and scores the results. A recap fails outright on a banned phrase, too many sentences, markdown, or a number that isn't in the prompt or the findings. Passing recaps are scored by a Claude judge on five weighted dimensions. The run passes if the mean is at least 4.0, the 5th percentile is at least 3.0, and gate failures are at most 2%. Live runs call the API and cost money, so set `RUN_EVAL=1` to start one. The details are in [test/eval/README.md](test/eval/README.md).
+`npm run eval` runs nine fixtures (five seeded, four from the BoneTracker sessions) several times and scores the results. A recap fails outright on a banned phrase, too many sentences, markdown, or a number that isn't in the prompt or the findings. Passing recaps are scored by a Claude judge on five weighted dimensions, and each score comes with a quote and a one-sentence reason. The run passes if the mean is at least 4.0, the 5th percentile is at least 3.0, and gate failures are at most 2%.
+
+Live runs call the API and cost money, so set `RUN_EVAL=1` to start one. A live run is capped at `EVAL_BUDGET_USD` (default $3): it refuses to start if its worst case is over the cap, and it stops before a call that would take spend past it. The judge is checked against a person's pass/fail scores, and disagreements go to a second look. The commands and the calibration steps are in [test/eval/README.md](test/eval/README.md).
 
 ## Betting tab
 
-The Betting tab replays the active session's recorded rolls through one of six named strategies, from a starting bankroll you choose, and shows where the bankroll ends. It is a replay of rolls you have already recorded. It does not predict future rolls, and it is not advice on what to bet.
+The Betting tab replays the active session's recorded rolls through one of seven named strategies, from a starting bankroll you choose, and shows where the bankroll ends. It is a replay of rolls you have already recorded. It does not predict future rolls, and it is not advice on what to bet.
+
+Two of the strategies are press strategies on Place bets. A win doubles the bet on that number, up to two presses. The third win collects it and drops every bet in the strategy back to the table minimum, and a 7 takes the whole board. The **Power press on 5, 6, 8 and 9** presses each number on its own. The **Uptown press on 6, 8, 9 and 10** shares one count across the four numbers, so a win on any of them counts toward the same cycle. The board has to be bought before the first win, and that cost is real: about $110 on a $25 table for the uptown press. A 7 before the collecting win loses the pressed profit and the buy-in.
 
 - **Setup:** table minimum (a preset or any whole dollar amount), starting bankroll and strategy. Each session keeps its own setup, so a $25 table and a $15 table can sit side by side.
 - **Result:** ending bankroll, net, lowest point, rolls bet, total wagered, the roll that busted the bankroll (if any), and a chart of the bankroll after each roll.
@@ -120,6 +126,8 @@ npx mobilewright test tests/stats.spec.ts           # run one spec file
 npx mobilewright test --grep @smoke                 # run only tests tagged @smoke
 ```
 
+`specs/` holds the human-readable test plans that the specs follow. `tests/sample-sessions.spec.ts` needs a development build, because the "Load sample sessions (dev only)" button only renders in dev builds.
+
 The full setup, tags and known issues are in [test/mobilewright/README.md](test/mobilewright/README.md).
 
 ## Project layout
@@ -132,13 +140,15 @@ src/
   hooks/        Data and UI hooks (sessions, analysis, DB queries, collapsed sections, double tap)
   providers/    Active-session provider
   domain/       Pure dice, dice-set, presets, roll and stats logic (no React)
-  domain/coach/ Dice Coach findings, prompt, payload validation and eval scoring (no React)
+  domain/bets/  Betting engine: strategies, bet simulator, bankroll replay and setup rules (no React)
+  domain/coach/ Dice Coach findings, prompt, payload validation, eval gates, judge, calibration and spend cap (no React)
   db/           SQLite migrations, repositories and change notifications
   theme/        Colour and spacing tokens
   testUtils/    Shared test helpers
   __mocks__/    Jest mocks for third-party libraries
+docs/           Reference tables: bet minimums and craps payouts (docs/local/ is ignored)
 test/
-  eval/         Scored eval for the Dice Coach recap (run with npm run eval)
+  eval/         Scored eval for the Dice Coach recap (run with npm run eval) and judge calibration
   mobilewright/ Mobilewright UI tests (own package): specs, page objects, test data
 ```
 
