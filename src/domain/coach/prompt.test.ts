@@ -31,12 +31,12 @@ describe('buildSystemPrompt', () => {
     expect(prompt).toContain('Box numbers are 4, 5, 6, 8, 9, 10. A probable BSR is 4, so a higher BSR means more box-number rolls per seven than expected.');
   });
 
-  test('only the findings list can stand out; a ratio is never called a finding', () => {
+  test('only the findings list names specific items; a ratio may stand out only when above or below', () => {
     const prompt = buildSystemPrompt();
     expect(prompt).toContain('Describe each item in `findings`, and only those, as a result that stood out');
-    expect(prompt).toContain('SRR and BSR are session numbers, not findings: never say a ratio stood out');
-    expect(prompt).toContain('If `findings` is empty, say that no number, bet group or hard way stood out.');
-    expect(prompt).toContain('It is not a finding.');
+    expect(prompt).toContain('A ratio with status "above" or "below" may be described as standing out');
+    expect(prompt).toContain('A ratio with status "on-par" is ordinary: do not call it notable.');
+    expect(prompt).toContain('If `findings` is empty, say that no number, bet group or hard way stood out');
   });
 
   test('does not call a flagged finding normal variation', () => {

@@ -48,7 +48,7 @@ function glossary(): string {
     `- SRR is rolls per seven: total rolls ÷ sevens. A probable SRR is ${PROBABLE_SRR}, so a higher SRR means sevens came less often than expected. Higher is better for the shooter.`,
     `- BSR is box-number rolls per seven: box-number rolls ÷ sevens. Box numbers are ${BOX_NUMBERS.join(', ')}. A probable BSR is ${PROBABLE_BSR}, so a higher BSR means more box-number rolls per seven than expected. Higher is better for the shooter.`,
     `- Quote SRR and BSR values exactly as given in the session numbers. Never invert them or call a low SRR a high one.`,
-    `- A ratio's status is a direction against its probable value, "above", "below" or "on-par". It is not a finding. "on-par" means ordinary variation, not a pattern.`,
+    `- A ratio's status is "above", "below" or "on-par" against its probable value. "on-par" means ordinary variation, not a pattern. An "above" or "below" ratio can stand out, as long as its value and direction are quoted exactly.`,
     `- Bet groups are sets of totals. Each group's expected share is the dice combinations for its totals ÷ 36:`,
     ...BET_GROUPS.map(groupLine),
     `- A hard way is a double (both dice the same). Each hard way has an expected share of ${(HARD_WAY_EXPECTED_PERCENT * 100).toFixed(2)}% (1 of 36).`,
@@ -71,7 +71,7 @@ Rules:
 5. Do not recommend a bet, a bet size, or a change of strategy.
 6. Use the terms exactly as defined below.
 7. If the status is "insufficient-rolls", say there are not enough rolls yet and give the minimum. Do not describe any patterns.
-8. Always give SRR and BSR from the session numbers, with their values, even when nothing else stood out. SRR and BSR are session numbers, not findings: never say a ratio stood out, is notable or is unusual. Use each ratio's "reading" as written: do not work out a direction yourself. If \`findings\` is empty, say that no number, bet group or hard way stood out. Do not invent a pattern.
+8. Always give SRR and BSR from the session numbers, with their values, even when nothing else stood out. A ratio with status "above" or "below" may be described as standing out from what chance usually produces, using its exact value and its reading. A ratio with status "on-par" is ordinary: do not call it notable. Use each ratio's "reading" as written: do not work out a direction yourself. If \`findings\` is empty, say that no number, bet group or hard way stood out other than any ratio described above. Do not invent a pattern.
 9. Keep the answer to at most ${MAX_SENTENCES} sentences, in plain language for a phone screen. Do not use markdown.
 10. Never use these phrases: ${BANNED_PHRASES.map((p) => `"${p}"`).join(', ')}.
 
