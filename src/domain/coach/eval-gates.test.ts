@@ -6,6 +6,16 @@ const context = {
 };
 
 describe('runGates', () => {
+  test('a thousands separator does not split a supplied number', () => {
+    const context = { systemPrompt: 'system', userMessage: '{"rollCount":1479}' };
+    expect(runGates('Over this session of 1,479 rolls, nothing stood out.', context)).toEqual([]);
+  });
+
+  test('a number not in the context still fails when written with a separator', () => {
+    const context = { systemPrompt: 'system', userMessage: '{"rollCount":1479}' };
+    expect(runGates('Over 2,479 rolls, nothing stood out.', context)).toContain('unsupported-number');
+  });
+
   test('a plain narration that only uses supplied numbers passes', () => {
     expect(runGates('Seven came up 36 times against 6.0 expected. That is unusual variation.', context)).toEqual([]);
   });

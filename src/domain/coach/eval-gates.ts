@@ -19,8 +19,13 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/**
+ * Every number in the text. Thousands separators are removed first, so "1,479" is one number, not
+ * "1" and "479". Only exact three-digit groups count, so "1,47" is still read as two numbers.
+ */
 function numbersIn(text: string): number[] {
-  return (text.match(NUMBER) ?? []).map(Number);
+  const plain = text.replace(/(\d),(?=\d{3}(?!\d))/g, '$1');
+  return (plain.match(NUMBER) ?? []).map(Number);
 }
 
 function sentenceCount(text: string): number {
