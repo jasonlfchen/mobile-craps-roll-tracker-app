@@ -31,25 +31,35 @@ RUN_EVAL=1 EVAL_FIXTURES=real-july,real-august npm run eval  # only the named fi
 
 `EVAL_FIXTURES` takes a comma list of fixture names. An unknown name fails the run before any API call. The four `real-*` fixtures are the BoneTracker workbook sessions (738 to 1,479 rolls each), built from `src/domain/__fixtures__/bonetracker-sessions.ts`. The five seeded fixtures are the first five names.
 
-A live run makes `fixtures x EVAL_RUNS` recap calls plus one judge call per run that clears the gates. Results go to `test/eval/results/` (gitignored), with every narration, its gate failures, the judge's scores and its quotes.
+A live run makes `fixtures x EVAL_RUNS` recap calls plus one judge call per run that clears the gates. Results go to `test/eval/results/` (gitignored), with every narration, its gate failures, the judge's scores, its quotes and its reasons.
+
+**Spend cap.** `EVAL_BUDGET_USD` (default `3`) caps a live run. Before the first call the run prints its worst case, and it refuses to start if that is over the cap. Each call is then checked against what is left, so a run stops early rather than overspending, and keeps its partial results. Measured spend is written to the result file as `costUsd`. Raising the cap is a choice to make with the user, not a default. Prices are in `src/domain/coach/eval-cost.ts`.
 
 Set the key in the shell for the run. Do not put it in a file that gets committed.
 
 ## Judge calibration
 
-The judge is only worth trusting if its scores agree with a person's. Two steps, with no API calls:
+The judge is only worth trusting if its scores agree with a person's. No API calls are made in any of these steps.
 
 ```bash
-RUN_CALIBRATION=build npm run eval -- --no-watchman   # picks ~30 saved recaps, writes the sheet
-# score test/eval/calibration/sheet.md, one row per id in human-scores.csv (1 to 5 per dimension)
-RUN_CALIBRATION=score npm run eval -- --no-watchman   # compares your scores with the judge's
+RUN_CALIBRATION=build npm run eval -- --no-watchman      # picks ~30 saved recaps, writes the sheet
+# score the sheet: one row per id in human-scores.csv (1 to 5 per dimension)
+RUN_CALIBRATION=score npm run eval -- --no-watchman      # compares your scores with the judge's
+RUN_CALIBRATION=secondlook npm run eval -- --no-watchman # open disagreements, with the judge's quote and reason
+# fill in second-look.csv: judge (judge right) or me (my score stands) for each open cell
+RUN_CALIBRATION=apply npm run eval -- --no-watchman      # writes human-scores.v2.csv from v1 plus your verdicts
+HUMAN_SCORES=human-scores.v2.csv RUN_CALIBRATION=score npm run eval -- --no-watchman
 ```
 
 - `build` reads the newest live result (or `EVAL_RESULT=<path>`). The sample is weighted toward the hard fixtures (8 each from all-sevens, cold-six and ordinary-200, 3 each from empty and tiny). The sheet shows the findings, the recap and the anchors, but not the judge's scores or the fixture names. `CALIBRATION_SEED` changes the sample.
 - `build` writes a blank `human-scores.csv`. If it already has scores, it leaves them alone; `EVAL_FORCE=1` replaces it.
-- `score` reports, per dimension: exact agreement, agreement within one point, mean difference (judge minus human, positive means the judge is more lenient), Cohen's kappa and quadratic-weighted kappa. It also reports the overall weighted score's mean difference and Spearman correlation. Quadratic kappa is the one measured against the target: 0.6 on every dimension. Scores bunch at 4 and 5, so plain kappa understates agreement; both are shown.
+- **Pass/fail is the main read.** The person scores pass or fail, with 5 as the pass, because recaps are too alike for finer scores. `score` therefore prints a 2x2 table per dimension at two judge pass lines (judge 5 only, and judge 4 and up): both pass, both fail, the judge failing what the person passed, and the judge passing what the person failed. The last column is the one to watch: it is a recap the judge let through and the person rejected.
+- **Kappa is shown as `n/a` when one side gives the same result on every recap.** Kappa is 0 in that case by arithmetic, which reads as disagreement when it only means there is no information. A warning names any person's column that never varies.
+- `score` also reports the five-level scores: exact agreement, within one point, mean difference (judge minus human; positive means the judge is more lenient), Cohen's kappa and quadratic-weighted kappa. These are kept for reference. Quadratic kappa is the one measured against the 0.6 target, but it is not meaningful for a column the person never varied.
+- **The second look is not blind.** `secondlook` covers accuracy, honesty and usefulness cells where the scores differ by 2 or more. Clarity is taste, so it is reported, not adjudicated. The sheet shows the judge's quote and reason next to both scores, so a verdict is a judgement with the judge's reasoning in view. `second-look.csv` is seeded with rulings already made, and `apply` refuses a file with any flagged cell left blank.
+- `apply` changes only cells marked `judge`. v1 stays the unbiased figure, and v2 is the adjudicated one. Report both.
 - The verdict is advisory. A miss is a reason to look at the judge's prompt and anchors, not an automatic failure.
-- Files go to `test/eval/calibration/`, which is gitignored: `sheet.md`, `human-scores.csv`, `key.json` (the judge's scores, kept away from the sheet) and `report.json`.
+- Files go to `test/eval/calibration/`, which is gitignored: `sheet.md`, `human-scores.csv`, `key.json` (the judge's scores, kept away from the sheet), `report.json`, `second-look.md`, `second-look.csv`, `human-scores.v1.csv` and `human-scores.v2.csv`.
 
 Set aside about 30 to 45 minutes for the scoring.
 
