@@ -17,7 +17,7 @@ describe('buildJudgePrompt', () => {
   });
 
   test('asks for a reason with each score', () => {
-    expect(buildJudgePrompt('{}', 'x')).toContain('"reason": "<one sentence on what decided the score>"');
+    expect(buildJudgePrompt('{}', 'x')).toContain('"reason": "<one sentence, under 25 words, on what decided the score>"');
   });
 });
 

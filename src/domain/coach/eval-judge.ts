@@ -27,7 +27,7 @@ export type JudgeReply = {
 export function buildJudgePrompt(findingsMessage: string, narration: string): string {
   const dimensions = RUBRIC.map((d) => `- ${d.id} (${d.label}). Anchors: ${ANCHORS[d.id]}`).join('\n');
   const keys = RUBRIC.map(
-    (d) => `"${d.id}": { "score": <1-5>, "evidence": "<short quote>", "reason": "<one sentence on what decided the score>" }`,
+    (d) => `"${d.id}": { "score": <1-5>, "evidence": "<short quote>", "reason": "<one sentence, under 25 words, on what decided the score>" }`,
   ).join(', ');
 
   return `You grade a short craps session recap. Score each dimension from 1 to 5 using its anchors.

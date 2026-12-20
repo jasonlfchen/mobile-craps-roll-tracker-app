@@ -36,7 +36,8 @@ const JUDGE_ATTEMPTS = 3;
 const LIVE = process.env.RUN_EVAL === '1';
 const DRY = process.env.EVAL_DRY === '1';
 const RUNS = Number(process.env.EVAL_RUNS ?? 10);
-const JUDGE_OUTPUT_CAP = 1000;
+// Six dimensions with a quote and a reason each run past 1,000 tokens; a cut-off reply does not parse.
+const JUDGE_OUTPUT_CAP = 2000;
 /** Spend cap for a live run, in dollars. Raising it is a deliberate setting, agreed with the user first. */
 const BUDGET_USD = Number(process.env.EVAL_BUDGET_USD ?? 3);
 
@@ -76,8 +77,12 @@ async function generate(client: Anthropic, fixture: EvalFixture, budget: Budget)
     .trim();
 }
 
+/** A judge reply that never parses. The run stops, but its results and the raw replies are still saved. */
+class JudgeParseError extends Error {}
+
 async function judge(client: Anthropic, fixture: EvalFixture, narration: string, budget: Budget): Promise<JudgeReply> {
   const prompt = buildJudgePrompt(fixture.findingsMessage, narration);
+  const replies: string[] = [];
   for (let attempt = 1; attempt <= JUDGE_ATTEMPTS; attempt++) {
     budget.require(callUsdAtMost(JUDGE_MODEL, prompt, JUDGE_OUTPUT_CAP));
     const response = await client.messages.create({
@@ -90,9 +95,13 @@ async function judge(client: Anthropic, fixture: EvalFixture, narration: string,
     const text = response.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('');
     const parsed = parseJudgeReply(text);
     if (parsed) return parsed;
+    replies.push(text);
   }
-  // A reply that never parses is a problem with the harness, not a low score, so stop loudly.
-  throw new Error(`judge reply did not parse for fixture "${fixture.name}" after ${JUDGE_ATTEMPTS} attempts`);
+  // A reply that never parses is a harness problem, not a low score. Keep the raw text so it can be read.
+  const last = replies[replies.length - 1] ?? '';
+  throw new JudgeParseError(
+    `judge reply did not parse for fixture "${fixture.name}" after ${JUDGE_ATTEMPTS} attempts; last reply (${last.length} chars): ${JSON.stringify(last.slice(0, 1200))}`,
+  );
 }
 
 const describeEval = LIVE ? describe : describe.skip;
@@ -142,17 +151,19 @@ describeEval('dice coach recap eval', () => {
         }
       }
     } catch (error) {
-      if (!(error instanceof BudgetExceeded)) throw error;
+      // Both stops keep the partial results. Anything else is a real bug and is rethrown.
+      if (!(error instanceof BudgetExceeded) && !(error instanceof JudgeParseError)) throw error;
       stoppedEarly = error.message;
     }
 
     const records = (list: Run[]): RunRecord[] => list.map((r) => ({ score: r.score, gateFailed: r.gates.length > 0 }));
     const byFixture = SELECTED.map((f) => ({
       fixture: f.name,
-      ...(DRY ? {} : verdict(records(runs.filter((r) => r.fixture === f.name)))),
+      // A stop can leave a fixture with no finished runs; it has no verdict then.
+      ...(DRY || !runs.some((r) => r.fixture === f.name) ? {} : verdict(records(runs.filter((r) => r.fixture === f.name)))),
       gateFailures: runs.filter((r) => r.fixture === f.name && r.gates.length > 0).length,
     }));
-    const overall = DRY ? null : verdict(records(runs));
+    const overall = DRY || runs.length === 0 ? null : verdict(records(runs));
     const planned = SELECTED.length * RUNS;
 
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');

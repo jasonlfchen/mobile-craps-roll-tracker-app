@@ -22,9 +22,9 @@ describe('worst-case estimates', () => {
     expect(estimateTokens('abc')).toBe(2);
   });
 
-  test('a worst-case judge call with a full-length narration stays under three cents', () => {
+  test('a worst-case judge call with a full-length narration and a 2,000-token reply stays under five cents', () => {
     const judgeInput = 'x'.repeat(1_500 + 1_000 + MAX_NARRATION_CHARS);
-    expect(callUsdAtMost('claude-opus-5-5', judgeInput, 1000)).toBeLessThan(0.03);
+    expect(callUsdAtMost('claude-opus-5-5', judgeInput, 2000)).toBeLessThan(0.05);
   });
 });
 
