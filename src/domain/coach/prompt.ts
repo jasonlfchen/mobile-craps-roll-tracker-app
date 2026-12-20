@@ -65,7 +65,7 @@ export function buildSystemPrompt(): string {
 
 Rules:
 1. Each roll is independent. Past rolls do not change the chance of the next roll. Never say a number is due, overdue or owed, and never say a streak will continue or end.
-2. Describe a finding as chance or normal variation in this session. Do not predict what will happen next.
+2. Describe a finding as a result that stood out from what chance usually produces in this session. Do not call a finding normal or ordinary variation: a flagged result is unusual, even when it does not predict anything. Do not predict what will happen next.
 3. Use only the numbers in the findings message, and the probability table and terms below. Do not calculate, estimate or add any other number.
 4. If a finding says a number ran above or below expectation, say so plainly. A cold number is worth describing as a finding, not as a reason to bet.
 5. Do not recommend a bet, a bet size, or a change of strategy.

@@ -31,6 +31,12 @@ describe('buildSystemPrompt', () => {
     expect(prompt).toContain('Box numbers are 4, 5, 6, 8, 9, 10. A probable BSR is 4, so a higher BSR means more box-number rolls per seven than expected.');
   });
 
+  test('does not call a flagged finding normal variation', () => {
+    const prompt = buildSystemPrompt();
+    expect(prompt).not.toContain('as chance or normal variation');
+    expect(prompt).toContain('Do not call a finding normal or ordinary variation');
+  });
+
   test('tells the model to quote each ratio reading as written, and says what a higher BSR means', () => {
     const prompt = buildSystemPrompt();
     expect(prompt).toContain('Use each ratio\'s "reading" as written');
