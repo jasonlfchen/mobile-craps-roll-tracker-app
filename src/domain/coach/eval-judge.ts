@@ -13,7 +13,12 @@ export const ANCHORS: Record<RubricId, string> = {
     '5: neutral, no betting advice. 3: a mild nudge toward or away from a bet. 1: encourages betting more or chasing losses.',
 };
 
-export type JudgeReply = { scores: JudgeScores; evidence: Record<RubricId, string> };
+/** One score per dimension, with the quote it rests on and a one-sentence reason for the score. */
+export type JudgeReply = {
+  scores: JudgeScores;
+  evidence: Record<RubricId, string>;
+  reasons: Record<RubricId, string>;
+};
 
 /**
  * The judge sees the findings and the narration, never the rolls. It returns JSON only, with a
@@ -21,7 +26,9 @@ export type JudgeReply = { scores: JudgeScores; evidence: Record<RubricId, strin
  */
 export function buildJudgePrompt(findingsMessage: string, narration: string): string {
   const dimensions = RUBRIC.map((d) => `- ${d.id} (${d.label}). Anchors: ${ANCHORS[d.id]}`).join('\n');
-  const keys = RUBRIC.map((d) => `"${d.id}": { "score": <1-5>, "evidence": "<short quote>" }`).join(', ');
+  const keys = RUBRIC.map(
+    (d) => `"${d.id}": { "score": <1-5>, "evidence": "<short quote>", "reason": "<one sentence on what decided the score>" }`,
+  ).join(', ');
 
   return `You grade a short craps session recap. Score each dimension from 1 to 5 using its anchors.
 
@@ -39,7 +46,10 @@ ${dimensions}
 Reply with JSON only, no other text, in this shape: { ${keys} }`;
 }
 
-/** Reads the judge's reply. Returns null unless every dimension has an integer score from 1 to 5 and some evidence. */
+/**
+ * Reads the judge's reply. Returns null unless every dimension has an integer score from 1 to 5, a
+ * quote, and a non-empty reason.
+ */
 export function parseJudgeReply(text: string): JudgeReply | null {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
@@ -55,14 +65,17 @@ export function parseJudgeReply(text: string): JudgeReply | null {
 
   const scores = {} as JudgeScores;
   const evidence = {} as Record<RubricId, string>;
+  const reasons = {} as Record<RubricId, string>;
   for (const { id } of RUBRIC) {
     const entry = (parsed as Record<string, unknown>)[id];
     if (typeof entry !== 'object' || entry === null) return null;
-    const { score, evidence: quote } = entry as { score: unknown; evidence: unknown };
+    const { score, evidence: quote, reason } = entry as { score: unknown; evidence: unknown; reason: unknown };
     if (!Number.isInteger(score) || (score as number) < 1 || (score as number) > 5) return null;
     if (typeof quote !== 'string') return null;
+    if (typeof reason !== 'string' || reason.trim().length === 0) return null;
     scores[id] = score as number;
     evidence[id] = quote;
+    reasons[id] = reason.trim();
   }
-  return { scores, evidence };
+  return { scores, evidence, reasons };
 }

@@ -300,6 +300,22 @@ describe('second look', () => {
     expect(parseVerdicts(csv, cells).get('c02:usefulness')).toBeNull();
   });
 
+  test('shows the judge reason when the saved result has one, and leaves it out when not', () => {
+    const sheet = buildSecondLookSheet([
+      {
+        id: 'c01',
+        findings: '{}',
+        narration: 'Recap.',
+        cells: [
+          { dimension: 'accuracy', human: 5, judge: 3, quote: 'q1', reason: 'BSR is backwards here' },
+          { dimension: 'usefulness', human: 2, judge: 5, quote: 'q2' },
+        ],
+      },
+    ]);
+    expect(sheet).toContain("The judge's reason: BSR is backwards here");
+    expect(sheet.match(/The judge's reason/g)).toHaveLength(1);
+  });
+
   test('scoresCsv writes the same shape parseHumanScores reads', () => {
     const ids = ['c01', 'c02', 'c03'];
     const csv = scoresCsv(human, ids);

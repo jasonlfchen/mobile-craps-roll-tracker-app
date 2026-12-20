@@ -203,7 +203,12 @@ function loadCalibration(scoreFile: string) {
   const human = parseHumanScores(readFileSync(scoreFile, 'utf8'), ids);
   const judge = new Map(key.items.map((i) => [i.id, i.judgeScores]));
   const saved = JSON.parse(readFileSync(path.join(RESULTS, key.resultFile), 'utf8')) as {
-    runs: { fixture: string; index: number; narration: string; judge: { evidence?: Record<string, string> } | null }[];
+    runs: {
+      fixture: string;
+      index: number;
+      narration: string;
+      judge: { evidence?: Record<string, string>; reasons?: Record<string, string> } | null;
+    }[];
   };
   const runFor = (id: string) => {
     const item = key.items.find((i) => i.id === id)!;
@@ -233,6 +238,7 @@ function secondLook(): void {
           human: c.human,
           judge: c.judge,
           quote: run.judge?.evidence?.[c.dimension] ?? '(no quote saved)',
+          reason: run.judge?.reasons?.[c.dimension],
         })),
     });
   }

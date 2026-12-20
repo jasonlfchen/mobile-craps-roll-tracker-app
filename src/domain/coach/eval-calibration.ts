@@ -449,17 +449,18 @@ export type SecondLookEntry = {
   id: string;
   findings: string;
   narration: string;
-  cells: { dimension: RubricId; human: number; judge: number; quote: string }[];
+  cells: { dimension: RubricId; human: number; judge: number; quote: string; reason?: string }[];
 };
 
 /** Lists only the cells still open. The judge's quote is shown as the judge gave it, with no added reasoning. */
 export function buildSecondLookSheet(entries: readonly SecondLookEntry[]): string {
   const body = entries
     .map((entry) => {
-      const lines = entry.cells.map(
-        (c) =>
-          `- **${c.dimension}**: you gave ${c.human}, the judge gave ${c.judge}. The judge's quote: "${c.quote}"`,
-      );
+      // Older saved results have no reason; the line is left out rather than shown as empty.
+      const lines = entry.cells.flatMap((c) => [
+        `- **${c.dimension}**: you gave ${c.human}, the judge gave ${c.judge}. The judge's quote: "${c.quote}"`,
+        ...(c.reason ? [`  The judge's reason: ${c.reason}`] : []),
+      ]);
       return [
         `### ${entry.id}`,
         '',

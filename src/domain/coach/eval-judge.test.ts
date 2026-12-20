@@ -1,7 +1,7 @@
 import { buildJudgePrompt, parseJudgeReply } from './eval-judge';
 import { RUBRIC } from './eval-scoring';
 
-const good = Object.fromEntries(RUBRIC.map((d) => [d.id, { score: 4, evidence: 'quoted' }]));
+const good = Object.fromEntries(RUBRIC.map((d) => [d.id, { score: 4, evidence: 'quoted', reason: 'Matches the findings.' }]));
 
 describe('buildJudgePrompt', () => {
   test('includes the findings and the narration, and names every dimension with its anchors', () => {
@@ -15,6 +15,10 @@ describe('buildJudgePrompt', () => {
   test('asks for JSON only', () => {
     expect(buildJudgePrompt('{}', 'x')).toContain('JSON only');
   });
+
+  test('asks for a reason with each score', () => {
+    expect(buildJudgePrompt('{}', 'x')).toContain('"reason": "<one sentence on what decided the score>"');
+  });
 });
 
 describe('parseJudgeReply', () => {
@@ -22,6 +26,12 @@ describe('parseJudgeReply', () => {
     const parsed = parseJudgeReply(JSON.stringify(good));
     expect(parsed?.scores.accuracy).toBe(4);
     expect(parsed?.evidence.honesty).toBe('quoted');
+    expect(parsed?.reasons.usefulness).toBe('Matches the findings.');
+  });
+
+  test('rejects a missing or blank reason, and keeps the rest of the reply', () => {
+    expect(parseJudgeReply(JSON.stringify({ ...good, accuracy: { score: 3, evidence: 'x' } }))).toBeNull();
+    expect(parseJudgeReply(JSON.stringify({ ...good, accuracy: { score: 3, evidence: 'x', reason: '  ' } }))).toBeNull();
   });
 
   test('reads a reply wrapped in prose or a code fence', () => {
