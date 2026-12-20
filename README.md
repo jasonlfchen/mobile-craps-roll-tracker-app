@@ -90,7 +90,7 @@ For production, set `ANTHROPIC_API_KEY` as a secret in EAS environment variables
 
 ### Evaluating the recap
 
-`npm run eval` runs nine fixtures (five seeded, four from the BoneTracker sessions) several times and scores the results. A recap fails outright on a banned phrase, too many sentences, markdown, or a number that isn't in the prompt or the findings. Passing recaps are scored by a Claude judge on five weighted dimensions, and each score comes with a quote and a one-sentence reason. The run passes if the mean is at least 4.0, the 5th percentile is at least 3.0, and gate failures are at most 2%.
+`npm run eval` runs nine fixtures (five seeded, four from the BoneTracker sessions) several times and scores the results. A recap fails outright on a banned phrase, too many sentences, markdown, or a number that isn't in the prompt or the findings. Passing recaps are scored by a Claude judge on five weighted dimensions, and each score comes with a quote and a one-sentence reason. A judge accuracy score of 2 or lower is a wrong claim: the recap scores 0, because a wrong claim confuses users even when the rest reads well. The run passes if the mean is at least 4.0, the 5th percentile is at least 3.0, and failures (gate failures or wrong claims, each run counted once) are at most 2%.
 
 Live runs call the API and cost money, so set `RUN_EVAL=1` to start one. A live run is capped at `EVAL_BUDGET_USD` (default $3): it refuses to start if its worst case is over the cap, and it stops before a call that would take spend past it. The judge is checked against a person's pass/fail scores, and disagreements go to a second look. The commands and the calibration steps are in [test/eval/README.md](test/eval/README.md).
 

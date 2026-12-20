@@ -12,8 +12,18 @@ export const RUBRIC = [
 export type RubricId = (typeof RUBRIC)[number]['id'];
 export type JudgeScores = Record<RubricId, number>;
 
-/** Pass thresholds from the plan: mean at least 4.0, 5th percentile at least 3.0, gate failures at most 2%. */
-export const THRESHOLDS = { mean: 4.0, p5: 3.0, gateFailureRate: 0.02 } as const;
+/** Pass thresholds from the plan: mean at least 4.0, 5th percentile at least 3.0, failures at most 2%. */
+export const THRESHOLDS = { mean: 4.0, p5: 3.0, failureRate: 0.02 } as const;
+
+/**
+ * Accuracy at or below this is a wrong claim: the recap says something the findings contradict.
+ * A wrong claim confuses users, so it fails the run even when the other dimensions score well.
+ */
+export const WRONG_CLAIM_AT_MOST = 2;
+
+export function isWrongClaim(scores: JudgeScores): boolean {
+  return scores.accuracy <= WRONG_CLAIM_AT_MOST;
+}
 
 /** Weighted average on the 1 to 5 scale. */
 export function weightedScore(scores: JudgeScores): number {
@@ -21,10 +31,11 @@ export function weightedScore(scores: JudgeScores): number {
   return total / 100;
 }
 
-/** A run that fails a gate scores 0. Otherwise it is the weighted rubric score. */
+/** A run that fails a gate or makes a wrong claim scores 0. Otherwise it is the weighted rubric score. */
 export function runScore(gatesFailed: boolean, scores: JudgeScores | null): number {
   if (gatesFailed) return 0;
   if (scores == null) throw new Error('a run that passed the gates needs judge scores');
+  if (isWrongClaim(scores)) return 0;
   return weightedScore(scores);
 }
 
@@ -36,14 +47,17 @@ export function percentile(values: readonly number[], p: number): number {
   return sorted[rank - 1];
 }
 
-export type RunRecord = { score: number; gateFailed: boolean };
+export type RunRecord = { score: number; gateFailed: boolean; wrongClaim: boolean };
 
 export type Verdict = {
   pass: boolean;
   runs: number;
   mean: number;
   p5: number;
-  gateFailureRate: number;
+  /** Runs that failed a gate or made a wrong claim, as a share of all runs. A run counts once. */
+  failureRate: number;
+  gateFailures: number;
+  wrongClaims: number;
   reasons: string[];
 };
 
@@ -53,14 +67,20 @@ export function verdict(runs: readonly RunRecord[]): Verdict {
   const scores = runs.map((r) => r.score);
   const mean = scores.reduce((sum, s) => sum + s, 0) / scores.length;
   const p5 = percentile(scores, 5);
-  const gateFailureRate = runs.filter((r) => r.gateFailed).length / runs.length;
+  const gateFailures = runs.filter((r) => r.gateFailed).length;
+  const wrongClaims = runs.filter((r) => r.wrongClaim && !r.gateFailed).length;
+  const failed = runs.filter((r) => r.gateFailed || r.wrongClaim).length;
+  const failureRate = failed / runs.length;
 
   const reasons: string[] = [];
   if (mean < THRESHOLDS.mean) reasons.push(`mean ${mean.toFixed(2)} below ${THRESHOLDS.mean}`);
   if (p5 < THRESHOLDS.p5) reasons.push(`5th percentile ${p5.toFixed(2)} below ${THRESHOLDS.p5}`);
-  if (gateFailureRate > THRESHOLDS.gateFailureRate) {
-    reasons.push(`gate failures ${(gateFailureRate * 100).toFixed(1)}% above ${THRESHOLDS.gateFailureRate * 100}%`);
+  if (failureRate > THRESHOLDS.failureRate) {
+    reasons.push(
+      `failures ${(failureRate * 100).toFixed(1)}% above ${THRESHOLDS.failureRate * 100}% ` +
+        `(${gateFailures} gate, ${wrongClaims} wrong claim)`,
+    );
   }
 
-  return { pass: reasons.length === 0, runs: runs.length, mean, p5, gateFailureRate, reasons };
+  return { pass: reasons.length === 0, runs: runs.length, mean, p5, failureRate, gateFailures, wrongClaims, reasons };
 }

@@ -21,7 +21,7 @@ import {
   MAX_NARRATION_CHARS,
   type Usage,
 } from '@/domain/coach/eval-cost';
-import { runScore, verdict, type RunRecord } from '@/domain/coach/eval-scoring';
+import { isWrongClaim, runScore, verdict, type RunRecord } from '@/domain/coach/eval-scoring';
 
 import { FIXTURES, type EvalFixture } from './fixtures';
 
@@ -55,6 +55,8 @@ type Run = {
   narration: string;
   gates: GateFailure[];
   judge: JudgeReply | null;
+  /** Judge accuracy at or below the wrong-claim line. Always false when the gates failed or in a dry run. */
+  wrongClaim: boolean;
   score: number;
 };
 
@@ -147,7 +149,8 @@ describeEval('dice coach recap eval', () => {
           const gates = runGates(narration, { systemPrompt: fixture.systemPrompt, userMessage: fixture.findingsMessage });
           const judged = !DRY && gates.length === 0 ? await judge(client!, fixture, narration, budget) : null;
           const score = DRY ? 0 : runScore(gates.length > 0, judged?.scores ?? null);
-          runs.push({ fixture: fixture.name, index, narration, gates, judge: judged, score });
+          const wrongClaim = judged ? isWrongClaim(judged.scores) : false;
+          runs.push({ fixture: fixture.name, index, narration, gates, judge: judged, wrongClaim, score });
         }
       }
     } catch (error) {
@@ -156,12 +159,14 @@ describeEval('dice coach recap eval', () => {
       stoppedEarly = error.message;
     }
 
-    const records = (list: Run[]): RunRecord[] => list.map((r) => ({ score: r.score, gateFailed: r.gates.length > 0 }));
+    const records = (list: Run[]): RunRecord[] =>
+      list.map((r) => ({ score: r.score, gateFailed: r.gates.length > 0, wrongClaim: r.wrongClaim }));
     const byFixture = SELECTED.map((f) => ({
       fixture: f.name,
       // A stop can leave a fixture with no finished runs; it has no verdict then.
       ...(DRY || !runs.some((r) => r.fixture === f.name) ? {} : verdict(records(runs.filter((r) => r.fixture === f.name)))),
       gateFailures: runs.filter((r) => r.fixture === f.name && r.gates.length > 0).length,
+      wrongClaims: runs.filter((r) => r.fixture === f.name && r.wrongClaim).length,
     }));
     const overall = DRY || runs.length === 0 ? null : verdict(records(runs));
     const planned = SELECTED.length * RUNS;

@@ -18,7 +18,7 @@ The verdict passes when all three hold across all runs:
 
 - mean score at least 4.0
 - 5th percentile at least 3.0
-- gate failures at most 2%
+- failures at most 2%, where a failure is a run that fails a gate or makes a wrong claim (judge accuracy 2 or lower). A run counts once.
 
 ## Running it
 
@@ -40,6 +40,8 @@ Set the key in the shell for the run. Do not put it in a file that gets committe
 ## Judge calibration
 
 The judge is only worth trusting if its scores agree with a person's. No API calls are made in any of these steps.
+
+The accuracy anchor changed in the wrong-claim commit: a 2 now means one claim contradicts the findings, and a 3 means one loose claim with none wrong. Scores from before that change were given against the old anchor, so compare new scores with a fresh sheet rather than the v1 file.
 
 ```bash
 RUN_CALIBRATION=build npm run eval -- --no-watchman      # picks ~30 saved recaps, writes the sheet
