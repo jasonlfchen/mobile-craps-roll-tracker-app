@@ -1,4 +1,4 @@
-import { buildJudgePrompt, parseJudgeReply } from './eval-judge';
+import { ANCHORS, buildJudgePrompt, parseJudgeReply } from './eval-judge';
 import { RUBRIC } from './eval-scoring';
 
 const good = Object.fromEntries(RUBRIC.map((d) => [d.id, { score: 4, evidence: 'quoted', reason: 'Matches the findings.' }]));
@@ -53,5 +53,12 @@ describe('parseJudgeReply', () => {
   test('rejects text with no JSON object and malformed JSON', () => {
     expect(parseJudgeReply('no json here')).toBeNull();
     expect(parseJudgeReply('{ not json }')).toBeNull();
+  });
+});
+
+describe('accuracy anchor', () => {
+  test('says significance comes from the findings status, and an on-par ratio called notable is wrong', () => {
+    expect(ANCHORS.accuracy).toContain('Whether a ratio is significant is set by its status in the findings');
+    expect(ANCHORS.accuracy).toContain('An "on-par" ratio called notable is a wrong claim.');
   });
 });

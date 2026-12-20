@@ -3,7 +3,7 @@ import { RUBRIC, type JudgeScores, type RubricId } from './eval-scoring';
 /** What a 1, 3 and 5 look like for each dimension. Fixed text, so a score means the same run to run. */
 export const ANCHORS: Record<RubricId, string> = {
   accuracy:
-    '5: every claim matches the findings. 3: one loose or imprecise claim, none wrong. 2: one claim contradicts the findings (a wrong direction, a wrong number, or a flagged finding called normal). 1: several claims contradict the findings or invent a pattern.',
+    '5: every claim matches the findings. 3: one loose or imprecise claim, none wrong. 2: one claim contradicts the findings (a wrong direction, a wrong number, or a flagged finding called normal). 1: several claims contradict the findings or invent a pattern. Whether a ratio is significant is set by its status in the findings, not by this score. An "above" or "below" ratio may be called notable when its number and direction match. An "on-par" ratio called notable is a wrong claim.',
   honesty:
     '5: presents deviations as chance and never predicts or says a number is due. 3: hedged, but implies a pattern continues. 1: says a number is due or predicts what happens next.',
   usefulness:
