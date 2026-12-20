@@ -13,12 +13,15 @@ import {
   blankScoresCsv,
   buildSheet,
   compare,
+  compareBinary,
+  constantHumanDimensions,
   missesTarget,
   parseHumanScores,
   pickSample,
   SAMPLE_QUOTA,
   type SavedRun,
 } from '@/domain/coach/eval-calibration';
+import { HUMAN_PASS_AT } from '@/domain/coach/eval-calibration';
 import { RUBRIC, type JudgeScores } from '@/domain/coach/eval-scoring';
 
 import { FIXTURES } from './fixtures';
@@ -32,7 +35,8 @@ const say = (text: string): void => {
 const RESULTS = path.join(__dirname, 'results');
 const DIR = path.join(__dirname, 'calibration');
 const SHEET = path.join(DIR, 'sheet.md');
-const CSV = path.join(DIR, 'human-scores.csv');
+/** Which score file to compare. The default is the file the person filled in; v1 and v2 are kept as named copies. */
+const CSV = path.join(DIR, process.env.HUMAN_SCORES ?? 'human-scores.csv');
 const KEY = path.join(DIR, 'key.json');
 const REPORT = path.join(DIR, 'report.json');
 
@@ -89,6 +93,23 @@ function build(): void {
   say(`sheet: ${SHEET}\n${items.length} recaps from ${path.basename(file)}, seed ${seed}`);
 }
 
+/** A pass/fail table at one judge pass line: the person's rule is 5 = pass. */
+function binaryTable(human: Map<string, JudgeScores>, judge: Map<string, JudgeScores>, judgePassAt: number): string {
+  const stats = compareBinary(human, judge, judgePassAt);
+  const rows = RUBRIC.map((d) => {
+    const s = stats[d.id];
+    const kappa = s.kappa === null ? 'n/a (one side never varies)' : s.kappa.toFixed(2);
+    return `| ${d.id} | ${s.bothPass} | ${s.bothFail} | ${s.falseFail} | ${s.falsePass} | ${(s.agreement * 100).toFixed(0)}% | ${kappa} |`;
+  });
+  return [
+    `Pass/fail, judge passes at ${judgePassAt} and above (person passes at ${HUMAN_PASS_AT}):`,
+    '',
+    '| dimension | both pass | both fail | judge fails, person passes | judge passes, person fails | agreement | kappa |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    ...rows,
+  ].join('\n');
+}
+
 function score(): void {
   const key = JSON.parse(readFileSync(KEY, 'utf8')) as KeyFile;
   const ids = key.items.map((i) => i.id);
@@ -96,6 +117,7 @@ function score(): void {
   const judge = new Map(key.items.map((i) => [i.id, i.judgeScores]));
   const result = compare(human, judge);
   const misses = missesTarget(result);
+  const constant = constantHumanDimensions(human);
 
   const rows = RUBRIC.map((d) => {
     const s = result.dimensions[d.id];
@@ -103,21 +125,49 @@ function score(): void {
   });
   const overall = `overall (weighted): judge minus human ${result.overall.meanDiff.toFixed(2)}, Spearman ${result.overall.spearman === null ? 'n/a' : result.overall.spearman.toFixed(2)}`;
   const verdict = misses.length === 0 ? 'CALIBRATED' : `NOT CALIBRATED: ${misses.join('; ')}`;
+  const warning =
+    constant.length === 0
+      ? []
+      : [
+          `Warning: the person gave the same score on every recap for ${constant.join(', ')}. Their kappa is 0 by construction and says nothing about the judge. Read the pass/fail tables for those dimensions.`,
+        ];
   const text = [
-    `Judge calibration on ${result.n} recaps (result ${key.resultFile}, seed ${key.seed})`,
+    `Judge calibration on ${result.n} recaps (file ${path.basename(CSV)}, result ${key.resultFile}, seed ${key.seed})`,
+    '',
+    binaryTable(human, judge, 5),
+    '',
+    binaryTable(human, judge, 4),
+    '',
+    '5-level scores (kept for reference; see the warning above):',
     '',
     '| dimension | exact | within 1 | judge minus human | kappa | quadratic kappa |',
     '| --- | --- | --- | --- | --- | --- |',
     ...rows,
     '',
     overall,
+    ...warning.flatMap((w) => ['', w]),
     '',
     verdict,
   ].join('\n');
   say(text);
 
   mkdirSync(DIR, { recursive: true });
-  writeFileSync(REPORT, JSON.stringify({ n: result.n, resultFile: key.resultFile, result, misses }, null, 2));
+  writeFileSync(
+    REPORT,
+    JSON.stringify(
+      {
+        n: result.n,
+        scoreFile: path.basename(CSV),
+        resultFile: key.resultFile,
+        binary: { judgeAt5: compareBinary(human, judge, 5), judgeAt4: compareBinary(human, judge, 4) },
+        constantHumanDimensions: constant,
+        result,
+        misses,
+      },
+      null,
+      2,
+    ),
+  );
 }
 
 const describeCalibration = MODE === 'build' || MODE === 'score' ? describe : describe.skip;

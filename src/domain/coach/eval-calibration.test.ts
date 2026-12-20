@@ -2,6 +2,8 @@ import {
   blankScoresCsv,
   buildSheet,
   compare,
+  compareBinary,
+  constantHumanDimensions,
   missesTarget,
   parseHumanScores,
   pickSample,
@@ -155,5 +157,54 @@ describe('compare', () => {
     const result = compare(human, judge);
     expect(missesTarget(result).length).toBeGreaterThan(0);
     expect(missesTarget(compare(human, human))).toEqual([]);
+  });
+});
+
+describe('compareBinary', () => {
+  /** Accuracy dimension only; every other dimension is set equal so it does not matter. */
+  const accuracyMap = (values: number[]): Map<string, JudgeScores> =>
+    new Map(values.map((v, i) => [`c${String(i + 1).padStart(2, '0')}`, score(v)]));
+
+  test('a hand-computed 2x2 gives the counts and kappa 0.5', () => {
+    // Human pass: T,T,F,F. Judge pass at 5: T,F,F,F. Both pass 1, both fail 2, false fail 1, false pass 0.
+    // Agreement 0.75; chance 0.5*0.25 + 0.5*0.75 = 0.5; kappa (0.75 - 0.5) / 0.5 = 0.5.
+    const result = compareBinary(accuracyMap([5, 5, 2, 2]), accuracyMap([5, 2, 2, 2]), 5).accuracy;
+    expect(result).toMatchObject({ bothPass: 1, bothFail: 2, falseFail: 1, falsePass: 0, agreement: 0.75 });
+    expect(result.kappa).toBeCloseTo(0.5, 12);
+  });
+
+  test('counts a judge pass the person failed as a false pass', () => {
+    const result = compareBinary(accuracyMap([2, 2, 5]), accuracyMap([5, 2, 5]), 5).accuracy;
+    expect(result.falsePass).toBe(1);
+  });
+
+  test('a person who passes everything gives kappa null, not 0', () => {
+    const result = compareBinary(accuracyMap([5, 5, 5, 5]), accuracyMap([5, 4, 5, 3]), 5).accuracy;
+    expect(result.kappa).toBeNull();
+    expect(result.bothPass).toBe(2);
+    expect(result.falseFail).toBe(2);
+  });
+
+  test('the two pass lines give different counts on the same data', () => {
+    const human = accuracyMap([5, 5, 2, 2]);
+    const judge = accuracyMap([5, 4, 4, 2]);
+    const at5 = compareBinary(human, judge, 5).accuracy;
+    const at4 = compareBinary(human, judge, 4).accuracy;
+    expect(at5.bothPass).toBe(1);
+    expect(at4.bothPass).toBe(2);
+    expect(at4.falsePass).toBe(1);
+  });
+
+  test('perfect pass/fail agreement gives kappa 1', () => {
+    const scores = accuracyMap([5, 2, 5, 2]);
+    expect(compareBinary(scores, scores, 5).accuracy.kappa).toBeCloseTo(1, 12);
+  });
+
+  test('constantHumanDimensions names the columns the person never varied', () => {
+    const human = new Map([
+      ['c01', { accuracy: 5, honesty: 5, usefulness: 2, clarity: 5, framing: 3 }],
+      ['c02', { accuracy: 5, honesty: 5, usefulness: 4, clarity: 5, framing: 3 }],
+    ]);
+    expect(constantHumanDimensions(human)).toEqual(['accuracy', 'honesty', 'clarity', 'framing']);
   });
 });

@@ -278,3 +278,77 @@ export function missesTarget(result: CalibrationResult): string[] {
     (d) => `${d.id} quadratic kappa ${result.dimensions[d.id].quadraticKappa.toFixed(2)} below ${KAPPA_TARGET}`,
   );
 }
+
+/**
+ * The user scores pass or fail: a 5 is a pass. Recaps were too similar for finer scores, so this is
+ * the rule the person actually applied.
+ */
+export const HUMAN_PASS_AT = 5;
+
+export type BinaryStats = {
+  n: number;
+  /** Both pass. */
+  bothPass: number;
+  /** Both fail. */
+  bothFail: number;
+  /** The judge fails what the person passed. Mostly a stricter judge. */
+  falseFail: number;
+  /** The judge passes what the person failed. The number to watch: the judge let through a recap the person rejected. */
+  falsePass: number;
+  /** Share of recaps where pass/fail agrees. */
+  agreement: number;
+  /**
+   * Binary Cohen's kappa. Null when either rater gives the same result on every recap: then chance
+   * agreement is 1 and kappa is undefined, so a 0 would wrongly suggest disagreement.
+   */
+  kappa: number | null;
+  humanPassRate: number;
+  judgePassRate: number;
+};
+
+/** Pass/fail agreement on one dimension, with the judge passing at `judgePassAt` and above. */
+export function compareBinary(
+  human: ReadonlyMap<string, JudgeScores>,
+  judge: ReadonlyMap<string, JudgeScores>,
+  judgePassAt: number,
+): Record<RubricId, BinaryStats> {
+  const ids = [...human.keys()].filter((id) => judge.has(id));
+  if (ids.length === 0) throw new Error('no ids in common');
+  const n = ids.length;
+
+  const out = {} as Record<RubricId, BinaryStats>;
+  for (const { id } of RUBRIC) {
+    const pairs = ids.map((recap) => [
+      human.get(recap)![id] >= HUMAN_PASS_AT,
+      judge.get(recap)![id] >= judgePassAt,
+    ] as const);
+    const bothPass = pairs.filter(([h, j]) => h && j).length;
+    const bothFail = pairs.filter(([h, j]) => !h && !j).length;
+    const falseFail = pairs.filter(([h, j]) => h && !j).length;
+    const falsePass = pairs.filter(([h, j]) => !h && j).length;
+    const humanPassRate = pairs.filter(([h]) => h).length / n;
+    const judgePassRate = pairs.filter(([, j]) => j).length / n;
+    const po = (bothPass + bothFail) / n;
+    const pe = humanPassRate * judgePassRate + (1 - humanPassRate) * (1 - judgePassRate);
+    const constant = [0, 1].includes(humanPassRate) || [0, 1].includes(judgePassRate);
+    out[id] = {
+      n,
+      bothPass,
+      bothFail,
+      falseFail,
+      falsePass,
+      agreement: po,
+      kappa: constant ? null : (po - pe) / (1 - pe),
+      humanPassRate,
+      judgePassRate,
+    };
+  }
+  return out;
+}
+
+/** Dimensions where the person gave the same score on every recap. Their kappa carries no information. */
+export function constantHumanDimensions(human: ReadonlyMap<string, JudgeScores>): RubricId[] {
+  const rows = [...human.values()];
+  if (rows.length === 0) return [];
+  return RUBRIC.filter((d) => rows.every((r) => r[d.id] === rows[0][d.id])).map((d) => d.id);
+}
