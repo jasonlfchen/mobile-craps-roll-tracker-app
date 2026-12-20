@@ -56,24 +56,29 @@ describe('parseCoachPayload', () => {
     expect(parseCoachPayload(ok({ findings: Array(5).fill(seven) }))).toBeNull();
   });
 
-  test('rejects two session findings', () => {
-    const session = (ok().findings as Record<string, unknown>[]).find((f) => f.kind === 'session');
-    expect(parseCoachPayload(ok({ findings: [session, session] }))).toBeNull();
+  test('rejects a session entry inside findings: the ratios belong in session', () => {
+    const session = { kind: 'session', srr: null, bsr: null, sevenCount: 0 };
+    expect(parseCoachPayload(ok({ findings: [session] }))).toBeNull();
   });
 
-  test('rejects a session finding with neither ratio', () => {
-    const bad = { kind: 'session', srr: null, bsr: null, sevenCount: 0 };
-    expect(parseCoachPayload(ok({ findings: [bad] }))).toBeNull();
+  test('rejects a payload with no session object', () => {
+    const { session: _session, ...withoutSession } = ok();
+    expect(parseCoachPayload(withoutSession)).toBeNull();
   });
 
-  test('accepts a session ratio with no value yet (no sevens)', () => {
+  test('rejects a session ratio with an unknown status', () => {
+    const session = ok().session as Record<string, unknown>;
+    const bad = { ...session, bsr: { observed: 4, expected: 4, status: 'maybe' } };
+    expect(parseCoachPayload(ok({ session: bad }))).toBeNull();
+  });
+
+  test('accepts an on-par ratio and a ratio with no value yet (no sevens)', () => {
     const session = {
-      kind: 'session',
-      srr: { observed: null, expected: 6, direction: 'above' },
-      bsr: null,
       sevenCount: 0,
+      srr: { observed: null, expected: 6, status: 'above' },
+      bsr: { observed: 4.33, expected: 4, status: 'on-par' },
     };
-    expect(parseCoachPayload(ok({ findings: [session] }))).not.toBeNull();
+    expect(parseCoachPayload(ok({ session }))).toEqual(ok({ session }));
   });
 
   test('rejects a subject with an oversized label, an impossible count, or a bad direction', () => {

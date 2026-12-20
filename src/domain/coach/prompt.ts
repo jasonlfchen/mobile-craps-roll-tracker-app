@@ -2,7 +2,7 @@ import { BET_GROUPS, type BetGroup } from '../group-stats';
 import { HARD_WAY_EXPECTED_PERCENT } from '../hard-way-stats';
 import { waysToRoll } from '../number-stats';
 import { BOX_NUMBERS, PROBABLE_BSR, PROBABLE_SRR } from '../stats';
-import type { CoachReport, Direction, Finding, RatioComparison, SessionFinding, SubjectFinding } from './findings';
+import type { CoachReport, Direction, RatioStatus, SessionRatios, SubjectFinding } from './findings';
 
 /**
  * Phrases the narration must not use. They imply a prediction or a due number, which the dice
@@ -48,6 +48,7 @@ function glossary(): string {
     `- SRR is rolls per seven: total rolls ÷ sevens. A probable SRR is ${PROBABLE_SRR}, so a higher SRR means sevens came less often than expected. Higher is better for the shooter.`,
     `- BSR is box-number rolls per seven: box-number rolls ÷ sevens. Box numbers are ${BOX_NUMBERS.join(', ')}. A probable BSR is ${PROBABLE_BSR}. Higher is better for the shooter.`,
     `- Quote SRR and BSR values exactly as given in the session numbers. Never invert them or call a low SRR a high one.`,
+    `- A ratio's status is "above", "below" or "on-par" against its probable value. "on-par" means ordinary variation, not a pattern.`,
     `- Bet groups are sets of totals. Each group's expected share is the dice combinations for its totals ÷ 36:`,
     ...BET_GROUPS.map(groupLine),
     `- A hard way is a double (both dice the same). Each hard way has an expected share of ${(HARD_WAY_EXPECTED_PERCENT * 100).toFixed(2)}% (1 of 36).`,
@@ -70,7 +71,7 @@ Rules:
 5. Do not recommend a bet, a bet size, or a change of strategy.
 6. Use the terms exactly as defined below.
 7. If the status is "insufficient-rolls", say there are not enough rolls yet and give the minimum. Do not describe any patterns.
-8. If there are no findings, say that nothing stood out in this session. Do not invent a pattern.
+8. Always give SRR and BSR from the session numbers, with their values, even when nothing else stood out. If there are no findings, say that nothing stood out. Do not invent a pattern.
 9. Keep the answer to at most ${MAX_SENTENCES} sentences, in plain language for a phone screen. Do not use markdown.
 10. Never use these phrases: ${BANNED_PHRASES.map((p) => `"${p}"`).join(', ')}.
 
@@ -98,14 +99,14 @@ type PayloadRatio = {
   /** Null when there has been no seven, so the ratio is undefined. */
   observed: number | null;
   expected: number;
-  direction: Direction;
+  status: RatioStatus['status'];
 };
 
+/** SRR and BSR for the session. Always sent, so the recap can quote both, on par or not. */
 type PayloadSession = {
-  kind: 'session';
-  srr: PayloadRatio | null;
-  bsr: PayloadRatio | null;
   sevenCount: number;
+  srr: PayloadRatio;
+  bsr: PayloadRatio;
 };
 
 export type CoachPayload =
@@ -113,7 +114,8 @@ export type CoachPayload =
   | {
       status: 'ok';
       rollCount: number;
-      findings: (PayloadSubject | PayloadSession)[];
+      session: PayloadSession;
+      findings: PayloadSubject[];
     };
 
 const round = (value: number, places: number) => Number(value.toFixed(places));
@@ -129,26 +131,20 @@ function payloadSubject(f: SubjectFinding): PayloadSubject {
   };
 }
 
-function payloadRatio(r: RatioComparison | null): PayloadRatio | null {
-  if (r == null) return null;
+function payloadRatio(r: RatioStatus): PayloadRatio {
   return {
     observed: r.observed == null ? null : round(r.observed, 2),
     expected: r.expected,
-    direction: r.direction,
+    status: r.status,
   };
 }
 
-function payloadSession(f: SessionFinding): PayloadSession {
+function payloadSession(ratios: SessionRatios): PayloadSession {
   return {
-    kind: 'session',
-    srr: payloadRatio(f.srr),
-    bsr: payloadRatio(f.bsr),
-    sevenCount: f.sevenCount,
+    sevenCount: ratios.sevenCount,
+    srr: payloadRatio(ratios.srr),
+    bsr: payloadRatio(ratios.bsr),
   };
-}
-
-function payloadFinding(f: Finding): PayloadSubject | PayloadSession {
-  return f.kind === 'session' ? payloadSession(f) : payloadSubject(f);
 }
 
 /**
@@ -159,12 +155,21 @@ export function buildFindingsMessage(report: CoachReport): string {
   return formatPayload(toPayload(report));
 }
 
-/** The report as the payload the server accepts: rounded, with no raw rolls. */
+/**
+ * The report as the payload the server accepts: rounded, with no raw rolls. The session ratios go
+ * in `session`; `findings` holds only the subjects, so the ratio is not sent twice.
+ */
 export function toPayload(report: CoachReport): CoachPayload {
   if (report.status === 'insufficient-rolls') {
     return { status: report.status, rollCount: report.rollCount, minRolls: report.minRolls };
   }
-  return { status: report.status, rollCount: report.rollCount, findings: report.findings.map(payloadFinding) };
+  const subjects = report.findings.filter((f): f is SubjectFinding => f.kind !== 'session');
+  return {
+    status: report.status,
+    rollCount: report.rollCount,
+    session: payloadSession(report.ratios),
+    findings: subjects.map(payloadSubject),
+  };
 }
 
 /** The exact text the model receives for a payload. The server uses this too, so both sides format alike. */

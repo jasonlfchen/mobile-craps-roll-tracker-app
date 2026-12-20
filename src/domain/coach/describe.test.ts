@@ -1,6 +1,12 @@
 import { findNotableRolls, type RollInput } from './findings';
 import { describeFindings, describeReport } from './describe';
 
+const ON_PAR_RATIOS = {
+  sevenCount: 6,
+  srr: { observed: 6, expected: 6, status: 'on-par' as const },
+  bsr: { observed: 4, expected: 4, status: 'on-par' as const },
+};
+
 const fromTotals = (totals: readonly number[]): RollInput[] => totals.map((total) => ({ total, hardWay: null }));
 
 describe('describeReport', () => {
@@ -13,7 +19,7 @@ describe('describeReport', () => {
   });
 
   test('an ok report with no findings says nothing stood out', () => {
-    expect(describeReport({ status: 'ok', rollCount: 36, findings: [] })).toEqual({
+    expect(describeReport({ status: 'ok', rollCount: 36, ratios: ON_PAR_RATIOS, findings: [] })).toEqual({
       summary: 'Nothing stood out in 36 rolls.',
       lines: [],
     });

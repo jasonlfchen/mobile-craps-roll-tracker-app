@@ -60,6 +60,20 @@ describe('findNotableRolls', () => {
     });
   });
 
+  test('ratios are always reported, and an on-par BSR is still present with its status', () => {
+    // 30 sevens, 130 box-number rolls and 40 others: SRR 6.67 is above, BSR 4.33 is on par.
+    const totals = [
+      ...Array(30).fill(7),
+      ...Array.from({ length: 130 }, (_, i) => (i % 2 === 0 ? 6 : 8)),
+      ...Array(40).fill(2),
+    ];
+    const report = findNotableRolls(fromTotals(totals));
+    if (report.status !== 'ok') throw new Error('expected ok');
+    expect(report.ratios.sevenCount).toBe(30);
+    expect(report.ratios.srr.status).toBe('above');
+    expect(report.ratios.bsr).toEqual({ observed: 130 / 30, expected: 4, status: 'on-par' });
+  });
+
   test('all sevens over 100 rolls: the seven plus one combined session finding', () => {
     const findings = findingsOf(Array(100).fill(7));
     expect(subjects(findings).map((f) => f.key)).toEqual(['number:7']);

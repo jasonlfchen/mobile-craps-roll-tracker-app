@@ -4,8 +4,8 @@ import type { CoachPayload } from './prompt';
 /** Upper bound on the request body, in characters. A full report is well under this. */
 export const MAX_PAYLOAD_CHARS = 8_192;
 
-/** Subject findings are capped at 3 and at most one session finding is sent. */
-const MAX_FINDINGS = 4;
+/** Subject findings are capped at 3. The session ratios are sent separately, in `session`. */
+const MAX_FINDINGS = 3;
 
 /** Longest session the payload accepts. Larger counts are rejected as implausible. */
 const MAX_ROLLS = 100_000;
@@ -18,6 +18,7 @@ const MAX_ABS_Z = 100;
 
 const SUBJECT_KINDS: readonly string[] = ['number', 'group', 'hard-way'];
 const DIRECTIONS: readonly string[] = ['above', 'below'];
+const STATUSES: readonly string[] = ['above', 'below', 'on-par'];
 
 type Obj = Record<string, unknown>;
 type OkPayload = Extract<CoachPayload, { status: 'ok' }>;
@@ -48,20 +49,19 @@ export function parseCoachPayload(input: unknown): CoachPayload | null {
   if (!isCount(input.rollCount, MAX_ROLLS) || input.rollCount < MIN_ROLLS) return null;
   const rollCount = input.rollCount;
 
-  if (!Array.isArray(input.findings) || input.findings.length > MAX_FINDINGS) return null;
+  const session = parseSession(input.session, rollCount);
+  if (!session) return null;
 
+  if (!Array.isArray(input.findings) || input.findings.length > MAX_FINDINGS) return null;
   const findings: OkPayload['findings'] = [];
-  let sessionCount = 0;
   for (const raw of input.findings) {
-    const parsed =
-      isObject(raw) && raw.kind === 'session' ? parseSession(raw, rollCount) : parseSubject(raw, rollCount);
+    // A session entry in `findings` is rejected: the ratios belong in `session`.
+    const parsed = parseSubject(raw, rollCount);
     if (!parsed) return null;
-    if (parsed.kind === 'session') sessionCount++;
     findings.push(parsed);
   }
-  if (sessionCount > 1) return null;
 
-  return { status: 'ok', rollCount, findings };
+  return { status: 'ok', rollCount, session, findings };
 }
 
 function parseSubject(raw: unknown, rollCount: number) {
@@ -83,26 +83,26 @@ function parseSubject(raw: unknown, rollCount: number) {
   };
 }
 
-function parseSession(raw: Obj, rollCount: number) {
+/** The session ratios. Both are required, on par or not. Returns null when malformed. */
+function parseSession(raw: unknown, rollCount: number) {
+  if (!isObject(raw)) return null;
   if (!isCount(raw.sevenCount, rollCount)) return null;
   const srr = parseRatio(raw.srr);
   const bsr = parseRatio(raw.bsr);
-  if (srr === undefined || bsr === undefined) return null;
-  if (srr === null && bsr === null) return null;
-  return { kind: 'session' as const, srr, bsr, sevenCount: raw.sevenCount as number };
+  if (!srr || !bsr) return null;
+  return { sevenCount: raw.sevenCount as number, srr, bsr };
 }
 
-/** undefined when malformed, null when absent, otherwise the ratio. */
+/** The ratio with its status, or null when malformed. `observed` is null before the first seven. */
 function parseRatio(raw: unknown) {
-  if (raw === null) return null;
-  if (!isObject(raw)) return undefined;
+  if (!isObject(raw)) return null;
   const observed = raw.observed;
-  if (observed !== null && (!isFiniteNumber(observed) || observed < 0)) return undefined;
-  if (!isFiniteNumber(raw.expected) || raw.expected <= 0) return undefined;
-  if (typeof raw.direction !== 'string' || !DIRECTIONS.includes(raw.direction)) return undefined;
+  if (observed !== null && (!isFiniteNumber(observed) || observed < 0)) return null;
+  if (!isFiniteNumber(raw.expected) || raw.expected <= 0) return null;
+  if (typeof raw.status !== 'string' || !STATUSES.includes(raw.status)) return null;
   return {
     observed: observed as number | null,
     expected: raw.expected,
-    direction: raw.direction as 'above' | 'below',
+    status: raw.status as 'above' | 'below' | 'on-par',
   };
 }

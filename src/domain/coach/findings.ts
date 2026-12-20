@@ -2,7 +2,7 @@ import { computeGroupStats } from '../group-stats';
 import { computeHardWayStats } from '../hard-way-stats';
 import { computeNumberStats, waysToRoll } from '../number-stats';
 import type { RollAnalysis } from '../roll';
-import { compareToProbable, computeRollStats, PROBABLE_BSR, PROBABLE_SRR } from '../stats';
+import { compareToProbable, computeRollStats, PROBABLE_BSR, PROBABLE_SRR, type ProbableStatus } from '../stats';
 
 /** Fewest rolls before the coach says anything about a session. */
 export const MIN_ROLLS = 36;
@@ -67,9 +67,26 @@ export type SessionFinding = {
 
 export type Finding = SubjectFinding | SessionFinding;
 
+/**
+ * One ratio against its probable value. Always reported, even when on par, so the recap can
+ * quote it. `observed` is null when there has been no seven.
+ */
+export type RatioStatus = {
+  observed: number | null;
+  expected: number;
+  status: ProbableStatus;
+};
+
+/** SRR and BSR for the whole session, whether or not they stand out. */
+export type SessionRatios = {
+  sevenCount: number;
+  srr: RatioStatus;
+  bsr: RatioStatus;
+};
+
 export type CoachReport =
   | { status: 'insufficient-rolls'; rollCount: number; minRolls: number }
-  | { status: 'ok'; rollCount: number; findings: Finding[] };
+  | { status: 'ok'; rollCount: number; ratios: SessionRatios; findings: Finding[] };
 
 /**
  * Picks what the coach should talk about. Code makes every decision here; the model only
@@ -131,6 +148,7 @@ export function findNotableRolls(rolls: readonly RollInput[]): CoachReport {
   return {
     status: 'ok',
     rollCount,
+    ratios: sessionRatios(totals),
     findings: session ? [...subjects, session] : subjects,
   };
 }
@@ -276,6 +294,25 @@ function sessionFinding(totals: readonly number[]): SessionFinding | null {
     srr,
     bsr,
     sevenCount: stats.sevenCount,
+  };
+}
+
+/**
+ * SRR and BSR with their status, on par included. The recap quotes these; `sessionFinding` keeps
+ * only the ones that stand out, for the screen's summary lines.
+ */
+export function sessionRatios(totals: readonly number[]): SessionRatios {
+  const rollCount = totals.length;
+  const stats = computeRollStats(totals);
+  const ratio = (actual: number | null, probable: number): RatioStatus => ({
+    observed: actual,
+    expected: probable,
+    status: compareToProbable(actual, probable, rollCount),
+  });
+  return {
+    sevenCount: stats.sevenCount,
+    srr: ratio(stats.srr, PROBABLE_SRR),
+    bsr: ratio(stats.bsr, PROBABLE_BSR),
   };
 }
 
