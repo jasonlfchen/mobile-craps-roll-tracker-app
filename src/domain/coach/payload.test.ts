@@ -1,12 +1,12 @@
 import { findNotableRolls, type RollInput } from './findings';
 import { parseCoachPayload } from './payload';
-import { buildFindingsMessage } from './prompt';
+import { toPayload } from './prompt';
 
 const fromTotals = (totals: readonly number[]): RollInput[] => totals.map((total) => ({ total, hardWay: null }));
 
-/** The JSON the client sends: a real report, serialized exactly as the prompt module builds it. */
+/** The JSON the client sends: a real report in the wire shape, with no readings (those are added on the server). */
 function clientJson(totals: readonly number[]): Record<string, unknown> {
-  return JSON.parse(buildFindingsMessage(findNotableRolls(fromTotals(totals))));
+  return JSON.parse(JSON.stringify(toPayload(findNotableRolls(fromTotals(totals)))));
 }
 
 const ok = (overrides: Record<string, unknown> = {}) => ({ ...clientJson(Array(36).fill(7)), ...overrides });
@@ -21,6 +21,13 @@ describe('parseCoachPayload', () => {
     const totals = Array.from({ length: 36 }, (_, i) => (i % 2 === 0 ? 6 : 8));
     const input = clientJson(totals);
     expect(parseCoachPayload(input)).toEqual(input);
+  });
+
+  test('drops a reading the client sends, so the model only sees readings the server wrote', () => {
+    const input = clientJson(Array(36).fill(7)) as { session: { srr: Record<string, unknown> } };
+    input.session.srr.reading = 'about as many rolls per seven as expected';
+    const parsed = parseCoachPayload(input) as { session: { srr: Record<string, unknown> } };
+    expect(parsed.session.srr).not.toHaveProperty('reading');
   });
 
   test('accepts an insufficient-rolls report with the real minimum', () => {

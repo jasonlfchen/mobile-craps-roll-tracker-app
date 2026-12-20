@@ -1,6 +1,6 @@
 import { waysToRoll } from '../number-stats';
 import { findNotableRolls, type RollInput } from './findings';
-import { BANNED_PHRASES, buildFindingsMessage, buildSystemPrompt, type CoachPayload } from './prompt';
+import { BANNED_PHRASES, buildFindingsMessage, buildSystemPrompt, ratioReading, type CoachPayload } from './prompt';
 
 const fromTotals = (totals: readonly number[]): RollInput[] => totals.map((total) => ({ total, hardWay: null }));
 
@@ -28,7 +28,13 @@ describe('buildSystemPrompt', () => {
   test('defines SRR, BSR and the probable values from the code', () => {
     expect(prompt).toContain('SRR is rolls per seven: total rolls ÷ sevens.');
     expect(prompt).toContain('A probable SRR is 6');
-    expect(prompt).toContain('Box numbers are 4, 5, 6, 8, 9, 10. A probable BSR is 4.');
+    expect(prompt).toContain('Box numbers are 4, 5, 6, 8, 9, 10. A probable BSR is 4, so a higher BSR means more box-number rolls per seven than expected.');
+  });
+
+  test('tells the model to quote each ratio reading as written, and says what a higher BSR means', () => {
+    const prompt = buildSystemPrompt();
+    expect(prompt).toContain('Use each ratio\'s "reading" as written');
+    expect(prompt).toContain('a higher BSR means more box-number rolls per seven than expected');
   });
 
   test('tells the model to use only the numbers it is given', () => {
@@ -66,8 +72,8 @@ describe('buildFindingsMessage', () => {
     });
     expect(payload.session).toEqual({
       sevenCount: 36,
-      srr: { observed: 1, expected: 6, status: 'below' },
-      bsr: { observed: 0, expected: 4, status: 'below' },
+      srr: { observed: 1, expected: 6, status: 'below', reading: 'fewer rolls per seven than expected, so sevens came more often' },
+      bsr: { observed: 0, expected: 4, status: 'below', reading: 'fewer box-number rolls per seven than expected' },
     });
   });
 
@@ -92,8 +98,18 @@ describe('buildFindingsMessage', () => {
     const payload = JSON.parse(buildFindingsMessage(findNotableRolls(fromTotals(totals)))) as CoachPayload;
     if (payload.status !== 'ok') throw new Error('expected ok');
 
-    expect(payload.session.srr).toEqual({ observed: 6.67, expected: 6, status: 'above' });
-    expect(payload.session.bsr).toEqual({ observed: 4.33, expected: 4, status: 'on-par' });
+    expect(payload.session.srr).toEqual({
+      observed: 6.67,
+      expected: 6,
+      status: 'above',
+      reading: 'more rolls per seven than expected, so sevens came less often',
+    });
+    expect(payload.session.bsr).toEqual({
+      observed: 4.33,
+      expected: 4,
+      status: 'on-par',
+      reading: 'about as many box-number rolls per seven as expected',
+    });
   });
 
   test('sends findings and session only, never the raw rolls', () => {
@@ -112,10 +128,42 @@ describe('buildFindingsMessage', () => {
       rollCount: 36,
       session: {
         sevenCount: 6,
-        srr: { observed: 6, expected: 6, status: 'on-par' },
-        bsr: { observed: 4, expected: 4, status: 'on-par' },
+        srr: { observed: 6, expected: 6, status: 'on-par', reading: 'about as many rolls per seven as expected' },
+        bsr: { observed: 4, expected: 4, status: 'on-par', reading: 'about as many box-number rolls per seven as expected' },
       },
       findings: [],
     });
+  });
+});
+
+describe('ratioReading', () => {
+  const r = (observed: number | null, status: 'above' | 'below' | 'on-par') => ({ observed, status });
+
+  test('an SRR above its probable value means sevens came less often', () => {
+    expect(ratioReading('srr', r(7, 'above'))).toBe('more rolls per seven than expected, so sevens came less often');
+  });
+
+  test('an SRR below its probable value means sevens came more often', () => {
+    expect(ratioReading('srr', r(4, 'below'))).toBe('fewer rolls per seven than expected, so sevens came more often');
+  });
+
+  test('a BSR above its probable value means more box-number rolls, never fewer', () => {
+    const reading = ratioReading('bsr', r(4.87, 'above'));
+    expect(reading).toBe('more box-number rolls per seven than expected');
+    expect(reading).not.toMatch(/fewer|less/);
+  });
+
+  test('a BSR below its probable value means fewer box-number rolls per seven', () => {
+    expect(ratioReading('bsr', r(3.1, 'below'))).toBe('fewer box-number rolls per seven than expected');
+  });
+
+  test('an on-par ratio reads as ordinary for both kinds', () => {
+    expect(ratioReading('srr', r(6.2, 'on-par'))).toBe('about as many rolls per seven as expected');
+    expect(ratioReading('bsr', r(4.2, 'on-par'))).toBe('about as many box-number rolls per seven as expected');
+  });
+
+  test('no seven yet gives an undefined ratio, whatever the status', () => {
+    expect(ratioReading('srr', r(null, 'above'))).toBe('no seven has come up yet, so the ratio is not defined');
+    expect(ratioReading('bsr', r(null, 'on-par'))).toBe('no seven has come up yet, so the ratio is not defined');
   });
 });
