@@ -3,8 +3,14 @@ import {
   buildSheet,
   compare,
   compareBinary,
+  applyVerdicts,
+  blankVerdictsCsv,
+  buildSecondLookSheet,
   constantHumanDimensions,
   missesTarget,
+  parseVerdicts,
+  scoresCsv,
+  selectSecondLook,
   parseHumanScores,
   pickSample,
   type SavedRun,
@@ -206,5 +212,98 @@ describe('compareBinary', () => {
       ['c02', { accuracy: 5, honesty: 5, usefulness: 4, clarity: 5, framing: 3 }],
     ]);
     expect(constantHumanDimensions(human)).toEqual(['accuracy', 'honesty', 'clarity', 'framing']);
+  });
+});
+
+describe('second look', () => {
+  const map = (rows: [number, number, number][]): Map<string, JudgeScores> =>
+    new Map(
+      rows.map(([acc, hon, use], i) => [
+        `c${String(i + 1).padStart(2, '0')}`,
+        { accuracy: acc, honesty: hon, usefulness: use, clarity: 5, framing: 5 },
+      ]),
+    );
+
+  // c01 accuracy differs by 2, c02 usefulness by 3, c03 clarity by 4 (clarity is not flagged).
+  const human = map([
+    [5, 5, 5],
+    [5, 5, 5],
+    [5, 5, 5],
+  ]);
+  const judge = map([
+    [3, 5, 5],
+    [5, 5, 2],
+    [5, 5, 5],
+  ]);
+  judge.get('c03')!.clarity = 1;
+
+  test('flags accuracy, honesty and usefulness cells that differ by 2 or more, not clarity', () => {
+    const cells = selectSecondLook(human, judge);
+    expect(cells).toEqual([
+      { id: 'c01', dimension: 'accuracy', human: 5, judge: 3 },
+      { id: 'c02', dimension: 'usefulness', human: 5, judge: 2 },
+    ]);
+  });
+
+  test('the verdict file must name only flagged cells and must cover all of them', () => {
+    const cells = selectSecondLook(human, judge);
+    expect(parseVerdicts('id,dimension,verdict\nc01,accuracy,judge\nc02,usefulness,me\n', cells).get('c01:accuracy')).toBe(
+      'judge',
+    );
+    expect(() => parseVerdicts('id,dimension,verdict\nc03,clarity,me\nc01,accuracy,judge\nc02,usefulness,me\n', cells)).toThrow(
+      /c03:clarity was not flagged/,
+    );
+    expect(() => parseVerdicts('id,dimension,verdict\nc01,accuracy,maybe\nc02,usefulness,me\n', cells)).toThrow(
+      /verdict must be judge or me/,
+    );
+    expect(() => parseVerdicts('id,dimension,verdict\nc01,accuracy,judge\n', cells)).toThrow(/no row for c02:usefulness/);
+    expect(() =>
+      parseVerdicts('id,dimension,verdict\nc01,accuracy,judge\nc01,accuracy,me\nc02,usefulness,me\n', cells),
+    ).toThrow(/duplicate row for c01:accuracy/);
+  });
+
+  test('a blank verdict is allowed in the file but blocks apply', () => {
+    const cells = selectSecondLook(human, judge);
+    const verdicts = parseVerdicts('id,dimension,verdict\nc01,accuracy,\nc02,usefulness,me\n', cells);
+    expect(verdicts.get('c01:accuracy')).toBeNull();
+    expect(() => applyVerdicts(human, judge, cells, verdicts)).toThrow(/no verdict for c01:accuracy/);
+  });
+
+  test('apply changes only the cells marked judge', () => {
+    const cells = selectSecondLook(human, judge);
+    const verdicts = parseVerdicts('id,dimension,verdict\nc01,accuracy,judge\nc02,usefulness,me\n', cells);
+    const out = applyVerdicts(human, judge, cells, verdicts);
+    expect(out.get('c01')).toEqual({ accuracy: 3, honesty: 5, usefulness: 5, clarity: 5, framing: 5 });
+    expect(out.get('c02')).toEqual({ accuracy: 5, honesty: 5, usefulness: 5, clarity: 5, framing: 5 });
+    // The input is not mutated.
+    expect(human.get('c01')!.accuracy).toBe(5);
+  });
+
+  test('the sheet lists only the open cells and shows the judge quote', () => {
+    const sheet = buildSecondLookSheet([
+      {
+        id: 'c01',
+        findings: '{"status":"ok"}',
+        narration: 'Recap one.',
+        cells: [{ dimension: 'accuracy', human: 5, judge: 3, quote: 'SRR is mislabeled' }],
+      },
+    ]);
+    expect(sheet).toContain('### c01');
+    expect(sheet).toContain('SRR is mislabeled');
+    expect(sheet).not.toContain('c02');
+  });
+
+  test('blank and seeded verdict files round-trip through the parser', () => {
+    const cells = selectSecondLook(human, judge);
+    const csv = blankVerdictsCsv(cells, new Map([['c01:accuracy', 'judge' as const]]));
+    expect(csv).toBe('id,dimension,verdict\nc01,accuracy,judge\nc02,usefulness,\n');
+    expect(parseVerdicts(csv, cells).get('c02:usefulness')).toBeNull();
+  });
+
+  test('scoresCsv writes the same shape parseHumanScores reads', () => {
+    const ids = ['c01', 'c02', 'c03'];
+    const csv = scoresCsv(human, ids);
+    expect(csv.split('\n')[0]).toBe('id,accuracy,honesty,usefulness,clarity,framing');
+    expect(parseHumanScores(csv, ids).get('c01')).toEqual(human.get('c01'));
   });
 });

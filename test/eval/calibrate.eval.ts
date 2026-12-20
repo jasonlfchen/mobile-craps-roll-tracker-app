@@ -1,7 +1,10 @@
 /**
  * Judge calibration. Runs only with RUN_CALIBRATION set, and never calls the API.
  *   RUN_CALIBRATION=build  picks the sample from a saved live result and writes the scoring sheet
- *   RUN_CALIBRATION=score  reads the filled human-scores.csv and compares it with the judge
+ *   RUN_CALIBRATION=score  compares a score file with the judge (HUMAN_SCORES, default human-scores.csv)
+ *   RUN_CALIBRATION=secondlook  writes the open disagreements to second-look.md and second-look.csv,
+ *                          from human-scores.v1.csv. Shows the judge's quote, so it is not blind.
+ *   RUN_CALIBRATION=apply  reads second-look.csv and writes human-scores.v2.csv from v1
  * Optional: EVAL_RESULT=<path> (default the newest live result), CALIBRATION_SEED=<n> (default 1),
  * EVAL_FORCE=1 (let build replace a score file that already has rows).
  * Files go to test/eval/calibration/, which is gitignored. See test/eval/README.md.
@@ -10,8 +13,17 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from 'path';
 
 import {
+  applyVerdicts,
   blankScoresCsv,
+  blankVerdictsCsv,
+  buildSecondLookSheet,
   buildSheet,
+  cellKey,
+  parseVerdicts,
+  scoresCsv,
+  selectSecondLook,
+  type SecondLookEntry,
+  type Verdict,
   compare,
   compareBinary,
   constantHumanDimensions,
@@ -39,6 +51,20 @@ const SHEET = path.join(DIR, 'sheet.md');
 const CSV = path.join(DIR, process.env.HUMAN_SCORES ?? 'human-scores.csv');
 const KEY = path.join(DIR, 'key.json');
 const REPORT = path.join(DIR, 'report.json');
+const V1 = path.join(DIR, 'human-scores.v1.csv');
+const V2 = path.join(DIR, 'human-scores.v2.csv');
+const SECOND_MD = path.join(DIR, 'second-look.md');
+const SECOND_CSV = path.join(DIR, 'second-look.csv');
+
+/**
+ * The user's rulings from chat (2026-12-19): the judge was right on these accuracy cells. They are
+ * written into second-look.csv up front, so apply can be re-run and the rulings stay on record.
+ */
+const SEEDED_RULINGS = new Map<string, Verdict>([
+  ['c07:accuracy', 'judge'],
+  ['c16:accuracy', 'judge'],
+  ['c22:accuracy', 'judge'],
+]);
 
 type SavedFile = {
   runs: { fixture: string; index: number; narration: string; judge: { scores: JudgeScores } | null }[];
@@ -170,11 +196,79 @@ function score(): void {
   );
 }
 
-const describeCalibration = MODE === 'build' || MODE === 'score' ? describe : describe.skip;
+/** Loads the sample key and the human score file, and the judge's quotes from the saved result. */
+function loadCalibration(scoreFile: string) {
+  const key = JSON.parse(readFileSync(KEY, 'utf8')) as KeyFile;
+  const ids = key.items.map((i) => i.id);
+  const human = parseHumanScores(readFileSync(scoreFile, 'utf8'), ids);
+  const judge = new Map(key.items.map((i) => [i.id, i.judgeScores]));
+  const saved = JSON.parse(readFileSync(path.join(RESULTS, key.resultFile), 'utf8')) as {
+    runs: { fixture: string; index: number; narration: string; judge: { evidence?: Record<string, string> } | null }[];
+  };
+  const runFor = (id: string) => {
+    const item = key.items.find((i) => i.id === id)!;
+    return saved.runs.find((r) => r.fixture === item.fixture && r.index === item.index)!;
+  };
+  return { key, ids, human, judge, runFor };
+}
+
+function secondLook(): void {
+  const { key, human, judge, runFor } = loadCalibration(V1);
+  const cells = selectSecondLook(human, judge);
+  const open = cells.filter((c) => !SEEDED_RULINGS.has(cellKey(c.id, c.dimension)));
+
+  const entries: SecondLookEntry[] = [];
+  for (const id of [...new Set(open.map((c) => c.id))]) {
+    const run = runFor(id);
+    const item = key.items.find((i) => i.id === id)!;
+    const findings = FIXTURES.find((f) => f.name === item.fixture)!.findingsMessage;
+    entries.push({
+      id,
+      findings,
+      narration: run.narration,
+      cells: open
+        .filter((c) => c.id === id)
+        .map((c) => ({
+          dimension: c.dimension,
+          human: c.human,
+          judge: c.judge,
+          quote: run.judge?.evidence?.[c.dimension] ?? '(no quote saved)',
+        })),
+    });
+  }
+
+  mkdirSync(DIR, { recursive: true });
+  writeFileSync(SECOND_MD, buildSecondLookSheet(entries));
+  if (existsSync(SECOND_CSV) && process.env.EVAL_FORCE !== '1') {
+    say(`${SECOND_CSV} already exists; left as is (set EVAL_FORCE=1 to rebuild it)`);
+  } else {
+    writeFileSync(SECOND_CSV, blankVerdictsCsv(cells, SEEDED_RULINGS));
+    say(`wrote ${SECOND_CSV}`);
+  }
+  say(
+    `second look: ${open.length} open cells on ${entries.length} recaps (${cells.length - open.length} ruled: ${[...SEEDED_RULINGS.keys()].join(', ')})\nsheet: ${SECOND_MD}`,
+  );
+}
+
+function apply(): void {
+  const { key, ids, human, judge } = loadCalibration(V1);
+  const cells = selectSecondLook(human, judge);
+  const verdicts = parseVerdicts(readFileSync(SECOND_CSV, 'utf8'), cells);
+  const adjusted = applyVerdicts(human, judge, cells, verdicts);
+  const changed = cells.filter((c) => verdicts.get(cellKey(c.id, c.dimension)) === 'judge');
+  writeFileSync(V2, scoresCsv(adjusted, ids));
+  say(
+    `wrote ${V2}: ${changed.length} cells changed to the judge's score${changed.length ? ` (${changed.map((c) => `${c.id} ${c.dimension} ${c.human} to ${c.judge}`).join('; ')})` : ''}\nresult ${key.resultFile}`,
+  );
+}
+
+const describeCalibration = ['build', 'score', 'secondlook', 'apply'].includes(MODE ?? '') ? describe : describe.skip;
 
 describeCalibration('judge calibration', () => {
-  test(MODE === 'build' ? 'writes the scoring sheet' : 'compares the scores with the judge', () => {
+  test(`RUN_CALIBRATION=${MODE}`, () => {
     if (MODE === 'build') build();
-    else score();
+    else if (MODE === 'score') score();
+    else if (MODE === 'secondlook') secondLook();
+    else apply();
   });
 });

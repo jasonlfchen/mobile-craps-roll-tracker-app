@@ -352,3 +352,146 @@ export function constantHumanDimensions(human: ReadonlyMap<string, JudgeScores>)
   if (rows.length === 0) return [];
   return RUBRIC.filter((d) => rows.every((r) => r[d.id] === rows[0][d.id])).map((d) => d.id);
 }
+
+/** The dimensions a second look covers. Clarity is taste, so a gap there is reported, not adjudicated. */
+export const SECOND_LOOK_DIMENSIONS: readonly RubricId[] = ['accuracy', 'honesty', 'usefulness'];
+
+/** One person-vs-judge cell that differs enough to look at again. */
+export type LookCell = { id: string; dimension: RubricId; human: number; judge: number };
+
+/** `judge` means the judge's score was right and the person's is replaced. `me` means the person's stands. */
+export type Verdict = 'judge' | 'me';
+
+export const cellKey = (id: string, dimension: RubricId): string => `${id}:${dimension}`;
+
+/** Every accuracy, honesty or usefulness cell where the two scores differ by at least `minGap`. */
+export function selectSecondLook(
+  human: ReadonlyMap<string, JudgeScores>,
+  judge: ReadonlyMap<string, JudgeScores>,
+  minGap = 2,
+): LookCell[] {
+  const cells: LookCell[] = [];
+  for (const id of [...human.keys()].sort()) {
+    const j = judge.get(id);
+    if (!j) continue;
+    for (const dimension of SECOND_LOOK_DIMENSIONS) {
+      const h = human.get(id)![dimension];
+      if (Math.abs(h - j[dimension]) >= minGap) cells.push({ id, dimension, human: h, judge: j[dimension] });
+    }
+  }
+  return cells;
+}
+
+const VERDICT_HEADER = 'id,dimension,verdict';
+
+/** The verdict file: one row per flagged cell. A blank verdict is allowed while the sheet is open. */
+export function blankVerdictsCsv(cells: readonly LookCell[], seeded: ReadonlyMap<string, Verdict> = new Map()): string {
+  const rows = cells.map((c) => `${c.id},${c.dimension},${seeded.get(cellKey(c.id, c.dimension)) ?? ''}`);
+  return [VERDICT_HEADER, ...rows].join('\n') + '\n';
+}
+
+/**
+ * Reads the verdict file. Rejects a row for a cell that was not flagged, a repeated cell, an unknown
+ * verdict word, and a flagged cell with no row. A blank verdict comes back as null.
+ */
+export function parseVerdicts(csv: string, cells: readonly LookCell[]): Map<string, Verdict | null> {
+  const lines = csv
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  if (lines.length === 0) throw new Error('the verdict file is empty');
+  if (lines[0] !== VERDICT_HEADER) throw new Error(`header must be ${VERDICT_HEADER}`);
+
+  const flagged = new Set(cells.map((c) => cellKey(c.id, c.dimension)));
+  const out = new Map<string, Verdict | null>();
+  for (const line of lines.slice(1)) {
+    const [id, dimension, verdict = ''] = line.split(',').map((cell) => cell.trim());
+    const key = cellKey(id, dimension as RubricId);
+    if (!flagged.has(key)) throw new Error(`${key} was not flagged for a second look`);
+    if (out.has(key)) throw new Error(`duplicate row for ${key}`);
+    if (verdict !== '' && verdict !== 'judge' && verdict !== 'me') {
+      throw new Error(`${key} verdict must be judge or me, or blank (got "${verdict}")`);
+    }
+    out.set(key, verdict === '' ? null : (verdict as Verdict));
+  }
+  const missing = [...flagged].filter((key) => !out.has(key));
+  if (missing.length > 0) throw new Error(`no row for ${missing.join(', ')}`);
+  return out;
+}
+
+/**
+ * The person's scores with the judge's score put in wherever the verdict is `judge`. Every flagged
+ * cell must have a verdict first, so a half-filled file cannot quietly change the scores.
+ */
+export function applyVerdicts(
+  human: ReadonlyMap<string, JudgeScores>,
+  judge: ReadonlyMap<string, JudgeScores>,
+  cells: readonly LookCell[],
+  verdicts: ReadonlyMap<string, Verdict | null>,
+): Map<string, JudgeScores> {
+  for (const c of cells) {
+    if (!verdicts.get(cellKey(c.id, c.dimension))) {
+      throw new Error(`no verdict for ${cellKey(c.id, c.dimension)}; fill every flagged cell before applying`);
+    }
+  }
+  const out = new Map<string, JudgeScores>();
+  for (const [id, scores] of human) out.set(id, { ...scores });
+  for (const c of cells) {
+    if (verdicts.get(cellKey(c.id, c.dimension)) === 'judge') {
+      out.get(c.id)![c.dimension] = judge.get(c.id)![c.dimension];
+    }
+  }
+  return out;
+}
+
+/** The second-look sheet: each open cell with the findings, the recap, both scores and the judge's quote. */
+export type SecondLookEntry = {
+  id: string;
+  findings: string;
+  narration: string;
+  cells: { dimension: RubricId; human: number; judge: number; quote: string }[];
+};
+
+/** Lists only the cells still open. The judge's quote is shown as the judge gave it, with no added reasoning. */
+export function buildSecondLookSheet(entries: readonly SecondLookEntry[]): string {
+  const body = entries
+    .map((entry) => {
+      const lines = entry.cells.map(
+        (c) =>
+          `- **${c.dimension}**: you gave ${c.human}, the judge gave ${c.judge}. The judge's quote: "${c.quote}"`,
+      );
+      return [
+        `### ${entry.id}`,
+        '',
+        '**Findings the recap was based on:**',
+        '',
+        '```json',
+        entry.findings,
+        '```',
+        '',
+        '**Recap:**',
+        '',
+        `> ${entry.narration.replace(/\n/g, '\n> ')}`,
+        '',
+        '**Open cells.** For each, write `judge` if the judge was right and your score was wrong, or `me` if your score stands. Put it in second-look.csv.',
+        '',
+        ...lines,
+        '',
+      ].join('\n');
+    })
+    .join('\n');
+  return [
+    '# Second look at the disagreements',
+    '',
+    'You see the judge\u2019s quote here, so this is not a blind check. Its purpose is to decide whether the judge or your score is right for each cell.',
+    '',
+    body,
+  ].join('\n');
+}
+
+/** Writes a full score file (id and the five dimensions) for a score map. */
+export function scoresCsv(scores: ReadonlyMap<string, JudgeScores>, ids: readonly string[]): string {
+  const header = ['id', ...RUBRIC.map((d) => d.id)].join(',');
+  const rows = ids.map((id) => [id, ...RUBRIC.map((d) => scores.get(id)![d.id])].join(','));
+  return [header, ...rows].join('\n') + '\n';
+}
