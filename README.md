@@ -113,7 +113,7 @@ Limits:
 - **Past rolls only:** a bet that held up describes rolls already thrown. It is not a promise about the next session. The card says so, and says that gambling can cost money.
 - **Cost on the device:** the edge table and the press variants are rebuilt when the rolls change. Each takes about 150 ms for 3000 rolls in Node, and longer on a phone.
 - **Rate limit:** 10 requests per minute per client address, held in memory like the recap's. Each request makes at most two model calls.
-- **No eval yet:** idea quality has no scored eval like the recap's. Every idea is checked by code before it is shown.
+- **Evals:** `test/eval/README.md` has an opt-in calibration run on fresh dice (free) and a live strategy-ideas eval with an Opus judge (costs money). Every idea is also checked by code before it is shown.
 
 ## Betting tab
 

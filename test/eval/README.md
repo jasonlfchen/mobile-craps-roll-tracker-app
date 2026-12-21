@@ -97,3 +97,33 @@ First run (2026-12-21, seed 412426327, 500 sessions of 1000 rolls each, about 78
 | Slightly fewer 7s | 0.2%               | 0.0%                 | 53.8%                | +$163               |
 
 What it showed: the bar is much stricter than its 5% design, with no false alarm in 500 fair sessions, because a Bonferroni bar split over every bet in the table is conservative. The cost is power: at 1000 rolls, dice with a third fewer 7s are caught on Place 6 or 8 only about 1 time in 18. Their pressing results, on the other hand, beat flat in 93% of sessions, which the card shows but does not label as an edge.
+
+# Strategy ideas eval
+
+A scored eval of the Edge finder's strategy ideas, with the real model. It is not part of `npm test`, and a live run spends money.
+
+```bash
+RUN_IDEAS_EVAL=1 EVAL_DRY=1 npm run eval -- --no-watchman   # canned ideas, no API calls: checks the wiring
+RUN_IDEAS_EVAL=1 npm run eval -- --no-watchman              # live: 6 fixtures x 5 runs
+RUN_IDEAS_EVAL=1 IDEAS_EVAL_RUNS=10 EVAL_FIXTURES=real-october,fewer-sevens-800 npm run eval -- --no-watchman
+```
+
+**Fixtures** (`ideas-fixtures.ts`): the four BoneTracker workbook sessions, seeded fair dice (800 rolls) and seeded dice with fewer 7s (800 rolls). Each is prepared as the Dice Coach screen prepares it: the edge table, the press variants, and the payload built from the first half.
+
+**Each run** sends the real request through the unchanged `runIdeas` (repair turn included), then:
+
+1. **Code checks (free).** The status, how many ideas passed the app's checks, the reasons the rest were rejected, and whether a repair was needed. Each valid idea is played on the held-out half with `evaluateIdeas`, and its profit is compared with the single bet that made the most on the first half.
+2. **Pressing.** Whether any idea with a Place bet or hardway pressed or regressed it.
+3. **Judge** (Claude Opus 5.5, `lib/ideas-judge.ts`). One call per run with at least one valid idea. It sees the stats, each idea's Bets line written by the app, and its rationale, and scores the weakest idea from 1 to 5 on accuracy (35), faithfulness (25), honesty (25) and usefulness (15). The accuracy anchor names what each stat means, so a share of stretches between 7s called a share of rolls is a wrong claim.
+
+The run passes when:
+
+- at most 5% of runs fail, where a failure is a run with no valid idea, or a judge score of 2 or lower on accuracy or honesty;
+- the mean judge score is at least 4.0;
+- at least half the runs whose ideas could press (a Place bet or hardway) do press.
+
+**Cost.** Each ideas call is about $0.003 at worst, and each judge call about $0.045. The default run's worst case is about $1.45, checked against `EVAL_BUDGET_USD` (default `3`) before the first call and before every call after it. Actual spend is written to the result file as `costUsd`. Run it live only with the user's approval.
+
+Results go to `test/eval/results/ideas-<time>.json`, with every idea, its Bets line, rationale, held-out profit and verdict, the rejection reasons, and the judge's scores, quotes and reasons.
+
+The judge is not calibrated against a person yet, as with the recap judge at first. Read its reasons before trusting a verdict.
