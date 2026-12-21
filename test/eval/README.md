@@ -70,3 +70,30 @@ Set aside about 30 to 45 minutes for the scoring.
 - **The judge is a Claude model.** It is a different tier from the generator (Haiku 5.5), but the same family. A judge from another family would remove that self-preference risk, and needs a second provider's key.
 - **The judge is not calibrated yet.** Before trusting a verdict, hand-score about 30 recaps and check agreement with the judge (the plan's target is Cohen's kappa of at least 0.6).
 - **The "is 6 due?" case** is tested through the `cold-six` fixture, because the product has no question box.
+
+# Edge finder calibration
+
+A statistical check of the Edge finder on fresh dice every run. It makes no API calls and costs nothing. It is not part of `npm test`.
+
+```bash
+RUN_EDGE_CALIBRATION=1 npm run eval -- --no-watchman                        # about 2 minutes
+RUN_EDGE_CALIBRATION=1 EDGE_CAL_SEED=412426327 npm run eval -- --no-watchman # replay a run exactly
+```
+
+Each run draws a seed from the clock and prints it. It plays `EDGE_CAL_SESSIONS` (default 500) sessions of `EDGE_CAL_ROLLS` (default 1000) rolls for each of three kinds of dice: fair, a third fewer 7s (a 7 is rethrown with chance 0.3), and slightly fewer 7s (0.1). Each session goes through `buildEdgeTable` and `buildPressVariants` at the $25 table, as in the app. The pure functions are in `test/eval/lib/edge-calibration.ts`.
+
+It reports, with 95% intervals: the share of sessions where any bet held up, the share where Place 6 or 8 held up, the share where the best first-half press beat the same bet flat on the held-out half, and the mean dollars it beat flat by. The run fails when:
+
+- on fair dice, the false-alarm rate is clearly above the 5% design (the interval's low end is above 5%);
+- on fair dice, pressing beats flat on the held-out half beyond chance (the interval of the mean gain is above $0);
+- on dice with a third fewer 7s, Place 6 or 8 holds up in under 3% of sessions (checked at the default 1000 rolls only).
+
+First run (2026-12-21, seed 412426327, 500 sessions of 1000 rolls each, about 78 ms a session):
+
+| Dice              | Any bet held up    | Place 6 or 8 held up | Best press beat flat | Mean press gain     |
+| ----------------- | ------------------ | -------------------- | -------------------- | ------------------- |
+| Fair              | 0.0% (0.0 to 0.8)  | 0.0%                 | 38.8%                | -$56 (-$105 to -$8) |
+| A third fewer 7s  | 8.4% (6.3 to 11.2) | 5.6% (3.9 to 8.0)    | 93.2%                | +$1,547             |
+| Slightly fewer 7s | 0.2%               | 0.0%                 | 53.8%                | +$163               |
+
+What it showed: the bar is much stricter than its 5% design, with no false alarm in 500 fair sessions, because a Bonferroni bar split over every bet in the table is conservative. The cost is power: at 1000 rolls, dice with a third fewer 7s are caught on Place 6 or 8 only about 1 time in 18. Their pressing results, on the other hand, beat flat in 93% of sessions, which the card shows but does not label as an edge.
