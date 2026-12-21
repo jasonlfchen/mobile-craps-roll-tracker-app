@@ -59,6 +59,6 @@ describe('evaluateIdeas', () => {
     expect(idea.firstHalf).toEqual(row.firstHalf);
     expect(idea.heldOut).toEqual(row.heldOut);
     expect(idea.verdict).toBe(row.verdict);
-    expect(idea.fairHouseEdge).toBeCloseTo(houseEdge('place6'), 2);
+    expect(idea.fairHouseEdge).toBeCloseTo(houseEdge('place6'), 12);
   });
 });

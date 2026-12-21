@@ -1,7 +1,7 @@
-import { monteCarlo, type SimRoll } from '../../bets/simulate';
+import type { SimRoll } from '../../bets/simulate';
 import { parseStrategy, type Strategy } from '../../bets/strategy';
-import { EVAL_ROLLS_PER_SESSION, EVAL_SEED, EVAL_SESSIONS } from '../chat/config';
 import { MAX_IDEAS } from './config';
+import { fairHouseEdge } from './fair-edge';
 import { evaluateHalves, judge, type EdgeTable, type EdgeVerdict, type HalfResult } from './edge-table';
 
 /** Served by the API route in src/app/api/strategy-ideas+api.ts. */
@@ -13,7 +13,7 @@ export type IdeasResult = { ok: true; ideas: ReceivedIdea[]; rejectedCount: numb
 
 /** An idea after the device has played it on both halves of the log. */
 export type EvaluatedIdea = ReceivedIdea & {
-  /** The house edge on fair dice, from seeded sessions. */
+  /** The house edge on fair dice: exact edges for each bet, weighed by their action. */
   fairHouseEdge: number;
   firstHalf: HalfResult;
   heldOut: HalfResult;
@@ -65,7 +65,7 @@ export function parseIdeasResponse(status: number, body: unknown, tableMinimum: 
 
 /**
  * Plays each idea on the first half and the held-out half, under the same bar as the edge table
- * (which already counted MAX_IDEAS ideas in it), and on fair dice for its house edge.
+ * (which already counted MAX_IDEAS ideas in it), and works out its house edge on fair dice.
  */
 export function evaluateIdeas(
   ideas: readonly ReceivedIdea[],
@@ -75,15 +75,9 @@ export function evaluateIdeas(
 ): EvaluatedIdea[] {
   return ideas.map((idea) => {
     const { firstHalf, heldOut } = evaluateHalves(idea.strategy, rolls, table.splitAt, tableMinimum);
-    const fair = monteCarlo(idea.strategy, {
-      seed: EVAL_SEED,
-      sessions: EVAL_SESSIONS,
-      rollsPerSession: EVAL_ROLLS_PER_SESSION,
-      tableMinimum,
-    });
     return {
       ...idea,
-      fairHouseEdge: fair.houseEdge,
+      fairHouseEdge: fairHouseEdge(idea.strategy, tableMinimum),
       firstHalf,
       heldOut,
       verdict: judge(firstHalf, heldOut, table.zRequired, rolls.length),
