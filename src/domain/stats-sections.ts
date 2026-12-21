@@ -6,6 +6,7 @@ export const STATS_SECTIONS = [
   // Shown as "Bet Groups". The id is stored in saved collapse state, so it is kept as-is.
   'box-numbers',
   'hard-way-numbers',
+  'dice-influence',
 ] as const;
 
 export type StatsSectionId = (typeof STATS_SECTIONS)[number];

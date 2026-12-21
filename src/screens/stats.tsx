@@ -4,6 +4,8 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BetGroupsTable, HardWayNumbersTable } from '@/components/stats/bet-tables';
+import { DiceInfluenceSection } from '@/components/stats/dice-influence';
+import { INFLUENCE_SIGNAL_P, POSSIBLE_INFLUENCE_P } from '@/domain/dice-influence';
 import { NumberDistribution } from '@/components/stats/number-distribution';
 import { probableStatusColor } from '@/components/stats/probable-colors';
 import { RunningSrrChart } from '@/components/stats/running-srr-chart';
@@ -29,7 +31,7 @@ export default function StatsScreen() {
   const { activeSessionId } = useActiveSession();
   const session = useSession(activeSessionId);
   const rollState = useSessionRolls(activeSessionId);
-  const { stats, srrSeries, numberStats, groupStats, hardWayStats } = useSessionAnalysis(
+  const { stats, srrSeries, numberStats, groupStats, hardWayStats, diceInfluence } = useSessionAnalysis(
     session.data?.diceSet ?? null,
     rollState.rolls,
   );
@@ -154,6 +156,19 @@ export default function StatsScreen() {
           }
         />
         {!isCollapsed('hard-way-numbers') && <HardWayNumbersTable stats={hardWayStats} />}
+
+        <SectionHeader
+          title="Dice Influence"
+          onToggle={() => toggle('dice-influence')}
+          collapsed={isCollapsed('dice-influence')}
+          trailing={
+            <InfoButton
+              label="Dice Influence"
+              info={`Chi-squared test on the 21 face pairs, dice 1 and dice 2 treated alike. Influence signal below p ${INFLUENCE_SIGNAL_P}, possible influence below p ${POSSIBLE_INFLUENCE_P}. It shows whether the faces are spread evenly, not what caused it.`}
+            />
+          }
+        />
+        {!isCollapsed('dice-influence') && <DiceInfluenceSection result={diceInfluence} />}
       </ScrollView>
     </SafeAreaView>
   );

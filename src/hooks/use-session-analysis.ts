@@ -5,6 +5,7 @@ import { type RollStats, computeRollStats, runningSrr } from '@/domain/stats';
 import { type NumberStat, computeNumberStats } from '@/domain/number-stats';
 import { type GroupStat, computeGroupStats } from '@/domain/group-stats';
 import { type HardWayStat, computeHardWayStats } from '@/domain/hard-way-stats';
+import { type DiceInfluence, diceInfluence } from '@/domain/dice-influence';
 import type { DiceSet } from '@/domain/dice-set';
 import type { StoredRoll } from '@/db/rolls-repo';
 import { type RollStep, type TableState, nextTableState, replayTable } from '@/domain/bets/table-state';
@@ -23,6 +24,8 @@ export type SessionAnalysis = {
   groupStats: GroupStat[];
   /** H4, H6, H8, H10, Aces and Boxcars: how often each double came up. */
   hardWayStats: HardWayStat[];
+  /** Whether the face pairs are spread evenly, with dice 1 and dice 2 treated alike. */
+  diceInfluence: DiceInfluence;
 };
 
 /** Derives every per-roll and session-level value from raw rolls. Nothing here is stored. */
@@ -43,6 +46,7 @@ export function useSessionAnalysis(diceSet: DiceSet | null, rolls: StoredRoll[] 
       numberStats: computeNumberStats(totals),
       groupStats: computeGroupStats(totals),
       hardWayStats: computeHardWayStats(analyzed.map((roll) => roll.hardWay)),
+      diceInfluence: diceInfluence(analyzed),
     };
   }, [diceSet, rolls]);
 }
