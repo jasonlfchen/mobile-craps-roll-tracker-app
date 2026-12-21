@@ -4,7 +4,7 @@ import type { SimRoll } from '../../bets/simulate';
 import type { EdgeTable } from './edge-table';
 import { REPLAY_BANKROLL } from './config';
 import { betweenSevens } from './patterns';
-import { PRESS_STYLE_TEXT, type PressReport } from './press-variants';
+import { bestPerBase, PRESS_STYLE_TEXT, type PressReport } from './press-variants';
 import { replayProfit } from './replay';
 
 /**
@@ -124,22 +124,13 @@ export function buildIdeasPayload(
     busted: replay.busted,
   }));
 
-  // Press rows are sorted by first-half profit. Keep the best style of each base bet, so one bet
-  // pressed three ways does not crowd out the others.
-  const seen = new Set<string>();
-  const presses: IdeasPress[] = [];
-  for (const row of press?.rows ?? []) {
-    if (presses.length >= MAX_PRESS_ROWS) break;
-    if (seen.has(row.baseId)) continue;
-    seen.add(row.baseId);
-    presses.push({
-      bet: row.baseLabel,
-      style: PRESS_STYLE_TEXT[row.style],
-      profit: row.firstHalf.profit,
-      busted: row.firstHalf.busted,
-      flatProfit: row.flatFirstHalf.profit,
-    });
-  }
+  const presses = bestPerBase(press?.rows ?? [], MAX_PRESS_ROWS).map((row): IdeasPress => ({
+    bet: row.baseLabel,
+    style: PRESS_STYLE_TEXT[row.style],
+    profit: row.firstHalf.profit,
+    busted: row.firstHalf.busted,
+    flatProfit: row.flatFirstHalf.profit,
+  }));
 
   const hasFaces = firstHalf.every((r) => r.faces !== undefined);
   const payload: IdeasPayload = {

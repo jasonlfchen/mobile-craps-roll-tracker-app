@@ -3,10 +3,12 @@ import type { Root } from 'test-renderer';
 
 import type { Strategy } from '@/domain/bets/strategy';
 import type { EdgeTable, HalfResult } from '@/domain/coach/edge/edge-table';
+import type { PressReport, PressRow } from '@/domain/coach/edge/press-variants';
+import type { ReplayResult } from '@/domain/coach/edge/replay';
 import type { IdeasState } from '@/hooks/use-strategy-ideas';
 import { byLabel, renderElement } from '@/testUtils';
 
-import { EdgeFinderCard, FOOTER } from './edge-finder-card';
+import { EdgeFinderCard, FOOTER, PRESS_CAPTION } from './edge-finder-card';
 
 const half = (playerEdge: number): HalfResult => ({ rolls: 200, net: 10, wagered: 100, playerEdge, z: 1 });
 const strategy: Strategy = {
@@ -43,6 +45,7 @@ function render(
     <EdgeFinderCard
       table={table}
       patternLines={['6 or 8 before the 7: 64% of stretches (fair dice: 62.5%)']}
+      press={null}
       tableMinimum={25}
       state={state}
       onRequest={() => {}}
@@ -55,7 +58,58 @@ function texts(renderer: Root): string[] {
   return renderer.container.queryAll((n) => typeof n.props.children === 'string').map((n) => n.props.children);
 }
 
+const replay = (profit: number): ReplayResult => ({ ending: 2000 + profit, profit, busted: false, bustRoll: null });
+const pressRow = (baseId: string, style: PressRow['style'], firstHalf: number): PressRow => ({
+  id: `${baseId}:${style}`,
+  baseId,
+  baseLabel: baseId === 'six-eight' ? '6 and 8' : 'Hard 8',
+  style,
+  strategy: {
+    id: baseId,
+    name: baseId,
+    description: '',
+    bets:
+      baseId === 'six-eight'
+        ? [
+            { kind: 'place', point: 6, amount: 'minimum', presses: 2, pressScope: 'group', when: 'pointOn' },
+            { kind: 'place', point: 8, amount: 'minimum', presses: 2, pressScope: 'group', when: 'pointOn' },
+          ]
+        : [{ kind: 'hardway', point: 8, amount: 'minimum', presses: 1, when: 'pointOn' }],
+  },
+  firstHalf: replay(firstHalf),
+  heldOut: replay(240),
+  flatFirstHalf: replay(100),
+  flatHeldOut: replay(95),
+});
+const press: PressReport = {
+  rolls: 400,
+  splitAt: 200,
+  rows: [pressRow('six-eight', 'full-2', 610), pressRow('six-eight', 'half-2', 500), pressRow('hard-8', 'full-1', 300)],
+};
+
 describe('EdgeFinderCard', () => {
+  test('shows the best press style of each bet with its bets, replay and the flat comparison', async () => {
+    const renderer = await render(undefined, { press });
+    const all = texts(renderer);
+    expect(all).toContain('Pressing on your rolls');
+    expect(all).toContain('6 and 8, full press ×2');
+    // One row per bet: the half press of the 6 and 8 ranked lower and is left out.
+    expect(all).not.toContain('6 and 8, half press ×2');
+    expect(all).toContain('Hard 8, full press ×1');
+    expect(all).toContain(
+      'Bets: Place 6 ($30, full press ×2 as a group, point on) · Place 8 ($30, full press ×2 as a group, point on)',
+    );
+    expect(all).toContain('On $2,000: first half ends $2,610 (+$610) · held-out half ends $2,240 (+$240)');
+    expect(all).toContain('Flat on the held-out half: +$95, so pressing added $145');
+    expect(all).toContain(PRESS_CAPTION);
+  });
+
+  test('leaves the pressing section out without a press report', async () => {
+    const all = texts(await render());
+    expect(all).not.toContain('Pressing on your rolls');
+    expect(all).not.toContain(PRESS_CAPTION);
+  });
+
   test('lists the bets with honest labels, the between-7s line and the footer', async () => {
     const renderer = await render();
     const all = texts(renderer);

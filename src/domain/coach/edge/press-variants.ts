@@ -102,6 +102,22 @@ function strategyOf(id: string, name: string, bets: StrategyBet[]): Strategy {
 }
 
 /**
+ * The best style of each base bet, in order, up to `limit`. Rows are already sorted by first-half
+ * profit, so one bet pressed three ways does not crowd out the others.
+ */
+export function bestPerBase(rows: readonly PressRow[], limit: number): PressRow[] {
+  const seen = new Set<string>();
+  const best: PressRow[] = [];
+  for (const row of rows) {
+    if (best.length >= limit) break;
+    if (seen.has(row.baseId)) continue;
+    seen.add(row.baseId);
+    best.push(row);
+  }
+  return best;
+}
+
+/**
  * Every press variant of the main Place and hardway bets, replayed on $2,000 on each half, ordered by
  * first-half profit. Null below EDGE_MIN_ROLLS, as for the edge table.
  */

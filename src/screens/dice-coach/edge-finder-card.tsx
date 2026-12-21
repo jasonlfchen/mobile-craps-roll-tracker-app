@@ -4,16 +4,20 @@ import { SurfaceCard } from '@/components/ui/surface-card';
 import { describeBets } from '@/domain/bets/describe-bets';
 import type { EdgeTable } from '@/domain/coach/edge/edge-table';
 import { mostProfitableId } from '@/domain/coach/edge/ideas-client';
+import { bestPerBase, type PressReport } from '@/domain/coach/edge/press-variants';
 import type { IdeasState } from '@/hooks/use-strategy-ideas';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 
-import { replayLine, shownRows } from './edge-format';
+import { replayLine, SHOWN_PRESSES, shownRows } from './edge-format';
 import { IdeaRow } from './idea-row';
+import { PressRow } from './press-row';
 
 type EdgeFinderCardProps = {
   table: EdgeTable;
   /** Lines about numbers between 7s, from betweenSevensLines. */
   patternLines: string[];
+  /** Press variants of the main bets, or null below the roll minimum. */
+  press: PressReport | null;
   tableMinimum: number;
   state: IdeasState;
   onRequest: () => void;
@@ -24,7 +28,7 @@ type EdgeFinderCardProps = {
  * ideas on request. Every verdict comes from the held-out half of the log, never the half that
  * suggested it.
  */
-export function EdgeFinderCard({ table, patternLines, tableMinimum, state, onRequest }: EdgeFinderCardProps) {
+export function EdgeFinderCard({ table, patternLines, press, tableMinimum, state, onRequest }: EdgeFinderCardProps) {
   if (table.status !== 'ok') {
     return (
       <SurfaceCard style={styles.card}>
@@ -41,6 +45,7 @@ export function EdgeFinderCard({ table, patternLines, tableMinimum, state, onReq
   const rows = shownRows(table.rows);
   const anyHeld = table.rows.some((r) => r.verdict === 'held-up');
   const bestId = state.status === 'ready' ? mostProfitableId(state.ideas) : null;
+  const pressRows = press ? bestPerBase(press.rows, SHOWN_PRESSES) : [];
 
   return (
     <SurfaceCard style={styles.card}>
@@ -70,6 +75,12 @@ export function EdgeFinderCard({ table, patternLines, tableMinimum, state, onReq
           {line}
         </Text>
       ))}
+
+      {pressRows.length > 0 ? <Text style={styles.subheading}>Pressing on your rolls</Text> : null}
+      {pressRows.map((row) => (
+        <PressRow key={row.id} row={row} tableMinimum={tableMinimum} />
+      ))}
+      {pressRows.length > 0 ? <Text style={styles.caption}>{PRESS_CAPTION}</Text> : null}
 
       <Text style={styles.subheading}>Strategy ideas</Text>
       {state.status === 'ready' && state.ideas.length === 0 ? (
@@ -122,6 +133,10 @@ export function EdgeFinderCard({ table, patternLines, tableMinimum, state, onReq
     </SurfaceCard>
   );
 }
+
+export const PRESS_CAPTION =
+  'Each bet shows its best press style on your first half, checked on the held-out half. ' +
+  'Pressing changes how much you bet, not the house edge.';
 
 export const FOOTER =
   'Results describe past rolls and cannot promise future ones. Ideas are written by a model and tested by the app. ' +

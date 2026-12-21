@@ -1,6 +1,7 @@
 import type { EdgeRow, EdgeVerdict, HalfResult } from '@/domain/coach/edge/edge-table';
 import { REPLAY_BANKROLL } from '@/domain/coach/edge/config';
 import type { PatternReport } from '@/domain/coach/edge/patterns';
+import type { PressRow } from '@/domain/coach/edge/press-variants';
 import type { ReplayBoth, ReplayResult } from '@/domain/coach/edge/replay';
 
 /** How many bets the card lists. Any that held up come first. */
@@ -81,4 +82,30 @@ export function replayLine(replay: ReplayBoth, tableMinimum: number): string {
     `On ${dollars(REPLAY_BANKROLL)} at a ${dollars(tableMinimum)} table: ` +
     `${replayPart('whole session', replay.whole)} · ${replayPart('held-out half', replay.heldOut)}`
   );
+}
+
+/** How many pressed bets the card lists: the best style of each. */
+export const SHOWN_PRESSES = 5;
+
+/**
+ * A pressed bet on both halves from REPLAY_BANKROLL, such as
+ * "On $2,000: first half ends $2,610 (+$610) · held-out half ends $2,240 (+$240)".
+ */
+export function pressLine(row: PressRow): string {
+  return (
+    `On ${dollars(REPLAY_BANKROLL)}: ${replayPart('first half', row.firstHalf)} · ` +
+    `${replayPart('held-out half', row.heldOut)}`
+  );
+}
+
+/** The same bet flat on the held-out half, and what pressing added or cost there. */
+export function flatComparisonLine(row: PressRow): string {
+  const difference = row.heldOut.profit - row.flatHeldOut.profit;
+  const effect =
+    difference > 0
+      ? `pressing added ${dollars(difference)}`
+      : difference < 0
+        ? `pressing cost ${dollars(difference)}`
+        : 'pressing made no difference';
+  return `Flat on the held-out half: ${signedDollars(row.flatHeldOut.profit)}, so ${effect}`;
 }

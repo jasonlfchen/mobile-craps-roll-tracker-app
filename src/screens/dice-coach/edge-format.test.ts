@@ -1,9 +1,13 @@
 import type { EdgeRow, HalfResult } from '@/domain/coach/edge/edge-table';
 import { betweenSevens } from '@/domain/coach/edge/patterns';
+import type { PressRow } from '@/domain/coach/edge/press-variants';
+import type { ReplayResult } from '@/domain/coach/edge/replay';
 
 import {
   betweenSevensLines,
   dollars,
+  flatComparisonLine,
+  pressLine,
   replayLine,
   resultLine,
   shownRows,
@@ -79,5 +83,39 @@ describe('edge-format', () => {
     expect(replayLine({ whole: ok, heldOut: { ending: 0, profit: -2000, busted: true, bustRoll: 212 } }, 25)).toBe(
       'On $2,000 at a $25 table: whole session ends $2,340 (+$340) · held-out half busted on roll 212 (-$2,000)',
     );
+  });
+});
+
+describe('press lines', () => {
+  const result = (profit: number): ReplayResult => ({
+    ending: 2000 + profit,
+    profit,
+    busted: false,
+    bustRoll: null,
+  });
+  const row = (heldOut: number, flatHeldOut: number): PressRow => ({
+    id: 'place-6:half-2',
+    baseId: 'place-6',
+    baseLabel: 'Place 6',
+    style: 'half-2',
+    strategy: { id: 'p', name: 'p', description: '', bets: [] },
+    firstHalf: result(610),
+    heldOut: result(heldOut),
+    flatFirstHalf: result(300),
+    flatHeldOut: result(flatHeldOut),
+  });
+
+  test('pressLine gives where $2,000 ended on each half', () => {
+    expect(pressLine(row(240, 95))).toBe(
+      'On $2,000: first half ends $2,610 (+$610) · held-out half ends $2,240 (+$240)',
+    );
+    const busted = { ...row(0, 0), heldOut: { ending: 0, profit: -2000, busted: true, bustRoll: 90 } };
+    expect(pressLine(busted)).toContain('held-out half busted on roll 90 (-$2,000)');
+  });
+
+  test('flatComparisonLine says what pressing added or cost against flat on the held-out half', () => {
+    expect(flatComparisonLine(row(240, 95))).toBe('Flat on the held-out half: +$95, so pressing added $145');
+    expect(flatComparisonLine(row(-180, -100))).toBe('Flat on the held-out half: -$100, so pressing cost $80');
+    expect(flatComparisonLine(row(50, 50))).toBe('Flat on the held-out half: +$50, so pressing made no difference');
   });
 });

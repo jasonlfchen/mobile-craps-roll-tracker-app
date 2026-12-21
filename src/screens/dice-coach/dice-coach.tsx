@@ -113,6 +113,7 @@ export default function DiceCoachScreen() {
         <EdgeFinderCard
           table={edgeTable}
           patternLines={patternLines}
+          press={pressReport}
           tableMinimum={EDGE_TABLE_MINIMUM}
           state={ideas.state}
           onRequest={() => {
