@@ -11,17 +11,10 @@ import { mkdirSync, writeFileSync } from 'fs';
 import path from 'path';
 
 import { RECAP_EFFORT, RECAP_MAX_TOKENS, RECAP_MODEL, RECAP_THINKING } from '@/domain/coach/config';
-import { runGates, type GateFailure } from '@/domain/coach/eval-gates';
-import { buildJudgePrompt, parseJudgeReply, type JudgeReply } from '@/domain/coach/eval-judge';
-import {
-  Budget,
-  BudgetExceeded,
-  callUsdAtMost,
-  costUsd,
-  MAX_NARRATION_CHARS,
-  type Usage,
-} from '@/domain/coach/eval-cost';
-import { isWrongClaim, runScore, verdict, type RunRecord } from '@/domain/coach/eval-scoring';
+import { runGates, type GateFailure } from './lib/eval-gates';
+import { buildJudgePrompt, parseJudgeReply, type JudgeReply } from './lib/eval-judge';
+import { Budget, BudgetExceeded, callUsdAtMost, costUsd, MAX_NARRATION_CHARS, type Usage } from './lib/eval-cost';
+import { isWrongClaim, runScore, verdict, type RunRecord } from './lib/eval-scoring';
 
 import { FIXTURES, type EvalFixture } from './fixtures';
 

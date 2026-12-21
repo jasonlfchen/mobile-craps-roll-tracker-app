@@ -1,5 +1,5 @@
-import type { Face } from '../dice';
-import type { RollInput } from './findings';
+import type { Face } from '@/domain/dice';
+import type { RollInput } from '@/domain/coach/findings';
 
 /**
  * The recap's input for one recorded session: each roll's total, and the total again for a double

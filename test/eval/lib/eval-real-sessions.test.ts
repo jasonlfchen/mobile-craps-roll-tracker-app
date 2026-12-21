@@ -1,6 +1,6 @@
 import { AUGUST_2025, JULY_2025, OCTOBER_2025, SEPTEMBER_2025 } from '@/domain/__fixtures__/bonetracker-sessions';
 
-import { findNotableRolls } from './findings';
+import { findNotableRolls } from '@/domain/coach/findings';
 import { rollInputsFromRolls } from './eval-real-sessions';
 
 describe('rollInputsFromRolls', () => {

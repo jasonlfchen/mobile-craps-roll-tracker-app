@@ -32,9 +32,9 @@ import {
   pickSample,
   SAMPLE_QUOTA,
   type SavedRun,
-} from '@/domain/coach/eval-calibration';
-import { HUMAN_PASS_AT } from '@/domain/coach/eval-calibration';
-import { RUBRIC, type JudgeScores } from '@/domain/coach/eval-scoring';
+} from './lib/eval-calibration';
+import { HUMAN_PASS_AT } from './lib/eval-calibration';
+import { RUBRIC, type JudgeScores } from './lib/eval-scoring';
 
 import { FIXTURES } from './fixtures';
 

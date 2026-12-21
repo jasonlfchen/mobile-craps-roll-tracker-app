@@ -2,7 +2,7 @@
  * Judge calibration: checks the Claude judge's scores against a person's on the same recaps.
  * Pure functions only. The runner in test/eval/ reads and writes the files.
  */
-import { mulberry32 } from '../bets/random';
+import { mulberry32 } from '@/domain/bets/random';
 
 import { ANCHORS } from './eval-judge';
 import { RUBRIC, weightedScore, type JudgeScores, type RubricId } from './eval-scoring';

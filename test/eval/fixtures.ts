@@ -7,7 +7,7 @@ import {
 } from '@/domain/__fixtures__/bonetracker-sessions';
 import { waysToRoll } from '@/domain/number-stats';
 import { findNotableRolls, type CoachReport, type RollInput } from '@/domain/coach/findings';
-import { rollInputsFromRolls } from '@/domain/coach/eval-real-sessions';
+import { rollInputsFromRolls } from './lib/eval-real-sessions';
 import { buildFindingsMessage, buildSystemPrompt } from '@/domain/coach/prompt';
 
 export type EvalFixture = {

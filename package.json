@@ -61,7 +61,7 @@
     },
     "testPathIgnorePatterns": [
       "/node_modules/",
-      "<rootDir>/test/"
+      "<rootDir>/test/(?!eval/lib/)"
     ]
   }
 }

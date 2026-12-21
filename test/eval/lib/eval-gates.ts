@@ -1,4 +1,4 @@
-import { BANNED_PHRASES, MAX_SENTENCES } from './prompt';
+import { BANNED_PHRASES, MAX_SENTENCES } from '@/domain/coach/prompt';
 
 /**
  * Layer 1 checks: deterministic rules a recap must pass before it is scored. A failed gate scores 0.

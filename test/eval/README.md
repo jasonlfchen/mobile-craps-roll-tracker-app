@@ -6,13 +6,13 @@ A scored eval for the recap that `/api/dice-coach` writes. It is not part of `np
 
 Each fixture (five in `fixtures.ts`) is run `EVAL_RUNS` times through the same call the route makes.
 
-1. **Layer 1 gates** (deterministic, from `src/domain/coach/eval-gates.ts`). A failure scores 0:
+1. **Layer 1 gates** (deterministic, from `test/eval/lib/eval-gates.ts`). A failure scores 0:
    - empty narration
    - a banned phrase such as "due" or "guaranteed"
    - more sentences than the prompt allows
    - markdown
    - a number that appears in neither the prompt nor the findings
-2. **Layer 2 judge** (Claude Opus 5.5). It scores five dimensions from 1 to 5 with the anchors in `eval-judge.ts`. Weights are in `eval-scoring.ts`: accuracy 30, honesty 25, usefulness 20, clarity 15, framing 10.
+2. **Layer 2 judge** (Claude Opus 5.5). It scores five dimensions from 1 to 5 with the anchors in `test/eval/lib/eval-judge.ts`. Weights are in `test/eval/lib/eval-scoring.ts`: accuracy 30, honesty 25, usefulness 20, clarity 15, framing 10.
 
 The verdict passes when all three hold across all runs:
 
@@ -33,7 +33,7 @@ RUN_EVAL=1 EVAL_FIXTURES=real-july,real-august npm run eval  # only the named fi
 
 A live run makes `fixtures x EVAL_RUNS` recap calls plus one judge call per run that clears the gates. Results go to `test/eval/results/` (gitignored), with every narration, its gate failures, the judge's scores, its quotes and its reasons.
 
-**Spend cap.** `EVAL_BUDGET_USD` (default `3`) caps a live run. Before the first call the run prints its worst case, and it refuses to start if that is over the cap. Each call is then checked against what is left, so a run stops early rather than overspending, and keeps its partial results. Measured spend is written to the result file as `costUsd`. Raising the cap is a choice to make with the user, not a default. Prices are in `src/domain/coach/eval-cost.ts`.
+**Spend cap.** `EVAL_BUDGET_USD` (default `3`) caps a live run. Before the first call the run prints its worst case, and it refuses to start if that is over the cap. Each call is then checked against what is left, so a run stops early rather than overspending, and keeps its partial results. Measured spend is written to the result file as `costUsd`. Raising the cap is a choice to make with the user, not a default. Prices are in `test/eval/lib/eval-cost.ts`.
 
 Set the key in the shell for the run. Do not put it in a file that gets committed.
 
