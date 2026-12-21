@@ -7,6 +7,8 @@ import { resultLine, VERDICT_LABELS } from './edge-format';
 
 type IdeaRowProps = {
   title: string;
+  /** What the strategy actually bets, written by the app from the bets themselves. Only ideas have one. */
+  bets?: string;
   /** The model's one-sentence reason. Only ideas have one. */
   rationale?: string;
   fairHouseEdge: number;
@@ -16,7 +18,7 @@ type IdeaRowProps = {
 };
 
 /** One bet or idea: its name, its verdict, and the numbers behind the verdict. */
-export function IdeaRow({ title, rationale, fairHouseEdge, firstHalf, heldOut, verdict }: IdeaRowProps) {
+export function IdeaRow({ title, bets, rationale, fairHouseEdge, firstHalf, heldOut, verdict }: IdeaRowProps) {
   const held = verdict === 'held-up';
   const label = VERDICT_LABELS[verdict];
   return (
@@ -25,6 +27,7 @@ export function IdeaRow({ title, rationale, fairHouseEdge, firstHalf, heldOut, v
         <Text style={styles.title}>{title}</Text>
         <Text style={[styles.badge, held ? styles.badgeHeld : styles.badgePlain]}>{label}</Text>
       </View>
+      {bets ? <Text style={styles.bets}>{`Bets: ${bets}`}</Text> : null}
       {rationale ? <Text style={styles.rationale}>{rationale}</Text> : null}
       <Text style={styles.numbers}>{resultLine(fairHouseEdge, firstHalf, heldOut)}</Text>
     </View>
@@ -63,6 +66,10 @@ const styles = StyleSheet.create({
   badgePlain: {
     backgroundColor: colors.surfaceRaised,
     color: colors.textMuted,
+  },
+  bets: {
+    ...typography.caption,
+    color: colors.lavender,
   },
   rationale: {
     ...typography.body,

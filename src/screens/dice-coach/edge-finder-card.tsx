@@ -1,6 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
 import { SurfaceCard } from '@/components/ui/surface-card';
+import { describeBets } from '@/domain/bets/describe-bets';
 import type { EdgeTable } from '@/domain/coach/edge/edge-table';
 import type { IdeasState } from '@/hooks/use-strategy-ideas';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
@@ -77,6 +78,7 @@ export function EdgeFinderCard({ table, patternLines, tableMinimum, state, onReq
             <IdeaRow
               key={idea.strategy.id}
               title={idea.strategy.name}
+              bets={describeBets(idea.strategy, tableMinimum)}
               rationale={idea.rationale}
               fairHouseEdge={idea.fairHouseEdge}
               firstHalf={idea.firstHalf}

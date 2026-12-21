@@ -1,6 +1,7 @@
 import { act } from 'react';
 import type { Root } from 'test-renderer';
 
+import type { Strategy } from '@/domain/bets/strategy';
 import type { EdgeTable, HalfResult } from '@/domain/coach/edge/edge-table';
 import type { IdeasState } from '@/hooks/use-strategy-ideas';
 import { byLabel, renderElement } from '@/testUtils';
@@ -8,7 +9,12 @@ import { byLabel, renderElement } from '@/testUtils';
 import { EdgeFinderCard, FOOTER } from './edge-finder-card';
 
 const half = (playerEdge: number): HalfResult => ({ rolls: 200, net: 10, wagered: 100, playerEdge, z: 1 });
-const strategy = { id: 'p6', name: 'Place 6', description: 'd', bets: [] };
+const strategy: Strategy = {
+  id: 'p6',
+  name: 'Place 6',
+  description: 'd',
+  bets: [{ kind: 'place', point: 6, amount: 'minimum' }],
+};
 
 const table: EdgeTable = {
   status: 'ok',
@@ -100,6 +106,8 @@ describe('EdgeFinderCard', () => {
     const all = texts(renderer);
     expect(all).toContain('Point-on Place 6 and 8');
     expect(all).toContain('Your rolls showed fewer 7s.');
+    // Written from the bets, not from the name the model gave.
+    expect(all).toContain('Bets: Place 6 ($18)');
     expect(all).toContain('Held up');
     expect(all).toContain("1 more failed the app's checks and are not shown.");
     expect(
