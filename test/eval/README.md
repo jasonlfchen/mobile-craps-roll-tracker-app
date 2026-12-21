@@ -127,3 +127,27 @@ The run passes when:
 Results go to `test/eval/results/ideas-<time>.json`, with every idea, its Bets line, rationale, held-out profit and verdict, the rejection reasons, and the judge's scores, quotes and reasons.
 
 The judge is not calibrated against a person yet, as with the recap judge at first. Read its reasons before trusting a verdict.
+
+## Results so far
+
+Three live runs on 2026-12-21, each 6 fixtures × 10 runs with a $5 cap. Each fix went in between runs.
+
+| Run                                                             | Failed runs (bar: 3) | Mean score | Accuracy | Faithfulness | Repairs | Pressed | Cost  |
+| --------------------------------------------------------------- | -------------------- | ---------- | -------- | ------------ | ------- | ------- | ----- |
+| 1. First run                                                    | 12                   | 4.09       | 3.68     | 3.63         | 46      | 93%     | $2.19 |
+| 2. Units named, press bets sent, press claims checked           | 11                   | 4.26       | 3.92     | 4.00         | 8       | 100%    | $2.48 |
+| 3. Each total of a pair sent, edge sides and rankings explained | 4                    | 4.45       | 4.33     | 4.10         | 1       | 100%    | $2.47 |
+
+All three fail the 5% bar. Honesty scored 5 in every run of the third. No idea held up on the held-out half in any run, as the calibration run predicts at these log lengths.
+
+What the fixes removed:
+
+- **Run 1:** a share of stretches between 7s called a share of rolls. Fixed by putting the units in the field names.
+- **Run 1:** rationales that cited a regression result for bets that did not regress (8 runs). Fixed by sending each press entry's bets and checking cited press results in code.
+- **Run 2:** a "4 or 10" figure quoted as the 4 alone (6 runs). Sending each total of a pair cut this to 2.
+
+What still fails in run 3:
+
+- **2 runs:** a "4 or 10" figure quoted as the 4 alone.
+- **1 run:** an easy-10 figure given as Place 10's stat.
+- **1 run:** a house edge compared with a player edge as if both were the player's.
