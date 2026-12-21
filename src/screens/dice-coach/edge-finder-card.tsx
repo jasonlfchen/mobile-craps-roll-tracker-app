@@ -3,10 +3,11 @@ import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 import { SurfaceCard } from '@/components/ui/surface-card';
 import { describeBets } from '@/domain/bets/describe-bets';
 import type { EdgeTable } from '@/domain/coach/edge/edge-table';
+import { mostProfitableId } from '@/domain/coach/edge/ideas-client';
 import type { IdeasState } from '@/hooks/use-strategy-ideas';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 
-import { shownRows } from './edge-format';
+import { replayLine, shownRows } from './edge-format';
 import { IdeaRow } from './idea-row';
 
 type EdgeFinderCardProps = {
@@ -39,6 +40,7 @@ export function EdgeFinderCard({ table, patternLines, tableMinimum, state, onReq
   const loading = state.status === 'loading';
   const rows = shownRows(table.rows);
   const anyHeld = table.rows.some((r) => r.verdict === 'held-up');
+  const bestId = state.status === 'ready' ? mostProfitableId(state.ideas) : null;
 
   return (
     <SurfaceCard style={styles.card}>
@@ -80,6 +82,8 @@ export function EdgeFinderCard({ table, patternLines, tableMinimum, state, onReq
               title={idea.strategy.name}
               bets={describeBets(idea.strategy, tableMinimum)}
               rationale={idea.rationale}
+              replay={replayLine(idea.replay, tableMinimum)}
+              mostProfit={idea.strategy.id === bestId}
               fairHouseEdge={idea.fairHouseEdge}
               firstHalf={idea.firstHalf}
               heldOut={idea.heldOut}
@@ -87,6 +91,9 @@ export function EdgeFinderCard({ table, patternLines, tableMinimum, state, onReq
             />
           ))
         : null}
+      {state.status === 'ready' && state.ideas.length > 1 ? (
+        <Text style={styles.caption}>Ideas are ordered by profit on the held-out rolls.</Text>
+      ) : null}
       {state.status === 'ready' && state.rejectedCount > 0 ? (
         <Text style={styles.caption}>{`${state.rejectedCount} more failed the app's checks and are not shown.`}</Text>
       ) : null}

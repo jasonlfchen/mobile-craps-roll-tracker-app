@@ -1,5 +1,7 @@
 import type { EdgeRow, EdgeVerdict, HalfResult } from '@/domain/coach/edge/edge-table';
+import { REPLAY_BANKROLL } from '@/domain/coach/edge/config';
 import type { PatternReport } from '@/domain/coach/edge/patterns';
+import type { ReplayBoth, ReplayResult } from '@/domain/coach/edge/replay';
 
 /** How many bets the card lists. Any that held up come first. */
 export const SHOWN_BETS = 5;
@@ -53,4 +55,30 @@ export function betweenSevensLines(report: PatternReport): string[] {
         `${capitalize(s.label)} before the 7: ${pct(s.shareWithAny)} of stretches (fair dice: ${pct(s.fairShareWithAny)}), ` +
         `${s.meanPerStretch.toFixed(2)} per stretch (fair: ${s.fairMeanPerStretch.toFixed(2)})`,
     );
+}
+
+/** Whole dollars with thousands separators, such as $2,340. */
+export function dollars(amount: number): string {
+  return `$${Math.abs(Math.round(amount))
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
+}
+
+/** A signed dollar amount, such as +$340 or -$1,200. */
+export const signedDollars = (amount: number) => `${amount > 0 ? '+' : amount < 0 ? '-' : ''}${dollars(amount)}`;
+
+const replayPart = (name: string, result: ReplayResult) =>
+  result.busted
+    ? `${name} busted on roll ${result.bustRoll} (${signedDollars(result.profit)})`
+    : `${name} ends ${dollars(result.ending)} (${signedDollars(result.profit)})`;
+
+/**
+ * Where a REPLAY_BANKROLL bankroll ended on the whole session and on the held-out half, such as
+ * "On $2,000 at a $25 table: whole session ends $2,340 (+$340) · held-out half ends $2,120 (+$120)".
+ */
+export function replayLine(replay: ReplayBoth, tableMinimum: number): string {
+  return (
+    `On ${dollars(REPLAY_BANKROLL)} at a ${dollars(tableMinimum)} table: ` +
+    `${replayPart('whole session', replay.whole)} · ${replayPart('held-out half', replay.heldOut)}`
+  );
 }

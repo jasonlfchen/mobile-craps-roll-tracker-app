@@ -11,6 +11,10 @@ type IdeaRowProps = {
   bets?: string;
   /** The model's one-sentence reason. Only ideas have one. */
   rationale?: string;
+  /** The bankroll replay, already worded. Only ideas have one. */
+  replay?: string;
+  /** True for the idea that made the most on the held-out rolls. */
+  mostProfit?: boolean;
   fairHouseEdge: number;
   firstHalf: HalfResult;
   heldOut: HalfResult;
@@ -18,17 +22,31 @@ type IdeaRowProps = {
 };
 
 /** One bet or idea: its name, its verdict, and the numbers behind the verdict. */
-export function IdeaRow({ title, bets, rationale, fairHouseEdge, firstHalf, heldOut, verdict }: IdeaRowProps) {
+export function IdeaRow({
+  title,
+  bets,
+  rationale,
+  replay,
+  mostProfit,
+  fairHouseEdge,
+  firstHalf,
+  heldOut,
+  verdict,
+}: IdeaRowProps) {
   const held = verdict === 'held-up';
   const label = VERDICT_LABELS[verdict];
   return (
-    <View style={styles.row} accessible accessibilityLabel={`${title}: ${label}`}>
+    <View style={styles.row} accessible accessibilityLabel={`${title}: ${label}${mostProfit ? ', most profit' : ''}`}>
       <View style={styles.header}>
         <Text style={styles.title}>{title}</Text>
-        <Text style={[styles.badge, held ? styles.badgeHeld : styles.badgePlain]}>{label}</Text>
+        <View style={styles.badges}>
+          {mostProfit ? <Text style={[styles.badge, styles.badgeProfit]}>Most profit</Text> : null}
+          <Text style={[styles.badge, held ? styles.badgeHeld : styles.badgePlain]}>{label}</Text>
+        </View>
       </View>
       {bets ? <Text style={styles.bets}>{`Bets: ${bets}`}</Text> : null}
       {rationale ? <Text style={styles.rationale}>{rationale}</Text> : null}
+      {replay ? <Text style={styles.replay}>{replay}</Text> : null}
       <Text style={styles.numbers}>{resultLine(fairHouseEdge, firstHalf, heldOut)}</Text>
     </View>
   );
@@ -58,6 +76,18 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: radius.pill,
     overflow: 'hidden',
+  },
+  badges: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  badgeProfit: {
+    backgroundColor: colors.peach,
+    color: colors.textOnAccent,
+  },
+  replay: {
+    ...typography.body,
+    color: colors.text,
   },
   badgeHeld: {
     backgroundColor: colors.success,

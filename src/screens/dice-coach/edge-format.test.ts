@@ -1,7 +1,16 @@
 import type { EdgeRow, HalfResult } from '@/domain/coach/edge/edge-table';
 import { betweenSevens } from '@/domain/coach/edge/patterns';
 
-import { betweenSevensLines, resultLine, shownRows, signedPct, SHOWN_BETS } from './edge-format';
+import {
+  betweenSevensLines,
+  dollars,
+  replayLine,
+  resultLine,
+  shownRows,
+  signedDollars,
+  signedPct,
+  SHOWN_BETS,
+} from './edge-format';
 
 const half = (playerEdge: number | null): HalfResult => ({ rolls: 200, net: 0, wagered: 100, playerEdge, z: null });
 const row = (id: string, verdict: EdgeRow['verdict']) =>
@@ -52,5 +61,23 @@ describe('edge-format', () => {
 
   test('betweenSevensLines is empty before the first 7', () => {
     expect(betweenSevensLines(betweenSevens([{ total: 6, double: false }]))).toEqual([]);
+  });
+
+  test('dollars and signed dollars', () => {
+    expect(dollars(2340)).toBe('$2,340');
+    expect(dollars(1234567)).toBe('$1,234,567');
+    expect(signedDollars(340)).toBe('+$340');
+    expect(signedDollars(-1200)).toBe('-$1,200');
+    expect(signedDollars(0)).toBe('$0');
+  });
+
+  test('replayLine gives the ending balance and profit for both replays', () => {
+    const ok = { ending: 2340, profit: 340, busted: false, bustRoll: null };
+    expect(replayLine({ whole: ok, heldOut: { ending: 2120, profit: 120, busted: false, bustRoll: null } }, 25)).toBe(
+      'On $2,000 at a $25 table: whole session ends $2,340 (+$340) · held-out half ends $2,120 (+$120)',
+    );
+    expect(replayLine({ whole: ok, heldOut: { ending: 0, profit: -2000, busted: true, bustRoll: 212 } }, 25)).toBe(
+      'On $2,000 at a $25 table: whole session ends $2,340 (+$340) · held-out half busted on roll 212 (-$2,000)',
+    );
   });
 });

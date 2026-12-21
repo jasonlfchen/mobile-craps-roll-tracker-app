@@ -43,7 +43,7 @@ function render(
     <EdgeFinderCard
       table={table}
       patternLines={['6 or 8 before the 7: 64% of stretches (fair dice: 62.5%)']}
-      tableMinimum={15}
+      tableMinimum={25}
       state={state}
       onRequest={() => {}}
       {...overrides}
@@ -111,11 +111,17 @@ describe('EdgeFinderCard', () => {
     expect(all).toContain('Point-on Place 6 and 8');
     expect(all).toContain('Your rolls showed fewer 7s.');
     // Written from the bets, not from the name the model gave.
-    expect(all).toContain('Bets: Place 6 ($18)');
+    expect(all).toContain('Bets: Place 6 ($30)');
+    expect(all).toContain(
+      'On $2,000 at a $25 table: whole session ends $2,340 (+$340) · held-out half ends $2,120 (+$120)',
+    );
+    // The only idea made money on the held-out rolls, so it is the most profitable.
+    expect(all).toContain('Most profit');
     expect(all).toContain('Held up');
     expect(all).toContain("1 more failed the app's checks and are not shown.");
     expect(
-      renderer.container.queryAll((n) => n.props.accessibilityLabel === 'Point-on Place 6 and 8: Held up').length,
+      renderer.container.queryAll((n) => n.props.accessibilityLabel === 'Point-on Place 6 and 8: Held up, most profit')
+        .length,
     ).toBeGreaterThan(0);
   });
 
