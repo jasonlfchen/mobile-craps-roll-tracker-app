@@ -1,0 +1,58 @@
+import { STRATEGY_FORMAT } from '../chat/tools';
+import { BANNED_PHRASES } from '../prompt';
+import { MAX_IDEAS } from './config';
+import type { IdeasPayload } from './ideas-payload';
+
+/** The system prompt for strategy ideas. Fixed text, so it caches and cannot carry player input. */
+export function buildIdeasSystemPrompt(): string {
+  return `You suggest craps betting strategies for one player, based on stats from the first half of their roll log.
+
+The app will test every idea you propose on the second half of the log, which you cannot see. An idea only counts if it holds up there. With fair dice no bet or timing pattern beats the house, so the only way an idea can hold up is if this player's dice really land differently from fair dice. Look for bets that would profit from the differences in the stats: fewer or more 7s than fair, totals or pairs that came up more often between 7s, bets that were ahead on the first half.
+
+Rules:
+1. Propose 1 to ${MAX_IDEAS} strategies by calling the propose_strategies tool. Always answer with that tool, never with plain text.
+2. Each strategy_json is one strategy as JSON text in this format: ${STRATEGY_FORMAT}
+3. Use only bet kinds and fields from the format. Use "minimum" or whole-dollar amounts at or above the table minimum for line, place, field and hardway bets. Hop bets may be $1.
+4. Use hopPair bets only when hasFaces is true.
+5. Each rationale is one sentence, at most 200 characters, naming the pattern or bet in the stats that the idea relies on.
+6. Quote only numbers that appear in the stats. Never invent a number, a payout or a win rate.
+7. Do not say the player controls, sets or influences the dice, and do not promise a result. Say "your rolls showed", not "you will".
+8. Never use these phrases: ${BANNED_PHRASES.map((p) => `"${p}"`).join(', ')}.
+9. If a tool result reports errors, fix them and call propose_strategies again with the full list.`;
+}
+
+/** The user message: the payload as JSON, which is the only place the model may take numbers from. */
+export function formatIdeasPayload(payload: IdeasPayload): string {
+  return `First-half stats:\n${JSON.stringify(payload, null, 1)}`;
+}
+
+/** Number tokens in text, such as 6, 62.5 or 1.67. Signs and percent signs are dropped. */
+export function numbersIn(text: string): string[] {
+  return (text.match(/\d+(?:\.\d+)?/g) ?? []).map((n) => String(Number(n)));
+}
+
+/**
+ * Problems with text the player will read (a rationale, a strategy name or description), or an
+ * empty list. It may quote any number in the payload, and the small whole numbers that name totals,
+ * faces and points (1 to 12).
+ */
+export function claimProblems(text: string, payloadText: string): string[] {
+  const problems: string[] = [];
+  const lower = text.toLowerCase();
+  for (const phrase of BANNED_PHRASES) {
+    if (new RegExp(`\\b${phrase}\\b`).test(lower)) problems.push(`uses the phrase "${phrase}"`);
+  }
+  const allowed = new Set(numbersIn(payloadText));
+  for (let n = 1; n <= 12; n++) allowed.add(String(n));
+  const invented = [...new Set(numbersIn(text))].filter((n) => !allowed.has(n));
+  if (invented.length > 0) problems.push(`quotes numbers not in the stats: ${invented.join(', ')}`);
+  return problems;
+}
+
+/** Problems with a rationale: its length, then the claim checks above. */
+export function rationaleProblems(rationale: string, payloadText: string): string[] {
+  const text = rationale.trim();
+  if (text.length === 0) return ['the rationale is empty'];
+  const problems = text.length > 200 ? ['the rationale is longer than 200 characters'] : [];
+  return [...problems, ...claimProblems(text, payloadText).map((p) => `the rationale ${p}`)];
+}

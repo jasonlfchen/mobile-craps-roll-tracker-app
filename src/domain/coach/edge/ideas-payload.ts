@@ -1,0 +1,169 @@
+import type { Face } from '../../dice';
+import { diceInfluence } from '../../dice-influence';
+import type { SimRoll } from '../../bets/simulate';
+import type { EdgeTable } from './edge-table';
+import { betweenSevens } from './patterns';
+
+/**
+ * What the ideas model sees: stats from the first half of the log only. The held-out half, the
+ * verdicts and the raw rolls never leave the device, so the model cannot fit its ideas to the rolls
+ * they will be checked on.
+ */
+export type IdeasPayload = {
+  /** Rolls in the first half. */
+  rolls: number;
+  tableMinimum: number;
+  /** Whether every roll has dice faces, so exact-pair hops can be checked. */
+  hasFaces: boolean;
+  seven: { rate: number; fairRate: number; z: number | null };
+  patterns: IdeasPattern[];
+  bets: IdeasBet[];
+  /** The face-pair spread test on the first half. Left out when it reads as random or faces are unknown. */
+  dice?: { p: number; label: 'influence' | 'possible' };
+};
+
+export type IdeasPattern = {
+  label: string;
+  perStretch: number;
+  fairPerStretch: number;
+  sharePct: number;
+  fairSharePct: number;
+  z: number | null;
+};
+
+export type IdeasBet = {
+  label: string;
+  fairHouseEdgePct: number;
+  /** Player edge on the first half: net won per dollar wagered, in percent. */
+  firstHalfEdgePct: number;
+  z: number | null;
+};
+
+/** Upper bound on the request body, in characters. A full payload is a few thousand. */
+export const MAX_IDEAS_PAYLOAD_CHARS = 12_000;
+export const MAX_PATTERNS = 8;
+export const MAX_BETS = 10;
+
+const MAX_ROLLS = 100_000;
+const MAX_LABEL = 40;
+const MAX_ABS_Z = 100;
+
+const round = (value: number, places: number) => Number(value.toFixed(places));
+const roundZ = (z: number | null) => (z === null ? null : round(z, 1));
+
+/** Builds the payload from the first half and the edge table, already split by the caller. */
+export function buildIdeasPayload(
+  firstHalf: readonly SimRoll[],
+  table: Extract<EdgeTable, { status: 'ok' }>,
+  tableMinimum: number,
+): IdeasPayload {
+  const report = betweenSevens(firstHalf.map((r) => ({ total: r.total, double: r.double === true })));
+  const patterns = [...report.subjects]
+    .filter((s) => s.shareZ !== null)
+    .sort((a, b) => Math.abs(b.shareZ ?? 0) - Math.abs(a.shareZ ?? 0))
+    .slice(0, MAX_PATTERNS)
+    .map((s): IdeasPattern => ({
+      label: s.label,
+      perStretch: round(s.meanPerStretch, 2),
+      fairPerStretch: round(s.fairMeanPerStretch, 2),
+      sharePct: round(s.shareWithAny * 100, 1),
+      fairSharePct: round(s.fairShareWithAny * 100, 1),
+      z: roundZ(s.shareZ),
+    }));
+
+  // Table rows are already sorted by first-half edge, best first. Only first-half fields are copied.
+  const bets = table.rows.slice(0, MAX_BETS).map((row): IdeasBet => ({
+    label: row.label,
+    fairHouseEdgePct: round(row.fairHouseEdge * 100, 2),
+    firstHalfEdgePct: round((row.firstHalf.playerEdge ?? 0) * 100, 1),
+    z: roundZ(row.firstHalf.z),
+  }));
+
+  const hasFaces = firstHalf.every((r) => r.faces !== undefined);
+  const payload: IdeasPayload = {
+    rolls: firstHalf.length,
+    tableMinimum,
+    hasFaces,
+    seven: {
+      rate: round((report.seven.observed ?? 0) * 100, 1),
+      fairRate: round(report.seven.fair * 100, 1),
+      z: roundZ(report.seven.z),
+    },
+    patterns,
+    bets,
+  };
+
+  if (hasFaces) {
+    const influence = diceInfluence(
+      firstHalf.map((r) => {
+        const [leftDie, rightDie] = r.faces as readonly [Face, Face];
+        return { leftDie, rightDie };
+      }),
+    );
+    if (influence.status === 'ok' && influence.label !== 'random') {
+      payload.dice = { p: round(influence.p, 3), label: influence.label };
+    }
+  }
+  return payload;
+}
+
+type Obj = Record<string, unknown>;
+const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isNum = (v: unknown, min: number, max: number): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
+const isZ = (v: unknown): v is number | null => v === null || isNum(v, -MAX_ABS_Z, MAX_ABS_Z);
+const isLabel = (v: unknown): v is string =>
+  typeof v === 'string' && v.length > 0 && v.length <= MAX_LABEL && /^[\w '()+/-]+$/.test(v);
+
+/**
+ * Checks a client-sent payload and rebuilds it from known fields only, as parseCoachPayload does
+ * for the recap. Returns null when anything is out of shape or range.
+ */
+export function parseIdeasPayload(input: unknown): IdeasPayload | null {
+  if (!isObject(input)) return null;
+  const { rolls, tableMinimum, hasFaces, seven } = input;
+  if (!Number.isInteger(rolls) || !isNum(rolls, 1, MAX_ROLLS)) return null;
+  if (!Number.isInteger(tableMinimum) || !isNum(tableMinimum, 1, 100_000)) return null;
+  if (typeof hasFaces !== 'boolean') return null;
+  if (!isObject(seven) || !isNum(seven.rate, 0, 100) || !isNum(seven.fairRate, 0, 100) || !isZ(seven.z)) return null;
+
+  if (!Array.isArray(input.patterns) || input.patterns.length > MAX_PATTERNS) return null;
+  const patterns: IdeasPattern[] = [];
+  for (const p of input.patterns) {
+    if (!isObject(p) || !isLabel(p.label) || !isZ(p.z)) return null;
+    if (!isNum(p.perStretch, 0, 1000) || !isNum(p.fairPerStretch, 0, 1000)) return null;
+    if (!isNum(p.sharePct, 0, 100) || !isNum(p.fairSharePct, 0, 100)) return null;
+    patterns.push({
+      label: p.label,
+      perStretch: p.perStretch,
+      fairPerStretch: p.fairPerStretch,
+      sharePct: p.sharePct,
+      fairSharePct: p.fairSharePct,
+      z: p.z,
+    });
+  }
+
+  if (!Array.isArray(input.bets) || input.bets.length > MAX_BETS) return null;
+  const bets: IdeasBet[] = [];
+  for (const b of input.bets) {
+    if (!isObject(b) || !isLabel(b.label) || !isZ(b.z)) return null;
+    if (!isNum(b.fairHouseEdgePct, -100, 100) || !isNum(b.firstHalfEdgePct, -100_000, 100_000)) return null;
+    bets.push({ label: b.label, fairHouseEdgePct: b.fairHouseEdgePct, firstHalfEdgePct: b.firstHalfEdgePct, z: b.z });
+  }
+
+  const payload: IdeasPayload = {
+    rolls,
+    tableMinimum,
+    hasFaces,
+    seven: { rate: seven.rate, fairRate: seven.fairRate, z: seven.z },
+    patterns,
+    bets,
+  };
+  if (input.dice !== undefined) {
+    const dice = input.dice;
+    if (!isObject(dice) || !isNum(dice.p, 0, 1) || (dice.label !== 'influence' && dice.label !== 'possible'))
+      return null;
+    payload.dice = { p: dice.p, label: dice.label };
+  }
+  return payload;
+}

@@ -1,0 +1,43 @@
+import { STRATEGY_FORMAT } from '../chat/tools';
+import { BANNED_PHRASES } from '../prompt';
+import { buildIdeasSystemPrompt, claimProblems, numbersIn, rationaleProblems } from './ideas-prompt';
+
+const PAYLOAD = '{"rolls":400,"seven":{"rate":12.4,"fairRate":16.7},"patterns":[{"label":"6 or 8","sharePct":71.3}]}';
+
+describe('buildIdeasSystemPrompt', () => {
+  const prompt = buildIdeasSystemPrompt();
+  test('carries the strategy format and every banned phrase', () => {
+    expect(prompt).toContain(STRATEGY_FORMAT);
+    for (const phrase of BANNED_PHRASES) expect(prompt).toContain(`"${phrase}"`);
+  });
+});
+
+describe('numbersIn', () => {
+  test('normalizes number tokens', () => {
+    expect(numbersIn('12.40% of 400 rolls, z 2.0, 6-8')).toEqual(['12.4', '400', '2', '6', '8']);
+  });
+});
+
+describe('claim checks', () => {
+  test('accepts numbers from the stats and small whole numbers', () => {
+    expect(rationaleProblems('Your rolls showed 12.4% sevens over 400 rolls, so Place 6 and 8 paid.', PAYLOAD)).toEqual(
+      [],
+    );
+  });
+
+  test('flags invented numbers', () => {
+    expect(rationaleProblems('This wins 58% of the time.', PAYLOAD)).toEqual([
+      'the rationale quotes numbers not in the stats: 58',
+    ]);
+  });
+
+  test('flags banned phrases as whole words only', () => {
+    expect(claimProblems('The 6 is due.', PAYLOAD)).toEqual(['uses the phrase "due"']);
+    expect(claimProblems('Residue of the 6 or 8 pattern.', PAYLOAD)).toEqual([]);
+  });
+
+  test('flags empty and long rationales', () => {
+    expect(rationaleProblems('  ', PAYLOAD)).toEqual(['the rationale is empty']);
+    expect(rationaleProblems('a'.repeat(201), PAYLOAD)).toEqual(['the rationale is longer than 200 characters']);
+  });
+});
