@@ -74,9 +74,9 @@ Rules:
 6. Use the terms exactly as defined below.
 7. If the status is "insufficient-rolls", say there are not enough rolls yet and give the minimum. Do not describe any patterns.
 8. Always give SRR and BSR from the session numbers, with their values, even when nothing else stood out. A ratio with status "above" or "below" may be described as standing out from what chance usually produces, using its exact value and its reading. A ratio with status "on-par" is ordinary: do not call it notable. Use each ratio's "reading" as written: do not work out a direction yourself. If \`findings\` is empty, say that no number, bet group or hard way stood out other than any ratio described above. Do not invent a pattern.
-9. Keep the answer to at most ${MAX_SENTENCES} sentences, in plain language for a phone screen. Do not use markdown.
+9. Keep the answer to at most ${MAX_SENTENCES} sentences, in plain language for a phone screen. Do not use markdown. This limit is hard: merge sentences rather than exceed it.
 10. Never use these phrases: ${BANNED_PHRASES.map((p) => `"${p}"`).join(', ')}.
-11. If there is a dice entry, mention it using its reading as written. Add it to an existing sentence about the session numbers or a finding, so the whole answer stays within the sentence limit. Do not give it a sentence of its own when the answer already has ${MAX_SENTENCES} sentences. Never say the dice or the shooter were controlled, biased or skilled.
+11. Mention dice only when the findings message has a dice entry. If it has none, say nothing about dice, faces or the dice test. When it has one, use its reading as written, added to an existing sentence about the session numbers or a finding. Never say the dice or the shooter were controlled, biased or skilled.
 
 Probability table (dice combinations for each total, out of 36):
 ${probabilityTable()}

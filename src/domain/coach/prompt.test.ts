@@ -202,7 +202,9 @@ describe('dice entry in the payload', () => {
   test('the model message adds the code-written reading, and the system prompt says to use it', () => {
     const message = JSON.parse(formatPayload(toPayload(julyReport))) as { dice: { reading: string } };
     expect(message.dice.reading).toBe(diceReading('influence'));
-    expect(buildSystemPrompt()).toContain('Add it to an existing sentence about the session numbers or a finding');
+    expect(buildSystemPrompt()).toContain('added to an existing sentence about the session numbers or a finding');
+    expect(buildSystemPrompt()).toContain('Mention dice only when the findings message has a dice entry.');
+    expect(buildSystemPrompt()).toContain('This limit is hard: merge sentences rather than exceed it.');
   });
 
   test('a random spread is not sent at all, so the recap is silent about dice', () => {
