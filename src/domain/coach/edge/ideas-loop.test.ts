@@ -88,6 +88,11 @@ describe('checkIdeas', () => {
     expect(checked.rejected[0].reason).toMatch(/not in the stats: 58/);
   });
 
+  test('rejects a rationale that cites a regression the bets do not make', () => {
+    const checked = checkIdeas({ ideas: [idea(place68, 'Regress the 6 and 8 after a win.')] }, payload, text);
+    expect(checked.rejected[0].reason).toBe('the rationale mentions a regression, but no bet sets regressTo');
+  });
+
   test('keeps at most three ideas and rejects repeated ids', () => {
     const checked = checkIdeas({ ideas: [idea(place68), idea(place68), idea(place68), idea(place68)] }, payload, text);
     expect(checked.ideas).toHaveLength(1);

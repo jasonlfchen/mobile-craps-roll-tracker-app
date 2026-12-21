@@ -6,6 +6,7 @@ import { MAX_STRATEGY_JSON_CHARS } from '../chat/config';
 import { IDEAS_EFFORT, IDEAS_MAX_TOKENS, IDEAS_MODEL, IDEAS_THINKING, MAX_IDEAS } from './config';
 import type { IdeasPayload } from './ideas-payload';
 import { buildIdeasSystemPrompt, claimProblems, formatIdeasPayload, rationaleProblems } from './ideas-prompt';
+import { pressClaimProblems } from './press-claims';
 
 export const PROPOSE_TOOL = 'propose_strategies';
 
@@ -80,6 +81,7 @@ export function checkIdeas(input: unknown, payload: IdeasPayload, payloadText: s
 
     const problems = [
       ...rationaleProblems(rationale, payloadText),
+      ...pressClaimProblems(rationale, strategy, payload, payloadText),
       ...claimProblems(`${strategy.name}. ${strategy.description}`, payloadText).map(
         (p) => `the name or description ${p}`,
       ),
