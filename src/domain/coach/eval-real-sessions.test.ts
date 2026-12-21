@@ -12,9 +12,9 @@ describe('rollInputsFromRolls', () => {
         [6, 6],
       ]),
     ).toEqual([
-      { total: 2, hardWay: 2 },
-      { total: 5, hardWay: null },
-      { total: 12, hardWay: 12 },
+      { total: 2, hardWay: 2, leftDie: 1, rightDie: 1 },
+      { total: 5, hardWay: null, leftDie: 2, rightDie: 3 },
+      { total: 12, hardWay: 12, leftDie: 6, rightDie: 6 },
     ]);
   });
 

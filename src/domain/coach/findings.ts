@@ -1,4 +1,6 @@
 import { computeGroupStats } from '../group-stats';
+import { type DiceInfluence, diceInfluence } from '../dice-influence';
+import type { FaceComboRoll } from '../face-combos';
 import { computeHardWayStats } from '../hard-way-stats';
 import { computeNumberStats, waysToRoll } from '../number-stats';
 import type { RollAnalysis } from '../roll';
@@ -22,8 +24,11 @@ export const MAX_SUBJECT_FINDINGS = 3;
  */
 export const COLD_SUPPRESSED_KEYS: ReadonlySet<string> = new Set(['number:7']);
 
-/** The per-roll fields the engine reads. `analyzeRoll` output satisfies this. */
-export type RollInput = Pick<RollAnalysis, 'total' | 'hardWay'>;
+/**
+ * The per-roll fields the engine reads. `analyzeRoll` output satisfies this. The faces are optional:
+ * without them the dice-influence test is skipped, and the rest of the report is unchanged.
+ */
+export type RollInput = Pick<RollAnalysis, 'total' | 'hardWay'> & Partial<FaceComboRoll>;
 
 /** `above` means the observed value is higher than expected, `below` lower. */
 export type Direction = 'above' | 'below';
@@ -86,7 +91,18 @@ export type SessionRatios = {
 
 export type CoachReport =
   | { status: 'insufficient-rolls'; rollCount: number; minRolls: number }
-  | { status: 'ok'; rollCount: number; ratios: SessionRatios; findings: Finding[] };
+  | {
+      status: 'ok';
+      rollCount: number;
+      ratios: SessionRatios;
+      findings: Finding[];
+      /** Whether the face pairs are spread evenly. Only present when every roll has its faces. */
+      dice?: DiceInfluence;
+    };
+
+function hasFaces(roll: RollInput): roll is RollInput & FaceComboRoll {
+  return roll.leftDie != null && roll.rightDie != null;
+}
 
 /**
  * Picks what the coach should talk about. Code makes every decision here; the model only
@@ -145,11 +161,13 @@ export function findNotableRolls(rolls: readonly RollInput[]): CoachReport {
   );
   const session = sessionFinding(totals);
 
+  const dice = rolls.every(hasFaces) ? diceInfluence(rolls) : undefined;
   return {
     status: 'ok',
     rollCount,
     ratios: sessionRatios(totals),
     findings: session ? [...subjects, session] : subjects,
+    ...(dice ? { dice } : {}),
   };
 }
 

@@ -1,3 +1,4 @@
+import type { Face } from '../dice';
 import type { RollInput } from './findings';
 
 /**
@@ -9,5 +10,7 @@ export function rollInputsFromRolls(rolls: readonly (readonly [number, number])[
   return rolls.map(([left, right]) => ({
     total: left + right,
     hardWay: left === right ? left + right : null,
+    leftDie: left as Face,
+    rightDie: right as Face,
   }));
 }

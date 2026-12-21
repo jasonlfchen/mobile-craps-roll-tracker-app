@@ -171,3 +171,39 @@ describe('findNotableRolls', () => {
     expect(findNotableRolls(rolls)).toEqual(findNotableRolls(rolls));
   });
 });
+
+describe('findNotableRolls: dice influence', () => {
+  // A roll of two faces, with the total and hard way worked out from them.
+  const faced = (leftDie: 1 | 2 | 3 | 4 | 5 | 6, rightDie: 1 | 2 | 3 | 4 | 5 | 6): RollInput => ({
+    total: leftDie + rightDie,
+    hardWay: leftDie === rightDie ? leftDie + rightDie : null,
+    leftDie,
+    rightDie,
+  });
+  const FACES = [1, 2, 3, 4, 5, 6] as const;
+  // Every ordered pair five times: 180 rolls, each face pair at exactly its expected count.
+  const evenly = Array.from({ length: 5 }, () => FACES.flatMap((a) => FACES.map((b) => faced(a, b)))).flat();
+
+  test('no dice result when the rolls have no faces', () => {
+    const report = findNotableRolls(fromTotals(Array(200).fill(7)));
+    expect(report.status === 'ok' && 'dice' in report).toBe(false);
+  });
+
+  test('a dice result when every roll has its faces, with the 180-roll minimum applied', () => {
+    const report = findNotableRolls(evenly.slice(0, 100));
+    if (report.status !== 'ok') throw new Error('expected ok');
+    expect(report.dice).toEqual({ status: 'too-few-rolls', rollCount: 100, minRolls: 180 });
+  });
+
+  test('an even spread of faces gives a random label', () => {
+    const report = findNotableRolls(evenly);
+    if (report.status !== 'ok' || report.dice?.status !== 'ok') throw new Error('expected a dice result');
+    expect(report.dice.label).toBe('random');
+  });
+
+  test('no dice result when only some rolls have faces', () => {
+    const rolls = [...evenly, { total: 7, hardWay: null }];
+    const report = findNotableRolls(rolls);
+    expect(report.status === 'ok' && 'dice' in report).toBe(false);
+  });
+});
