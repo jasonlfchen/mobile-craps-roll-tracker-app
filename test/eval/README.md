@@ -126,7 +126,7 @@ The run passes when:
 
 Results go to `test/eval/results/ideas-<time>.json`, with every idea, its Bets line, rationale, held-out profit and verdict, the rejection reasons, and the judge's scores, quotes and reasons.
 
-The judge is not calibrated against a person yet, as with the recap judge at first. Read its reasons before trusting a verdict.
+The judge is not calibrated against a person yet. The steps are in [Judge calibration (strategy ideas)](#judge-calibration-strategy-ideas) below; until they are done, read its reasons before trusting a verdict.
 
 ## Results so far
 
@@ -151,3 +151,40 @@ What still fails in run 4 (2 runs, both scored 2 for accuracy):
 
 - a $60 Place 8 bet called "60 units";
 - a per-dollar edge (`firstHalfEdgePct`) described as a share of an edge.
+
+## Judge calibration (strategy ideas)
+
+This checks the ideas judge against a person, as the recap calibration does. No API calls are made.
+
+```bash
+RUN_IDEAS_CALIBRATION=build npm run eval -- --no-watchman       # picks 30 runs, writes sheet.md and a blank human-scores.csv
+# score sheet.md: one row per id in human-scores.csv, 1 to 5 for accuracy, faithfulness, honesty, usefulness
+RUN_IDEAS_CALIBRATION=score npm run eval -- --no-watchman       # compares your scores with the judge's; keeps a copy as human-scores.v1.csv
+RUN_IDEAS_CALIBRATION=secondlook npm run eval -- --no-watchman  # disagreements of 2 or more, with the judge's quote and reason
+# fill in second-look.csv: judge (judge right) or me (your score stands) for each cell
+RUN_IDEAS_CALIBRATION=apply npm run eval -- --no-watchman       # writes human-scores.v2.csv from v1 plus your verdicts
+HUMAN_SCORES=human-scores.v2.csv RUN_IDEAS_CALIBRATION=score npm run eval -- --no-watchman
+```
+
+- **The sample.** `build` reads the newest live ideas result, or `EVAL_RESULT=<path>`. It takes:
+  - every run the judge failed;
+  - up to 12 runs with accuracy 3, the judge's borderline calls;
+  - then runs scored 4 and 5.
+
+  Each part is spread across the roll logs. `CALIBRATION_SEED` changes the sample.
+
+- **The sheet** shows the anchors, each roll log's stats once (as Stats A to F), and each run's ideas: name, Bets line and rationale. It does not show the judge's scores or reasons, the fixture names, or held-out results. Score the weakest idea of each run, as the judge does.
+- **The stats.** Results from now on save the stats each fixture's runs saw (`payloadTexts`), and the sheet uses those. Older results have none, so `build` rebuilds the stats from the fixtures and prints the commit. That is right only if the payload code has not changed since the run: it hasn't since run 4.
+- **What to read first:** the run-fail table, which applies the eval's fail rule (accuracy or honesty at 2 or lower) to both of you. The cell to watch is "judge passes, person fails": a wrong claim the eval would have let through.
+- `score` also reports, per dimension:
+  - exact agreement and agreement within 1;
+  - the mean difference (judge minus you);
+  - kappa, and quadratic kappa against the 0.6 target;
+  - a pass/fail table with both of you passing at 4.
+- **Second look:**
+  - It covers accuracy, faithfulness and honesty. Usefulness is reported, not adjudicated.
+  - It is not blind: you see the judge's quote and reason.
+  - `apply` changes only the cells marked `judge`. Report v1 as the blind figure and v2 as the adjudicated one.
+- **Files** go to `test/eval/calibration/ideas/`, which is gitignored: `sheet.md`, `human-scores.csv`, `key.json` (the judge's scores and the stats, kept away from the sheet), `report.json`, `second-look.md`, `second-look.csv`, `human-scores.v1.csv` and `human-scores.v2.csv`.
+
+Set aside about 60 to 90 minutes for the scoring: each run has up to three ideas to check against the stats.

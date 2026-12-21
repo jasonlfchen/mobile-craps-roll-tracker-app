@@ -283,6 +283,8 @@ describeEval('strategy ideas eval', () => {
           costUsd: costUsdSpent,
           budgetUsd: BUDGET_USD,
           stoppedEarly,
+          // The stats each fixture's runs saw, so a later judge calibration shows exactly these.
+          payloadTexts: Object.fromEntries(SELECTED.map((f) => [f.name, f.payloadText])),
           runs,
         },
         null,
