@@ -1,4 +1,12 @@
-import { isWrongClaim, percentile, runScore, THRESHOLDS, verdict, weightedScore, type JudgeScores } from './eval-scoring';
+import {
+  isWrongClaim,
+  percentile,
+  runScore,
+  THRESHOLDS,
+  verdict,
+  weightedScore,
+  type JudgeScores,
+} from './eval-scoring';
 
 const all = (n: number): JudgeScores => ({ accuracy: n, honesty: n, usefulness: n, clarity: n, framing: n });
 
@@ -59,14 +67,21 @@ describe('verdict', () => {
   });
 
   test('a few bad runs drag the 5th percentile below its threshold', () => {
-    const runs = [...good.slice(0, 40), ...Array.from({ length: 10 }, () => ({ score: 2, gateFailed: false, wrongClaim: false }))];
+    const runs = [
+      ...good.slice(0, 40),
+      ...Array.from({ length: 10 }, () => ({ score: 2, gateFailed: false, wrongClaim: false })),
+    ];
     const v = verdict(runs);
     expect(v.p5).toBeLessThan(THRESHOLDS.p5);
     expect(v.reasons.some((r) => r.startsWith('5th percentile'))).toBe(true);
   });
 
   test('gate failures above 2% fail the verdict', () => {
-    const runs = [...good.slice(0, 48), { score: 0, gateFailed: true, wrongClaim: false }, { score: 0, gateFailed: true, wrongClaim: false }];
+    const runs = [
+      ...good.slice(0, 48),
+      { score: 0, gateFailed: true, wrongClaim: false },
+      { score: 0, gateFailed: true, wrongClaim: false },
+    ];
     const v = verdict(runs);
     expect(v.failureRate).toBeCloseTo(0.04, 10);
     expect(v.reasons.some((r) => r.startsWith('failures'))).toBe(true);

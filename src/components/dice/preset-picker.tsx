@@ -15,11 +15,7 @@ type PresetPickerProps = {
 export function PresetPicker({ value, onChange }: PresetPickerProps) {
   return (
     <Host matchContents>
-      <Picker
-        selectedValue={value}
-        onValueChange={onChange}
-        appearance="menu"
-        accessibilityLabel="Dice preset">
+      <Picker selectedValue={value} onValueChange={onChange} appearance="menu" accessibilityLabel="Dice preset">
         <Picker.Item label="Custom (set dice below)" value={CUSTOM_PRESET} />
         {DICE_PRESETS.map((p) => (
           <Picker.Item key={p.id} label={presetLabel(p)} value={p.id} />

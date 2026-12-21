@@ -26,7 +26,10 @@ import { isWrongClaim, runScore, verdict, type RunRecord } from '@/domain/coach/
 import { FIXTURES, type EvalFixture } from './fixtures';
 
 /** EVAL_FIXTURES=real-july,real-august runs only those fixtures. Unset runs all of them. */
-const ONLY = process.env.EVAL_FIXTURES?.split(',').map((name) => name.trim()).filter(Boolean) ?? null;
+const ONLY =
+  process.env.EVAL_FIXTURES?.split(',')
+    .map((name) => name.trim())
+    .filter(Boolean) ?? null;
 const SELECTED = ONLY ? FIXTURES.filter((f) => ONLY.includes(f.name)) : FIXTURES;
 
 /** The judge is a different model tier from the generator, so it is not grading its own style. */
@@ -146,7 +149,10 @@ describeEval('dice coach recap eval', () => {
           const narration = DRY
             ? (DRY_NARRATION[fixture.name] ?? `Nothing stood out in ${fixture.report.rollCount} rolls.`)
             : await generate(client!, fixture, budget);
-          const gates = runGates(narration, { systemPrompt: fixture.systemPrompt, userMessage: fixture.findingsMessage });
+          const gates = runGates(narration, {
+            systemPrompt: fixture.systemPrompt,
+            userMessage: fixture.findingsMessage,
+          });
           const judged = !DRY && gates.length === 0 ? await judge(client!, fixture, narration, budget) : null;
           const score = DRY ? 0 : runScore(gates.length > 0, judged?.scores ?? null);
           const wrongClaim = judged ? isWrongClaim(judged.scores) : false;
@@ -164,7 +170,9 @@ describeEval('dice coach recap eval', () => {
     const byFixture = SELECTED.map((f) => ({
       fixture: f.name,
       // A stop can leave a fixture with no finished runs; it has no verdict then.
-      ...(DRY || !runs.some((r) => r.fixture === f.name) ? {} : verdict(records(runs.filter((r) => r.fixture === f.name)))),
+      ...(DRY || !runs.some((r) => r.fixture === f.name)
+        ? {}
+        : verdict(records(runs.filter((r) => r.fixture === f.name)))),
       gateFailures: runs.filter((r) => r.fixture === f.name && r.gates.length > 0).length,
       wrongClaims: runs.filter((r) => r.fixture === f.name && r.wrongClaim).length,
     }));

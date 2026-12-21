@@ -1,6 +1,15 @@
 import { waysToRoll } from '../number-stats';
 import { findNotableRolls, type RollInput } from './findings';
-import { BANNED_PHRASES, buildFindingsMessage, buildSystemPrompt, diceReading, formatPayload, ratioReading, toPayload, type CoachPayload } from './prompt';
+import {
+  BANNED_PHRASES,
+  buildFindingsMessage,
+  buildSystemPrompt,
+  diceReading,
+  formatPayload,
+  ratioReading,
+  toPayload,
+  type CoachPayload,
+} from './prompt';
 import { JULY_2025, OCTOBER_2025 } from '../__fixtures__/bonetracker-sessions';
 
 const fromTotals = (totals: readonly number[]): RollInput[] => totals.map((total) => ({ total, hardWay: null }));
@@ -29,7 +38,9 @@ describe('buildSystemPrompt', () => {
   test('defines SRR, BSR and the probable values from the code', () => {
     expect(prompt).toContain('SRR is rolls per seven: total rolls ÷ sevens.');
     expect(prompt).toContain('A probable SRR is 6');
-    expect(prompt).toContain('Box numbers are 4, 5, 6, 8, 9, 10. A probable BSR is 4, so a higher BSR means more box-number rolls per seven than expected.');
+    expect(prompt).toContain(
+      'Box numbers are 4, 5, 6, 8, 9, 10. A probable BSR is 4, so a higher BSR means more box-number rolls per seven than expected.',
+    );
   });
 
   test('only the findings list names specific items; a ratio may stand out only when above or below', () => {
@@ -87,7 +98,12 @@ describe('buildFindingsMessage', () => {
     });
     expect(payload.session).toEqual({
       sevenCount: 36,
-      srr: { observed: 1, expected: 6, status: 'below', reading: 'fewer rolls per seven than expected, so sevens came more often' },
+      srr: {
+        observed: 1,
+        expected: 6,
+        status: 'below',
+        reading: 'fewer rolls per seven than expected, so sevens came more often',
+      },
       bsr: { observed: 0, expected: 4, status: 'below', reading: 'fewer box-number rolls per seven than expected' },
     });
   });
@@ -144,7 +160,12 @@ describe('buildFindingsMessage', () => {
       session: {
         sevenCount: 6,
         srr: { observed: 6, expected: 6, status: 'on-par', reading: 'about as many rolls per seven as expected' },
-        bsr: { observed: 4, expected: 4, status: 'on-par', reading: 'about as many box-number rolls per seven as expected' },
+        bsr: {
+          observed: 4,
+          expected: 4,
+          status: 'on-par',
+          reading: 'about as many box-number rolls per seven as expected',
+        },
       },
       findings: [],
     });

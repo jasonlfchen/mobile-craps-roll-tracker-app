@@ -42,9 +42,7 @@ describe('hardWayStatLabel', () => {
   const byName = (name: string) => rows.find((r) => r.name === name)!;
 
   test('reads a numbered hard way as "Hard way N"', () => {
-    expect(hardWayStatLabel(byName('H6'))).toBe(
-      'Hard way 6, tossed 5, 3.52 percent of rolls, expected 2.78 percent',
-    );
+    expect(hardWayStatLabel(byName('H6'))).toBe('Hard way 6, tossed 5, 3.52 percent of rolls, expected 2.78 percent');
   });
 
   test('keeps the names Aces and Boxcars', () => {
@@ -53,6 +51,8 @@ describe('hardWayStatLabel', () => {
   });
 
   test('an empty session says there are no rolls yet', () => {
-    expect(hardWayStatLabel(computeHardWayStats([])[0])).toBe('Hard way 4, tossed 0, no rolls yet, expected 2.78 percent');
+    expect(hardWayStatLabel(computeHardWayStats([])[0])).toBe(
+      'Hard way 4, tossed 0, no rolls yet, expected 2.78 percent',
+    );
   });
 });

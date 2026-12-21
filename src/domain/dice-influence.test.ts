@@ -1,5 +1,17 @@
-import { AUGUST_2025, JULY_2025, OCTOBER_2025, SEPTEMBER_2025, type SampleSession } from './__fixtures__/bonetracker-sessions';
-import { diceInfluence, influenceLabel, INFLUENCE_SIGNAL_P, MIN_INFLUENCE_ROLLS, POSSIBLE_INFLUENCE_P } from './dice-influence';
+import {
+  AUGUST_2025,
+  JULY_2025,
+  OCTOBER_2025,
+  SEPTEMBER_2025,
+  type SampleSession,
+} from './__fixtures__/bonetracker-sessions';
+import {
+  diceInfluence,
+  influenceLabel,
+  INFLUENCE_SIGNAL_P,
+  MIN_INFLUENCE_ROLLS,
+  POSSIBLE_INFLUENCE_P,
+} from './dice-influence';
 
 const toRolls = (session: SampleSession) => session.rolls.map(([leftDie, rightDie]) => ({ leftDie, rightDie }));
 

@@ -11,10 +11,13 @@ const DICE = {
 async function addSession(db: SQLiteDatabase, name: string, rollCount: number): Promise<number> {
   const id = await createSession(db, { name, notes: '', diceSet: DICE });
   for (let seq = 1; seq <= rollCount; seq++) {
-    await db.runAsync(
-      'INSERT INTO rolls (session_id, seq, left_face, right_face, created_at) VALUES (?, ?, ?, ?, ?)',
-      [id, seq, 1, 2, Date.now()],
-    );
+    await db.runAsync('INSERT INTO rolls (session_id, seq, left_face, right_face, created_at) VALUES (?, ?, ?, ?, ?)', [
+      id,
+      seq,
+      1,
+      2,
+      Date.now(),
+    ]);
   }
   return id;
 }

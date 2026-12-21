@@ -12,7 +12,14 @@ function die(top: Face, front: Face): DieOrientation {
   return { top, front };
 }
 
-function preset(id: string, name: string, leftTop: Face, leftFront: Face, rightTop: Face, rightFront: Face): DicePreset {
+function preset(
+  id: string,
+  name: string,
+  leftTop: Face,
+  leftFront: Face,
+  rightTop: Face,
+  rightFront: Face,
+): DicePreset {
   return {
     id,
     name,

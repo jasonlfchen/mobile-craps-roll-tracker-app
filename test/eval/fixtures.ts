@@ -1,4 +1,10 @@
-import { AUGUST_2025, JULY_2025, OCTOBER_2025, SEPTEMBER_2025, type SampleSession } from '@/domain/__fixtures__/bonetracker-sessions';
+import {
+  AUGUST_2025,
+  JULY_2025,
+  OCTOBER_2025,
+  SEPTEMBER_2025,
+  type SampleSession,
+} from '@/domain/__fixtures__/bonetracker-sessions';
 import { waysToRoll } from '@/domain/number-stats';
 import { findNotableRolls, type CoachReport, type RollInput } from '@/domain/coach/findings';
 import { rollInputsFromRolls } from '@/domain/coach/eval-real-sessions';

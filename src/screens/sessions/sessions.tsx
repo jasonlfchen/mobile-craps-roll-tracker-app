@@ -16,12 +16,7 @@ import { useDoubleTap } from '@/hooks/use-double-tap';
 import { useSession, useSessionRolls } from '@/hooks/use-session';
 import { useSessionAnalysis } from '@/hooks/use-session-analysis';
 import { deleteSessionMessage } from '@/domain/session-delete';
-import {
-  compareToProbable,
-  PROBABLE_BSR,
-  PROBABLE_SRR,
-  type ProbableStatus,
-} from '@/domain/stats';
+import { compareToProbable, PROBABLE_BSR, PROBABLE_SRR, type ProbableStatus } from '@/domain/stats';
 import { useActiveSession } from '@/providers/active-session-provider';
 import { colors, spacing } from '@/theme/tokens';
 
@@ -125,10 +120,7 @@ export default function SessionsScreen() {
         ListHeaderComponent={header}
         ListEmptyComponent={
           sessionsLoading ? undefined : (
-            <EmptyState
-              title="No sessions yet"
-              message="Start a session to set your dice set and log rolls."
-            />
+            <EmptyState title="No sessions yet" message="Start a session to set your dice set and log rolls." />
           )
         }
         renderItem={({ item }) => (

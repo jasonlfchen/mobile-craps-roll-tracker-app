@@ -6,9 +6,7 @@ import { computeRollStats } from './stats';
 describe.each(BONETRACKER_SAMPLE_SESSIONS.map((session) => [session.name, session] as const))(
   '%s against the BoneTracker sheet',
   (_name, session: SampleSession) => {
-    const analyses = session.rolls.map(([leftDie, rightDie]) =>
-      analyzeRoll(session.diceSet, { leftDie, rightDie }),
-    );
+    const analyses = session.rolls.map(([leftDie, rightDie]) => analyzeRoll(session.diceSet, { leftDie, rightDie }));
     const totals = analyses.map((analysis) => analysis.total);
     const { expected } = session;
 

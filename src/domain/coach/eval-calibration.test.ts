@@ -247,16 +247,18 @@ describe('second look', () => {
 
   test('the verdict file must name only flagged cells and must cover all of them', () => {
     const cells = selectSecondLook(human, judge);
-    expect(parseVerdicts('id,dimension,verdict\nc01,accuracy,judge\nc02,usefulness,me\n', cells).get('c01:accuracy')).toBe(
-      'judge',
-    );
-    expect(() => parseVerdicts('id,dimension,verdict\nc03,clarity,me\nc01,accuracy,judge\nc02,usefulness,me\n', cells)).toThrow(
-      /c03:clarity was not flagged/,
-    );
+    expect(
+      parseVerdicts('id,dimension,verdict\nc01,accuracy,judge\nc02,usefulness,me\n', cells).get('c01:accuracy'),
+    ).toBe('judge');
+    expect(() =>
+      parseVerdicts('id,dimension,verdict\nc03,clarity,me\nc01,accuracy,judge\nc02,usefulness,me\n', cells),
+    ).toThrow(/c03:clarity was not flagged/);
     expect(() => parseVerdicts('id,dimension,verdict\nc01,accuracy,maybe\nc02,usefulness,me\n', cells)).toThrow(
       /verdict must be judge or me/,
     );
-    expect(() => parseVerdicts('id,dimension,verdict\nc01,accuracy,judge\n', cells)).toThrow(/no row for c02:usefulness/);
+    expect(() => parseVerdicts('id,dimension,verdict\nc01,accuracy,judge\n', cells)).toThrow(
+      /no row for c02:usefulness/,
+    );
     expect(() =>
       parseVerdicts('id,dimension,verdict\nc01,accuracy,judge\nc01,accuracy,me\nc02,usefulness,me\n', cells),
     ).toThrow(/duplicate row for c01:accuracy/);

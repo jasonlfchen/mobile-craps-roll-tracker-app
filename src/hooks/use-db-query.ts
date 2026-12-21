@@ -15,10 +15,7 @@ export type DbQueryState<T> = {
  * Runs a read against the app database. Re-runs when `deps` change or when `reload` is called.
  * Responses from superseded requests are ignored so fast navigation cannot show stale data.
  */
-export function useDbQuery<T>(
-  query: (db: SQLiteDatabase) => Promise<T>,
-  deps: readonly unknown[],
-): DbQueryState<T> {
+export function useDbQuery<T>(query: (db: SQLiteDatabase) => Promise<T>, deps: readonly unknown[]): DbQueryState<T> {
   const db = useSQLiteContext();
   const [data, setData] = useState<T | undefined>(undefined);
   const [error, setError] = useState<Error | null>(null);

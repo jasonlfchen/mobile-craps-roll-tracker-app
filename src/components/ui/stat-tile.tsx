@@ -18,7 +18,10 @@ type StatTileProps = {
 /** A labelled metric with tabular numerals, matching the reference "Heart Rate" tiles. */
 export function StatTile({ label, value, unit, footer, accent = colors.text, info }: StatTileProps) {
   return (
-    <View style={styles.tile} accessibilityRole="summary" accessibilityLabel={`${label} ${value}${unit ? ` ${unit}` : ''}`}>
+    <View
+      style={styles.tile}
+      accessibilityRole="summary"
+      accessibilityLabel={`${label} ${value}${unit ? ` ${unit}` : ''}`}>
       {info ? <InfoButton label={label} info={info} style={styles.infoButton} /> : null}
       <Text style={styles.label}>{label}</Text>
       <View style={styles.valueRow}>

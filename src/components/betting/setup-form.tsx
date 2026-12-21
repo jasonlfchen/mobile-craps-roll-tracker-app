@@ -68,8 +68,7 @@ export function SetupForm({ setup, onSave, strategies = CATALOG }: SetupFormProp
                 setDraft(next);
                 void save(next);
               }}
-              style={[styles.chip, selected && styles.chipSelected]}
-            >
+              style={[styles.chip, selected && styles.chipSelected]}>
               <Text style={[styles.chipText, selected && styles.chipTextSelected]}>${value}</Text>
             </Pressable>
           );
@@ -116,8 +115,7 @@ export function SetupForm({ setup, onSave, strategies = CATALOG }: SetupFormProp
               setDraft(next);
               void save(next);
             }}
-            style={[styles.strategy, selected && styles.strategySelected]}
-          >
+            style={[styles.strategy, selected && styles.strategySelected]}>
             <Text style={styles.strategyName}>{strategy.name}</Text>
             <Text style={styles.strategyDescription}>{strategy.description}</Text>
           </Pressable>

@@ -21,8 +21,7 @@ type DiceSetPickerProps = {
  * same as or opposite the top are disabled, and a summary shows the derived left face.
  */
 export function DiceSetPicker({ label, value, onChange, tone = 'dark' }: DiceSetPickerProps) {
-  const error =
-    value.top != null && value.front != null ? validateOrientation(value.top, value.front) : null;
+  const error = value.top != null && value.front != null ? validateOrientation(value.top, value.front) : null;
   const derived =
     value.top != null && value.front != null && error == null
       ? deriveDieFaces({ top: value.top, front: value.front })

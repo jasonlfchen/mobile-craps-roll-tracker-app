@@ -34,7 +34,10 @@ export function DiceInfluenceSection({ result }: DiceInfluenceSectionProps) {
         </Text>
       </View>
 
-      <View style={[styles.row, styles.headerRow]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View
+        style={[styles.row, styles.headerRow]}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants">
         <FitText style={[styles.cell, styles.headerText, styles.nameCol]}>Faces</FitText>
         <FitText style={[styles.cell, styles.headerText, styles.countCol]}>Tossed</FitText>
         <FitText style={[styles.cell, styles.headerText, styles.countCol]}>Expected</FitText>

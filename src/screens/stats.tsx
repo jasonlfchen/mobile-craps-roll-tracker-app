@@ -15,11 +15,7 @@ import { RoundAction } from '@/components/ui/round-action';
 import { SectionHeader } from '@/components/ui/section-header';
 import { StatTile } from '@/components/ui/stat-tile';
 import { SurfaceCard } from '@/components/ui/surface-card';
-import {
-  compareToProbable,
-  PROBABLE_BSR,
-  PROBABLE_SRR,
-} from '@/domain/stats';
+import { compareToProbable, PROBABLE_BSR, PROBABLE_SRR } from '@/domain/stats';
 import { useSession, useSessionRolls } from '@/hooks/use-session';
 import { useCollapsedSections } from '@/hooks/use-collapsed-sections';
 import { useSessionAnalysis } from '@/hooks/use-session-analysis';
@@ -127,9 +123,7 @@ export default function StatsScreen() {
             />
           }
         />
-        {!isCollapsed('number-distribution') && (
-          <NumberDistribution stats={numberStats} rollCount={stats.rollCount} />
-        )}
+        {!isCollapsed('number-distribution') && <NumberDistribution stats={numberStats} rollCount={stats.rollCount} />}
 
         <SectionHeader
           title="Bet Groups"

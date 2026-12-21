@@ -3,17 +3,25 @@ import { BET_GROUPS, computeGroupStats } from './group-stats';
 
 // Values from TossStats rows 25–30 (the sheet's Box Numbers table, which is the app's bet groups) for the BoneTracker session (142 rolls),
 // in the order Across, Inside, Outside, Field, Horn, World.
-const SHEET_PROBABLE = [94.666666666666671, 71, 55.222222222222229, 63.111111111111114, 23.666666666666664, 47.333333333333329];
+const SHEET_PROBABLE = [
+  94.666666666666671, 71, 55.222222222222229, 63.111111111111114, 23.666666666666664, 47.333333333333329,
+];
 const SHEET_TOSSED = [88, 66, 49, 64, 28, 54];
 const SHEET_PERCENT_OF_ROLLS = [
-  0.61971830985915488, 0.46478873239436619, 0.34507042253521125, 0.45070422535211269, 0.19718309859154928, 0.38028169014084506,
+  0.61971830985915488, 0.46478873239436619, 0.34507042253521125, 0.45070422535211269, 0.19718309859154928,
+  0.38028169014084506,
 ];
-const SHEET_EXPECTED = [0.66666666666666674, 0.5, 0.38888888888888895, 0.44444444444444448, 0.16666666666666666, 0.33333333333333331];
+const SHEET_EXPECTED = [
+  0.66666666666666674, 0.5, 0.38888888888888895, 0.44444444444444448, 0.16666666666666666, 0.33333333333333331,
+];
 const SHEET_DIFFERENCE = [
   -4.694835680751186e-2, -3.5211267605633811e-2, -4.3818466353677699e-2, 6.2597809076682109e-3, 3.0516431924882625e-2,
   4.6948356807511749e-2,
 ];
-const SHEET_GSR = [3.3846153846153846, 2.5384615384615383, 1.8846153846153846, 2.4615384615384617, 1.0769230769230769, 2.0769230769230771];
+const SHEET_GSR = [
+  3.3846153846153846, 2.5384615384615383, 1.8846153846153846, 2.4615384615384617, 1.0769230769230769,
+  2.0769230769230771,
+];
 
 describe('computeGroupStats against the BoneTracker sheet', () => {
   const rows = computeGroupStats(BONETRACKER_TOTALS);
@@ -75,7 +83,9 @@ describe('computeGroupStats edge cases', () => {
   });
 
   test('expected percent does not depend on the roll count', () => {
-    expect(computeGroupStats([]).map((r) => r.expectedPercent)).toEqual(computeGroupStats([7, 7, 7]).map((r) => r.expectedPercent));
+    expect(computeGroupStats([]).map((r) => r.expectedPercent)).toEqual(
+      computeGroupStats([7, 7, 7]).map((r) => r.expectedPercent),
+    );
   });
 
   test('GSR stays null until a seven is rolled, even when other numbers are tossed', () => {

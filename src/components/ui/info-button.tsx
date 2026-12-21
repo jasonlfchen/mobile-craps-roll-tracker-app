@@ -21,13 +21,8 @@ export function InfoButton({ label, info, style }: InfoButtonProps) {
       accessibilityRole="button"
       accessibilityLabel={`About ${label}`}
       accessibilityHint="Shows what this means"
-      onPress={() => Alert.alert(label, info)}
-    >
-      <SymbolView
-        name={{ ios: 'info.circle', android: 'info', web: 'info' }}
-        tintColor={colors.textMuted}
-        size={16}
-      />
+      onPress={() => Alert.alert(label, info)}>
+      <SymbolView name={{ ios: 'info.circle', android: 'info', web: 'info' }} tintColor={colors.textMuted} size={16} />
     </Pressable>
   );
 }

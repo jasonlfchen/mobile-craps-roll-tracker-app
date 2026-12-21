@@ -37,9 +37,9 @@ describe('sessionRowStyle', () => {
 
 describe('SessionRow', () => {
   function render(active: boolean, onOpen = jest.fn()) {
-    return renderElement(
-      <SessionRow session={SESSION} active={active} onPress={() => {}} onOpen={onOpen} />,
-    ).then((renderer) => ({ renderer, onOpen }));
+    return renderElement(<SessionRow session={SESSION} active={active} onPress={() => {}} onOpen={onOpen} />).then(
+      (renderer) => ({ renderer, onOpen }),
+    );
   }
 
   test('is a button labelled with the name and roll count, and reports the selected state', async () => {

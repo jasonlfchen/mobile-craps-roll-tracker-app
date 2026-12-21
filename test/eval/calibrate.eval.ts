@@ -109,7 +109,12 @@ function build(): void {
   writeFileSync(KEY, JSON.stringify(key, null, 2));
 
   // Never overwrite scores a person has already entered, unless the run is forced.
-  const hasRows = existsSync(CSV) && readFileSync(CSV, 'utf8').split('\n').slice(1).some((l) => /\d/.test(l));
+  const hasRows =
+    existsSync(CSV) &&
+    readFileSync(CSV, 'utf8')
+      .split('\n')
+      .slice(1)
+      .some((l) => /\d/.test(l));
   if (!hasRows || process.env.EVAL_FORCE === '1') {
     writeFileSync(CSV, blankScoresCsv(items.map((i) => i.id)));
     say(`wrote ${CSV} (blank)`);

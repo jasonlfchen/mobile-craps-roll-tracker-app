@@ -1,6 +1,13 @@
 import { forSeeds, randomFacedRolls, toRollInputs } from '@/testUtils/random-sessions';
 
-import { findNotableRolls, MAX_SUBJECT_FINDINGS, MIN_EXPECTED_COUNT, MIN_ROLLS, type SubjectFinding, Z_THRESHOLD } from './findings';
+import {
+  findNotableRolls,
+  MAX_SUBJECT_FINDINGS,
+  MIN_EXPECTED_COUNT,
+  MIN_ROLLS,
+  type SubjectFinding,
+  Z_THRESHOLD,
+} from './findings';
 import { parseCoachPayload } from './payload';
 import { toPayload } from './prompt';
 
@@ -12,11 +19,19 @@ const COLD_SEVEN_WEIGHTS = [1, 1, 1, 1, 1, 3];
 /** Fair and biased faces, cycled by seed. Biased faces make subjects (findings) appear. */
 const weightsFor = (seed: number) => {
   // The last profile favours 6, which makes sevens come up less often, so cold-seven candidates appear.
-  const profiles = [undefined, [1, 1, 1, 1, 1, 1.5], [1.6, 1, 1, 1, 1, 1], [1, 1, 1.4, 1, 1, 1], [1, 1.3, 1, 1, 1.3, 1], COLD_SEVEN_WEIGHTS];
+  const profiles = [
+    undefined,
+    [1, 1, 1, 1, 1, 1.5],
+    [1.6, 1, 1, 1, 1, 1],
+    [1, 1, 1.4, 1, 1, 1],
+    [1, 1.3, 1, 1, 1.3, 1],
+    COLD_SEVEN_WEIGHTS,
+  ];
   return profiles[seed % profiles.length];
 };
 
-const report = (seed: number) => findNotableRolls(toRollInputs(randomFacedRolls(seed, sizeFor(seed), weightsFor(seed))));
+const report = (seed: number) =>
+  findNotableRolls(toRollInputs(randomFacedRolls(seed, sizeFor(seed), weightsFor(seed))));
 
 const subjectsOf = (r: ReturnType<typeof report>): SubjectFinding[] => {
   if (r.status !== 'ok') return [];

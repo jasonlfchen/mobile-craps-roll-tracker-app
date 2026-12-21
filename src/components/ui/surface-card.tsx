@@ -11,17 +11,7 @@ type SurfaceCardProps = PropsWithChildren<{
 
 /** Rounded dark panel used for grouped content. */
 export function SurfaceCard({ children, style, padded = true, raised = false }: SurfaceCardProps) {
-  return (
-    <View
-      style={[
-        styles.base,
-        raised && styles.raised,
-        padded && styles.padded,
-        style,
-      ]}>
-      {children}
-    </View>
-  );
+  return <View style={[styles.base, raised && styles.raised, padded && styles.padded, style]}>{children}</View>;
 }
 
 const styles = StyleSheet.create({

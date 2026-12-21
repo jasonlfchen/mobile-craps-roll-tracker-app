@@ -30,8 +30,7 @@ export function BankrollChart({ series, label, height = 200 }: BankrollChartProp
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       accessible
       accessibilityRole="image"
-      accessibilityLabel={label}
-    >
+      accessibilityLabel={label}>
       {width > 0 ? (
         <Svg width={width} height={height}>
           {geometry.yTicks.map((tick) => (
@@ -53,8 +52,7 @@ export function BankrollChart({ series, label, height = 200 }: BankrollChartProp
               y={tick.y + 4}
               fill={colors.textMuted}
               fontSize={11}
-              textAnchor="end"
-            >
+              textAnchor="end">
               {`$${tick.value}`}
             </SvgText>
           ))}
@@ -66,8 +64,7 @@ export function BankrollChart({ series, label, height = 200 }: BankrollChartProp
               y={geometry.plot.y1 + 16}
               fill={colors.textMuted}
               fontSize={11}
-              textAnchor="middle"
-            >
+              textAnchor="middle">
               {String(tick.roll)}
             </SvgText>
           ))}

@@ -146,9 +146,7 @@ export default function RollScreen() {
               </Text>
             </View>
 
-            {loadError ? (
-              <Text style={styles.error}>{loadError.message}</Text>
-            ) : null}
+            {loadError ? <Text style={styles.error}>{loadError.message}</Text> : null}
 
             <SurfaceCard style={styles.stage}>
               <View style={styles.stageDice}>
@@ -156,11 +154,7 @@ export default function RollScreen() {
                 <View style={styles.total}>
                   <Text style={styles.totalLabel}>{editing ? `Editing ${editing.seq}` : `Roll ${nextRoll}`}</Text>
                   <Text style={[styles.totalValue, editing && { color: outcomeColor(editing.outcome) }]}>
-                    {pendingLeft != null
-                      ? '…'
-                      : editing
-                        ? String(editing.total)
-                        : '—'}
+                    {pendingLeft != null ? '…' : editing ? String(editing.total) : '—'}
                   </Text>
                   <Text style={styles.stateLabel}>
                     {tableStateLabel(editing ? editing.stateBefore : analysis.tableState)}
@@ -197,11 +191,7 @@ export default function RollScreen() {
               </View>
             ) : null}
 
-            <DieKeypad
-              onSelect={onDieSelect}
-              highlighted={pendingLeft}
-              disabled={busy || !diceSet}
-            />
+            <DieKeypad onSelect={onDieSelect} highlighted={pendingLeft} disabled={busy || !diceSet} />
 
             <View style={styles.controls}>
               <RoundAction
@@ -213,10 +203,7 @@ export default function RollScreen() {
               />
             </View>
 
-            <SectionHeader
-              title="Recent rolls"
-              trailing={<Text style={styles.count}>{analysis.rolls.length}</Text>}
-            />
+            <SectionHeader title="Recent rolls" trailing={<Text style={styles.count}>{analysis.rolls.length}</Text>} />
           </View>
         }
         ListEmptyComponent={
@@ -237,7 +224,12 @@ export default function RollScreen() {
 function DieSlot({ label, face, tone }: { label: string; face: Face | null; tone: 'lavender' | 'peach' }) {
   return (
     <View style={styles.slot}>
-      <DieFace face={face} size={76} tone={face ? tone : 'dark'} accessibilityLabel={`${label} die ${face ?? 'not set'}`} />
+      <DieFace
+        face={face}
+        size={76}
+        tone={face ? tone : 'dark'}
+        accessibilityLabel={`${label} die ${face ?? 'not set'}`}
+      />
       <Text style={styles.slotLabel}>{label}</Text>
     </View>
   );

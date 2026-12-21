@@ -19,7 +19,10 @@ type BetGroupsTableProps = {
 export function BetGroupsTable({ stats }: BetGroupsTableProps) {
   return (
     <SurfaceCard padded={false} style={styles.card}>
-      <View style={[styles.row, styles.headerRow]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View
+        style={[styles.row, styles.headerRow]}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants">
         <FitText style={[styles.cell, styles.headerText, styles.nameCol]}>Group</FitText>
         <FitText style={[styles.cell, styles.headerText, styles.tossedCol]}>Tossed</FitText>
         <FitText style={[styles.cell, styles.headerText, styles.shareCol]}>% Rolls</FitText>
@@ -39,8 +42,12 @@ export function BetGroupsTable({ stats }: BetGroupsTableProps) {
           <FitText style={[styles.cell, styles.bodyStrong, styles.tossedCol]}>{String(stat.tossed)}</FitText>
           <FitText style={[styles.cell, styles.body, styles.shareCol]}>{formatPercent(stat.percentOfRolls)}</FitText>
           <FitText style={[styles.cell, styles.body, styles.shareCol]}>{formatPercent(stat.expectedPercent)}</FitText>
-          <FitText style={[styles.cell, styles.body, styles.diffCol]}>{formatSignedPercent(stat.percentDifference)}</FitText>
-          <FitText style={[styles.cell, styles.body, styles.gsrCol]}>{stat.gsr == null ? '—' : stat.gsr.toFixed(2)}</FitText>
+          <FitText style={[styles.cell, styles.body, styles.diffCol]}>
+            {formatSignedPercent(stat.percentDifference)}
+          </FitText>
+          <FitText style={[styles.cell, styles.body, styles.gsrCol]}>
+            {stat.gsr == null ? '—' : stat.gsr.toFixed(2)}
+          </FitText>
         </View>
       ))}
     </SurfaceCard>
@@ -58,7 +65,10 @@ type HardWayNumbersTableProps = {
 export function HardWayNumbersTable({ stats }: HardWayNumbersTableProps) {
   return (
     <SurfaceCard padded={false} style={styles.card}>
-      <View style={[styles.row, styles.headerRow]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View
+        style={[styles.row, styles.headerRow]}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants">
         <FitText style={[styles.cell, styles.headerText, styles.nameCol]}>Hard way</FitText>
         <FitText style={[styles.cell, styles.headerText, styles.tossedCol]}>Tossed</FitText>
         <FitText style={[styles.cell, styles.headerText, styles.shareCol]}>% Rolls</FitText>
@@ -75,7 +85,9 @@ export function HardWayNumbersTable({ stats }: HardWayNumbersTableProps) {
           <FitText style={[styles.cell, styles.nameText, styles.nameCol]}>{stat.name}</FitText>
           <FitText style={[styles.cell, styles.bodyStrong, styles.tossedCol]}>{String(stat.tossed)}</FitText>
           <FitText style={[styles.cell, styles.body, styles.shareCol]}>{formatPercent(stat.percentOfRolls, 2)}</FitText>
-          <FitText style={[styles.cell, styles.body, styles.shareCol]}>{formatPercent(stat.expectedPercent, 2)}</FitText>
+          <FitText style={[styles.cell, styles.body, styles.shareCol]}>
+            {formatPercent(stat.expectedPercent, 2)}
+          </FitText>
         </View>
       ))}
     </SurfaceCard>

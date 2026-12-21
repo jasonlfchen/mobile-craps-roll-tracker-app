@@ -218,7 +218,7 @@ function spearman(xs: readonly number[], ys: readonly number[]): number | null {
   const rank = (values: readonly number[]): number[] => {
     const order = values.map((v, i) => [v, i] as const).sort((a, b) => a[0] - b[0]);
     const ranks = new Array<number>(values.length);
-    for (let start = 0; start < order.length; ) {
+    for (let start = 0; start < order.length;) {
       let end = start;
       while (end + 1 < order.length && order[end + 1][0] === order[start][0]) end++;
       const averageRank = (start + end) / 2 + 1;
@@ -245,7 +245,10 @@ function spearman(xs: readonly number[], ys: readonly number[]): number | null {
 }
 
 /** Compares the person's scores with the judge's, on the ids both have. */
-export function compare(human: ReadonlyMap<string, JudgeScores>, judge: ReadonlyMap<string, JudgeScores>): CalibrationResult {
+export function compare(
+  human: ReadonlyMap<string, JudgeScores>,
+  judge: ReadonlyMap<string, JudgeScores>,
+): CalibrationResult {
   const ids = [...human.keys()].filter((id) => judge.has(id));
   if (ids.length === 0) throw new Error('no ids in common');
 
@@ -318,10 +321,9 @@ export function compareBinary(
 
   const out = {} as Record<RubricId, BinaryStats>;
   for (const { id } of RUBRIC) {
-    const pairs = ids.map((recap) => [
-      human.get(recap)![id] >= HUMAN_PASS_AT,
-      judge.get(recap)![id] >= judgePassAt,
-    ] as const);
+    const pairs = ids.map(
+      (recap) => [human.get(recap)![id] >= HUMAN_PASS_AT, judge.get(recap)![id] >= judgePassAt] as const,
+    );
     const bothPass = pairs.filter(([h, j]) => h && j).length;
     const bothFail = pairs.filter(([h, j]) => !h && !j).length;
     const falseFail = pairs.filter(([h, j]) => h && !j).length;

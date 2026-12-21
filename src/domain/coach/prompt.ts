@@ -133,7 +133,8 @@ export type CoachPayload =
 
 /** The plain reading of a dice label, written in code. It says what the test shows, and no more. */
 export function diceReading(label: Exclude<InfluenceLabel, 'random'>): string {
-  if (label === 'influence') return 'the face pairs were spread unevenly, an influence signal. This shows the spread, not what caused it';
+  if (label === 'influence')
+    return 'the face pairs were spread unevenly, an influence signal. This shows the spread, not what caused it';
   return 'the face pairs were spread somewhat unevenly, a possible influence. This shows the spread, not what caused it';
 }
 

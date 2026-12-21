@@ -104,9 +104,7 @@ export function buildChartGeometry(
   }
 
   const points = data.map((p) => ({ x: xOf(p.index), y: yOf(p.value) }));
-  const d = points
-    .map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`)
-    .join(' ');
+  const d = points.map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
 
   return {
     plot,

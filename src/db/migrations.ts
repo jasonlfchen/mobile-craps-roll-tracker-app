@@ -59,9 +59,7 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
   // Version 3: the martingale-pass strategy was removed. A session saved on it moves to the power press,
   // so its Betting tab still shows a strategy instead of an empty screen.
   if (version < 3) {
-    await db.execAsync(
-      "UPDATE sessions SET strategy_id = 'power-press-inside' WHERE strategy_id = 'martingale-pass';",
-    );
+    await db.execAsync("UPDATE sessions SET strategy_id = 'power-press-inside' WHERE strategy_id = 'martingale-pass';");
   }
 
   await db.execAsync(`PRAGMA user_version = ${LATEST_VERSION};`);

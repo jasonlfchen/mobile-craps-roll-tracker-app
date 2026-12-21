@@ -28,14 +28,19 @@ export function NumberDistribution({ stats, rollCount }: NumberDistributionProps
           <FitText style={[styles.cell, styles.headerText, styles.tossedCol]}>Tossed</FitText>
           <FitText style={[styles.cell, styles.headerText, styles.probableCol]}>Probable</FitText>
           <FitText style={[styles.cell, styles.headerText, styles.diffCol]}>Diff</FitText>
-          <FitText style={[styles.cell, styles.headerText, styles.rangeCol]}>{`${STANDARD_DEVIATIONS} SD range`}</FitText>
+          <FitText
+            style={[styles.cell, styles.headerText, styles.rangeCol]}>{`${STANDARD_DEVIATIONS} SD range`}</FitText>
         </View>
 
         {stats.map((stat) => (
           <NumberRow key={stat.total} stat={stat} />
         ))}
 
-        <View style={[styles.row, styles.totalsRow]} accessible accessibilityRole="text" accessibilityLabel={totalsLabel(rollCount)}>
+        <View
+          style={[styles.row, styles.totalsRow]}
+          accessible
+          accessibilityRole="text"
+          accessibilityLabel={totalsLabel(rollCount)}>
           <FitText style={[styles.cell, styles.totalText, styles.numberCol]}>Total</FitText>
           <FitText style={[styles.cell, styles.totalText, styles.tossedCol]}>{String(rollCount)}</FitText>
           <FitText style={[styles.cell, styles.totalText, styles.probableCol]}>{String(rollCount)}</FitText>

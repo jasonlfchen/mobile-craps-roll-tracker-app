@@ -32,9 +32,7 @@ export type SessionAnalysis = {
 export function useSessionAnalysis(diceSet: DiceSet | null, rolls: StoredRoll[] | undefined): SessionAnalysis {
   return useMemo(() => {
     const source = rolls ?? [];
-    const analyzed = diceSet
-      ? source.map((roll) => ({ ...roll, ...analyzeRoll(diceSet, roll) }))
-      : [];
+    const analyzed = diceSet ? source.map((roll) => ({ ...roll, ...analyzeRoll(diceSet, roll) })) : [];
     const totals = analyzed.map((roll) => roll.total);
     // Replayed over every roll, so editing an earlier roll recolors the ones after it.
     const steps = replayTable(totals);

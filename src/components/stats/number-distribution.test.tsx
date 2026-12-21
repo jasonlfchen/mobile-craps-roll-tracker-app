@@ -19,7 +19,9 @@ function renderTable(stats = ALL_SEVENS, rollCount = ROLLS): Promise<Root> {
 
 /** Elements that are individually reachable by a screen reader (accessible rows). */
 function accessibleRows(renderer: Root) {
-  return renderer.container.queryAll((n) => n.props.accessible === true && typeof n.props.accessibilityLabel === 'string');
+  return renderer.container.queryAll(
+    (n) => n.props.accessible === true && typeof n.props.accessibilityLabel === 'string',
+  );
 }
 
 describe('NumberDistribution', () => {
@@ -63,7 +65,9 @@ describe('NumberDistribution', () => {
     const renderer = await renderTable(computeNumberStats(BONETRACKER_TOTALS), 142);
     const three = renderer.container.queryAll((n) => n.props.accessibilityLabel?.startsWith('Number 3,'))[0];
     expect(three.props.accessibilityLabel).toMatch(/within range$/);
-    expect(renderer.container.queryAll((n) => typeof n.props.children === 'string' && /[▲▼]/.test(n.props.children))).toHaveLength(0);
+    expect(
+      renderer.container.queryAll((n) => typeof n.props.children === 'string' && /[▲▼]/.test(n.props.children)),
+    ).toHaveLength(0);
   });
 
   test('the column header row is hidden from screen readers', async () => {

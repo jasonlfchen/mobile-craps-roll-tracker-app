@@ -5,13 +5,5 @@ import { Text, type TextProps } from 'react-native';
  * down to 60% of its size, so table cells scale with the screen width.
  */
 export function FitText({ style, ...props }: TextProps) {
-  return (
-    <Text
-      numberOfLines={1}
-      adjustsFontSizeToFit
-      minimumFontScale={0.6}
-      style={style}
-      {...props}
-    />
-  );
+  return <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={style} {...props} />;
 }

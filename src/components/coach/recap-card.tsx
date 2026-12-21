@@ -45,8 +45,7 @@ export function RecapCard({ summary, lines, state, canRequest, onRequest }: Reca
           styles.button,
           disabled && styles.buttonDisabled,
           pressed && !disabled && styles.buttonPressed,
-        ]}
-      >
+        ]}>
         {loading ? (
           <ActivityIndicator color={colors.textOnAccent} />
         ) : (

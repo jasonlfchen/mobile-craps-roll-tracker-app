@@ -12,7 +12,6 @@ export type ChatRequest = {
   tableMinimum: number;
 };
 
-
 type Obj = Record<string, unknown>;
 
 function isObject(value: unknown): value is Obj {

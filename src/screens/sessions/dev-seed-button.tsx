@@ -24,7 +24,9 @@ export function DevSeedButton({ onSeeded }: { onSeeded: () => void }) {
       onSeeded();
       Alert.alert(
         'Sample sessions',
-        result.added.length > 0 ? `Added ${result.added.length} sample sessions.` : 'The sample sessions are already loaded.',
+        result.added.length > 0
+          ? `Added ${result.added.length} sample sessions.`
+          : 'The sample sessions are already loaded.',
       );
     } catch (err) {
       Alert.alert('Could not load samples', err instanceof Error ? err.message : 'Unknown error');
@@ -39,8 +41,7 @@ export function DevSeedButton({ onSeeded }: { onSeeded: () => void }) {
       accessibilityState={{ disabled: busy }}
       disabled={busy}
       onPress={load}
-      style={styles.button}
-    >
+      style={styles.button}>
       <Text style={styles.label}>{busy ? 'Loading samples…' : 'Load sample sessions (dev only)'}</Text>
     </Pressable>
   );
