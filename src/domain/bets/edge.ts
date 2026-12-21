@@ -21,7 +21,9 @@ export type BetId =
   | 'hardFour'
   | 'hardSix'
   | 'hardEight'
-  | 'hardTen';
+  | 'hardTen'
+  | 'hopEasy'
+  | 'hopHard';
 
 const TOTAL_COMBINATIONS = 36;
 const SEVEN_WAYS = waysToRoll(7);
@@ -127,6 +129,12 @@ export function houseEdge(
     case 'hardSix':
     case 'hardEight':
       return hardWayEdge(6, payouts.hardSix);
+    case 'hopEasy':
+      // One exact non-double pair: 2 of 36 outcomes (either die can show either face).
+      return 1 - (2 * (payouts.hopEasy + 1)) / TOTAL_COMBINATIONS;
+    case 'hopHard':
+      // One exact double: 1 of 36 outcomes.
+      return 1 - (payouts.hopHard + 1) / TOTAL_COMBINATIONS;
     default:
       return placeOrBuyOrLayEdge(bet, payouts);
   }

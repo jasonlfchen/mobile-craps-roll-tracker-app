@@ -22,6 +22,10 @@ export type PayoutConfig = {
   hardFour: number;
   /** Hard 6 and hard 8 pay. */
   hardSix: number;
+  /** A hop on one exact non-double pair (for example 2-4) pays. [config] */
+  hopEasy: number;
+  /** A hop on one exact double (for example 3-3) pays. [config] */
+  hopHard: number;
   /** Buy and Lay commission rate. */
   commissionRate: number;
   /** Auto-buy threshold: a Place bet of at least this amount on an auto-buy point is treated as a Buy. [config] */
@@ -44,6 +48,8 @@ export const DEFAULT_PAYOUTS: PayoutConfig = {
   anyCraps: 7,
   hardFour: 7,
   hardSix: 9,
+  hopEasy: 15,
+  hopHard: 30,
   commissionRate: 0.05,
   autoBuyMinimum: 20,
   autoBuyPoints: [4, 10],

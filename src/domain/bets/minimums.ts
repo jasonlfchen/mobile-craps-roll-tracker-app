@@ -1,5 +1,8 @@
 import type { BetId } from './edge';
-import type { StrategyBet } from './strategy';
+import type { HardwayPoint, StrategyBet } from './strategy';
+
+/** The engine's bet id for each hardway point. */
+export const HARDWAY_IDS: Record<HardwayPoint, BetId> = { 4: 'hardFour', 6: 'hardSix', 8: 'hardEight', 10: 'hardTen' };
 
 /**
  * How a bet relates to the table minimum.
@@ -45,6 +48,8 @@ export const MINIMUM_RULES: Record<BetId, MinimumRule> = {
   hardSix: 'at-or-above',
   hardEight: 'at-or-above',
   hardTen: 'at-or-above',
+  hopEasy: 'below-allowed',
+  hopHard: 'below-allowed',
 };
 
 /**
@@ -69,6 +74,26 @@ export function tableMinimumViolation(bets: readonly StrategyBet[], tableMinimum
     } else if (bet.kind === 'field') {
       if (MINIMUM_RULES.field === 'at-or-above' && typeof bet.amount === 'number' && below(bet.amount)) {
         return `a field bet cannot be below the table minimum of $${tableMinimum}`;
+      }
+    } else if (bet.kind === 'hardway') {
+      if (
+        MINIMUM_RULES[HARDWAY_IDS[bet.point]] === 'at-or-above' &&
+        typeof bet.amount === 'number' &&
+        below(bet.amount)
+      ) {
+        return `a Hard ${bet.point} bet cannot be below the table minimum of $${tableMinimum}`;
+      }
+    } else if (bet.kind === 'hop' || bet.kind === 'hopPair') {
+      const id: BetId =
+        bet.kind === 'hop'
+          ? bet.way === 'hard'
+            ? 'hopHard'
+            : 'hopEasy'
+          : bet.faces[0] === bet.faces[1]
+            ? 'hopHard'
+            : 'hopEasy';
+      if (MINIMUM_RULES[id] === 'at-or-above' && below(bet.amount)) {
+        return `a hop bet cannot be below the table minimum of $${tableMinimum}`;
       }
     }
   }

@@ -40,7 +40,10 @@ export const STRATEGY_FORMAT =
   '{kind:"line", line:"pass"|"dontPass", amount: whole number or "minimum", odds:"none"|"max"|1-5, progression:"flat"|"martingale", maxDoublings (1-8 if martingale, else 0)}; ' +
   '{kind:"place", point:4|5|6|8|9|10, amount: whole number or "minimum", presses: optional 1-4 (each win doubles the bet, then the next win collects and drops it back to the base), pressScope: optional "self" (default, each number has its own count) or "group" (all group bets share one count), when: optional}; ' +
   '{kind:"field", amount: whole number or "minimum", when: optional}; ' +
-  '{kind:"anySeven", amount, when: optional}. ' +
+  '{kind:"anySeven", amount, when: optional}; ' +
+  '{kind:"hardway", point:4|6|8|10, amount: whole number or "minimum", when: optional}; ' +
+  '{kind:"hop", total: a total the dice can make, way:"easy"|"hard", amount (bet on each pair of that total: easy 6 is 1-5 and 2-4), when: optional}; ' +
+  '{kind:"hopPair", faces:[1-6, 1-6], amount, when: optional} (one exact pair; needs the dice faces). ' +
   'when is "always" (default), "pointOn" (works only while a point is on) or "comeOut" (works only on come-out rolls). ' +
   `Example: ${JSON.stringify(STRATEGY_EXAMPLE)}`;
 
@@ -208,13 +211,20 @@ export function runTool(name: string, input: unknown, ctx: ToolContext): ToolRes
       if (!isObject(input)) return { ok: false, error: 'invalid input' };
       const resolved = resolveStrategy(input, ctx);
       if ('error' in resolved) return { ok: false, error: resolved.error };
-      const totals = ctx.rolls.map((r) => r.total);
-      const result = walkForward(resolved.strategy, totals, { tableMinimum: ctx.tableMinimum });
+      // Each roll says whether it was a double (its hard way), which hardways and hops by total need.
+      const rolls = ctx.rolls.map((r) => ({ total: r.total, double: r.hardWay !== null }));
+      let result: ReturnType<typeof walkForward>;
+      try {
+        result = walkForward(resolved.strategy, rolls, { tableMinimum: ctx.tableMinimum });
+      } catch (error) {
+        // A hop on an exact pair needs faces, which chat sessions do not carry.
+        return { ok: false, error: error instanceof Error ? error.message : 'the strategy could not be tested' };
+      }
       return {
         ok: true,
         data: {
           strategyId: resolved.strategy.id,
-          sessionRolls: totals.length,
+          sessionRolls: rolls.length,
           inSample: { rolls: result.inSample.rolls, netDollars: result.inSample.net, z: result.inSample.z },
           outOfSample: { rolls: result.outOfSample.rolls, netDollars: result.outOfSample.net, z: result.outOfSample.z },
           verdict: result.verdict,

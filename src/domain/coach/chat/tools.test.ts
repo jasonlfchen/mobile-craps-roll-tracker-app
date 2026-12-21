@@ -123,6 +123,41 @@ describe('backtest_on_session', () => {
     expect(data.sessionRolls).toBe(400);
     expect(data.inSample.rolls + data.outOfSample.rolls).toBe(400);
   });
+
+  test('backtests a hardway, reading doubles from the hard way of each roll', () => {
+    const hard6 = JSON.stringify({
+      id: 'hard-6',
+      name: 'Hard 6',
+      description: '',
+      bets: [{ kind: 'hardway', point: 6, amount: 15 }],
+    });
+    // A 3-3 then a 7: the hard 6 wins 9:1 on the first roll and loses on the second.
+    const ctx: ToolContext = {
+      rolls: [
+        { total: 6, hardWay: 6 },
+        { total: 7, hardWay: null },
+      ],
+      tableMinimum: 15,
+    };
+    const result = runTool('backtest_on_session', { strategy_id: null, strategy_json: hard6 }, ctx);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const data = result.data as { inSample: { netDollars: number }; outOfSample: { netDollars: number } };
+    expect(data.inSample.netDollars).toBe(135);
+    expect(data.outOfSample.netDollars).toBe(-15);
+  });
+
+  test('explains that a hop on an exact pair cannot be tested without faces', () => {
+    const pair = JSON.stringify({
+      id: 'hop-2-4',
+      name: 'Hop 2-4',
+      description: '',
+      bets: [{ kind: 'hopPair', faces: [2, 4], amount: 1 }],
+    });
+    const result = runTool('backtest_on_session', { strategy_id: null, strategy_json: pair }, sessionOf(40));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/needs the dice faces/);
+  });
 });
 
 describe('session_findings', () => {
@@ -174,13 +209,13 @@ describe('documented strategy format', () => {
   });
 
   test('a wrong kind names the value it got', () => {
-    const bad = JSON.stringify({ id: 'bad', name: 'Bad', description: '', bets: [{ kind: 'hop', amount: 5 }] });
+    const bad = JSON.stringify({ id: 'bad', name: 'Bad', description: '', bets: [{ kind: 'horn', amount: 5 }] });
     const result = runTool(
       'evaluate_strategy',
       { strategy_id: null, strategy_json: bad },
       { rolls: [], tableMinimum: 15 },
     );
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toMatch(/got "hop"/);
+    if (!result.ok) expect(result.error).toMatch(/got "horn"/);
   });
 });

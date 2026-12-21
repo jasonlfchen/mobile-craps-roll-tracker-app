@@ -6,7 +6,20 @@ import { mulberry32, rollDice } from './random';
 import { DEFAULT_PAYOUTS, type PayoutConfig } from './payouts';
 import { SEVEN, STANDARD_RULES, type TableRules } from './rules';
 import { COME_OUT, stepTable, type TableState } from './table-state';
-import type { AnySevenBet, FieldBet, LineBet, OddsSetting, PlaceBet, Strategy, Timing } from './strategy';
+import { hopCombos, matchesPair } from './hops';
+import type {
+  AnySevenBet,
+  FieldBet,
+  HardwayBet,
+  HardwayPoint,
+  HopBet,
+  HopPairBet,
+  LineBet,
+  OddsSetting,
+  PlaceBet,
+  Strategy,
+  Timing,
+} from './strategy';
 
 /**
  * One roll for the simulator. Faces are needed by bets that depend on the exact dice (hops on a pair);
@@ -64,6 +77,11 @@ export type SimulationResult = {
   perRoll: number[];
 };
 
+/** Hard 4 and hard 10 pay the same; so do hard 6 and hard 8. */
+function hardwayPayout(point: HardwayPoint, payouts: PayoutConfig): number {
+  return point === 4 || point === 10 ? payouts.hardFour : payouts.hardSix;
+}
+
 /** Field outcomes that lose: 5, 6, 7 and 8. */
 const FIELD_LOSES = new Set([5, 6, 7, 8]);
 
@@ -106,6 +124,10 @@ export function simulate(strategy: Strategy, rolls: SimInput, options: SimOption
   if (violation) throw new Error(violation);
   const fieldAmount = fieldBet ? (fieldBet.amount === 'minimum' ? tableMinimum : fieldBet.amount) : 0;
   const anySevenBet = strategy.bets.find((bet): bet is AnySevenBet => bet.kind === 'anySeven') ?? null;
+  const hardwayBets = strategy.bets.filter((bet): bet is HardwayBet => bet.kind === 'hardway');
+  const hopBets = strategy.bets.filter((bet): bet is HopBet => bet.kind === 'hop');
+  const hopPairBets = strategy.bets.filter((bet): bet is HopPairBet => bet.kind === 'hopPair');
+  const needsDouble = hardwayBets.length > 0 || hopBets.length > 0;
 
   let state: TableState = COME_OUT;
   let losses = 0;
@@ -127,7 +149,15 @@ export function simulate(strategy: Strategy, rolls: SimInput, options: SimOption
       busted = true;
       break;
     }
-    const { total } = toSimRoll(input);
+    const roll = toSimRoll(input);
+    const { total } = roll;
+    const double = roll.faces ? roll.faces[0] === roll.faces[1] : roll.double;
+    if (needsDouble && double === undefined) {
+      throw new Error('hardway and hop bets need to know whether each roll was a double');
+    }
+    if (hopPairBets.length > 0 && !roll.faces) {
+      throw new Error('a hop on an exact pair needs the dice faces of every roll');
+    }
     const before = net;
     const { outcome, stateAfter } = stepTable(state, total, rules);
 
@@ -205,6 +235,32 @@ export function simulate(strategy: Strategy, rolls: SimInput, options: SimOption
     if (anySevenBet && isWorking(anySevenBet.when, state)) {
       wagered += anySevenBet.amount;
       net += total === SEVEN ? winnings(anySevenBet.amount, payouts.anySeven) : -anySevenBet.amount;
+    }
+
+    // A hardway is decided by a 7 or by its point; any other roll leaves it up. After a loss it is bet
+    // again, so the stake counts once per decision.
+    for (const bet of hardwayBets) {
+      if (!isWorking(bet.when, state) || (total !== SEVEN && total !== bet.point)) continue;
+      const amount = bet.amount === 'minimum' ? tableMinimum : bet.amount;
+      wagered += amount;
+      net += total === bet.point && double ? winnings(amount, hardwayPayout(bet.point, payouts)) : -amount;
+    }
+
+    // A hop by total is one bet per covered pair. The winning pair pays; the others lose.
+    for (const bet of hopBets) {
+      if (!isWorking(bet.when, state)) continue;
+      const combos = hopCombos(bet.total, bet.way).length;
+      wagered += bet.amount * combos;
+      const hit = total === bet.total && double === (bet.way === 'hard');
+      const payout = bet.way === 'hard' ? payouts.hopHard : payouts.hopEasy;
+      net += hit ? winnings(bet.amount, payout) - bet.amount * (combos - 1) : -bet.amount * combos;
+    }
+
+    for (const bet of hopPairBets) {
+      if (!isWorking(bet.when, state) || !roll.faces) continue;
+      wagered += bet.amount;
+      const payout = bet.faces[0] === bet.faces[1] ? payouts.hopHard : payouts.hopEasy;
+      net += matchesPair(roll.faces, bet.faces) ? winnings(bet.amount, payout) : -bet.amount;
     }
 
     if (lineBet) {

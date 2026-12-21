@@ -1,4 +1,6 @@
+import type { Face } from '../dice';
 import { PLACE_UNIT, type PointNumber } from './edge';
+import { hopCombos, type HopWay } from './hops';
 import { DEFAULT_PAYOUTS } from './payouts';
 import { tableMinimumViolation } from './minimums';
 
@@ -56,7 +58,27 @@ export type FieldBet = { kind: 'field'; amount: number | 'minimum'; when?: Timin
 /** Any 7 is re-bet every working roll. */
 export type AnySevenBet = { kind: 'anySeven'; amount: number; when?: Timing };
 
-export type StrategyBet = LineBet | PlaceBet | FieldBet | AnySevenBet;
+/** Hardway points: the doubles that can be made the hard way and lost the easy way. */
+export type HardwayPoint = 4 | 6 | 8 | 10;
+export const HARDWAY_POINTS: readonly HardwayPoint[] = [4, 6, 8, 10];
+
+/**
+ * A hardway stays up while it works. It wins when the point comes as a double, and loses on the easy
+ * way or a 7; after a loss it is bet again, so each resolved decision counts its stake once. 'minimum'
+ * sizes it to the table minimum.
+ */
+export type HardwayBet = { kind: 'hardway'; point: HardwayPoint; amount: number | 'minimum'; when?: Timing };
+
+/**
+ * A one-roll hop on a total. 'easy' bets `amount` on each non-double pair of the total (easy 6 is
+ * 1-5 and 2-4, so $2 on the table for amount 1); 'hard' bets it on the double.
+ */
+export type HopBet = { kind: 'hop'; total: number; way: HopWay; amount: number; when?: Timing };
+
+/** A one-roll hop on one exact pair of faces, in either order. Needs the dice faces of every roll. */
+export type HopPairBet = { kind: 'hopPair'; faces: [Face, Face]; amount: number; when?: Timing };
+
+export type StrategyBet = LineBet | PlaceBet | FieldBet | AnySevenBet | HardwayBet | HopBet | HopPairBet;
 
 /** A betting strategy as plain JSON, so a model can propose one and the simulator can check it. */
 export type Strategy = {
@@ -198,15 +220,80 @@ function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: 
       if (amountError) return { error: amountError };
       return { bet: { kind: raw.kind, amount: raw.amount as number, ...timing.when } };
     }
+    case 'hardway': {
+      const extra = onlyKeys(raw, ['kind', 'point', 'amount', 'when']);
+      if (extra) return { error: `${where}: ${extra}` };
+      if (!HARDWAY_POINTS.includes(raw.point as HardwayPoint))
+        return { error: `${where}: point must be 4, 6, 8 or 10` };
+      const timing = parseWhen(raw, where);
+      if ('error' in timing) return timing;
+      const point = raw.point as HardwayPoint;
+      if (raw.amount === 'minimum') return { bet: { kind: 'hardway', point, amount: 'minimum', ...timing.when } };
+      const amountError = checkAmount(raw.amount, `${where} amount`);
+      if (amountError) return { error: amountError };
+      return { bet: { kind: 'hardway', point, amount: raw.amount as number, ...timing.when } };
+    }
+    case 'hop': {
+      const extra = onlyKeys(raw, ['kind', 'total', 'way', 'amount', 'when']);
+      if (extra) return { error: `${where}: ${extra}` };
+      if (raw.way !== 'easy' && raw.way !== 'hard') return { error: `${where}: way must be easy or hard` };
+      if (typeof raw.total !== 'number' || hopCombos(raw.total, raw.way).length === 0) {
+        return { error: `${where}: no ${raw.way} hop exists for total ${JSON.stringify(raw.total)}` };
+      }
+      const timing = parseWhen(raw, where);
+      if ('error' in timing) return timing;
+      const amountError = checkAmount(raw.amount, `${where} amount`);
+      if (amountError) return { error: amountError };
+      return {
+        bet: { kind: 'hop', total: raw.total, way: raw.way, amount: raw.amount as number, ...timing.when },
+      };
+    }
+    case 'hopPair': {
+      const extra = onlyKeys(raw, ['kind', 'faces', 'amount', 'when']);
+      if (extra) return { error: `${where}: ${extra}` };
+      const faces = raw.faces;
+      const isFace = (value: unknown) =>
+        typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 6;
+      if (!Array.isArray(faces) || faces.length !== 2 || !faces.every(isFace)) {
+        return { error: `${where}: faces must be two whole numbers from 1 to 6` };
+      }
+      const timing = parseWhen(raw, where);
+      if ('error' in timing) return timing;
+      const amountError = checkAmount(raw.amount, `${where} amount`);
+      if (amountError) return { error: amountError };
+      // Stored lowest face first, so 4-2 and 2-4 are the same bet.
+      const [a, b] = faces as [Face, Face];
+      const pair: [Face, Face] = a <= b ? [a, b] : [b, a];
+      return { bet: { kind: 'hopPair', faces: pair, amount: raw.amount as number, ...timing.when } };
+    }
     default:
-      return { error: `${where}: kind must be line, place, field or anySeven (got ${JSON.stringify(raw.kind)})` };
+      return {
+        error: `${where}: kind must be line, place, field, anySeven, hardway, hop or hopPair (got ${JSON.stringify(raw.kind)})`,
+      };
+  }
+}
+
+/** What makes two bets the same bet, for the one-of-each rule. */
+function betKey(bet: StrategyBet): string {
+  switch (bet.kind) {
+    case 'place':
+      return `place${bet.point}`;
+    case 'hardway':
+      return `hardway${bet.point}`;
+    case 'hop':
+      return `${bet.way} hop ${bet.total}`;
+    case 'hopPair':
+      return `hop ${bet.faces[0]}-${bet.faces[1]}`;
+    default:
+      return bet.kind;
   }
 }
 
 /**
  * Checks untrusted JSON (for example, a strategy a model wrote) and returns a typed Strategy or
- * the first problem. Limits: at most one line bet, one place bet per point, one field and one
- * any-seven bet, and at most MAX_BETS bets in all.
+ * the first problem. Limits: at most one line bet, one place bet per point, one field, one any-seven
+ * bet, one hardway per point, one hop per total and way, one hop per pair, and at most MAX_BETS
+ * bets in all.
  */
 export function parseStrategy(input: unknown, tableMinimum: number = DEFAULT_PAYOUTS.tableMinimum): ParseResult {
   if (!isObject(input)) return { ok: false, error: 'strategy must be an object' };
@@ -234,7 +321,7 @@ export function parseStrategy(input: unknown, tableMinimum: number = DEFAULT_PAY
   if (violation) return { ok: false, error: violation };
   const counts = new Map<string, number>();
   for (const bet of bets) {
-    const key = bet.kind === 'place' ? `place${bet.point}` : bet.kind;
+    const key = betKey(bet);
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   for (const [key, count] of counts) {
