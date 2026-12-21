@@ -29,8 +29,17 @@ const payload: IdeasPayload = {
   tableMinimum: 25,
   replayBankroll: 2000,
   hasFaces: false,
-  seven: { rate: 12.4, fairRate: 16.7, z: -2.6 },
-  patterns: [{ label: '6 or 8', perStretch: 2.4, fairPerStretch: 1.67, sharePct: 71.3, fairSharePct: 62.5, z: 2.1 }],
+  seven: { pctOfRolls: 12.4, fairPctOfRolls: 16.7, z: -2.6 },
+  patterns: [
+    {
+      label: '6 or 8',
+      hitsPerStretch: 2.4,
+      fairHitsPerStretch: 1.67,
+      pctOfStretchesWithAny: 71.3,
+      fairPctOfStretchesWithAny: 62.5,
+      z: 2.1,
+    },
+  ],
   bets: [{ label: 'Place 6', fairHouseEdgePct: 1.52, firstHalfEdgePct: 9.8, z: 1.9, profit: 340, busted: false }],
   presses: [],
 };

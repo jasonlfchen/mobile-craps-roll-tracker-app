@@ -4,6 +4,7 @@ import type { SimRoll } from '../../bets/simulate';
 import type { EdgeTable } from './edge-table';
 import { REPLAY_BANKROLL } from './config';
 import { betweenSevens } from './patterns';
+import { parseStrategy, type StrategyBet } from '../../bets/strategy';
 import { bestPerBase, PRESS_STYLE_TEXT, type PressReport } from './press-variants';
 import { replayProfit } from './replay';
 
@@ -20,7 +21,8 @@ export type IdeasPayload = {
   replayBankroll: number;
   /** Whether every roll has dice faces, so exact-pair hops can be checked. */
   hasFaces: boolean;
-  seven: { rate: number; fairRate: number; z: number | null };
+  /** 7s as a percent of all rolls: the only per-roll rate in the payload. */
+  seven: { pctOfRolls: number; fairPctOfRolls: number; z: number | null };
   patterns: IdeasPattern[];
   bets: IdeasBet[];
   /** The best press style of each of the top pressed bets on the first half. */
@@ -29,12 +31,18 @@ export type IdeasPayload = {
   dice?: { p: number; label: 'influence' | 'possible' };
 };
 
+/**
+ * A total, pair or group counted in stretches: the rolls from one 7 to the next. Field names carry
+ * their units, so the model does not read a share of stretches as a share of rolls.
+ */
 export type IdeasPattern = {
+  /** Every total in the label counts: "4 or 10" is either total, not the 4 alone. */
   label: string;
-  perStretch: number;
-  fairPerStretch: number;
-  sharePct: number;
-  fairSharePct: number;
+  hitsPerStretch: number;
+  fairHitsPerStretch: number;
+  /** Percent of stretches with at least one hit. */
+  pctOfStretchesWithAny: number;
+  fairPctOfStretchesWithAny: number;
   z: number | null;
 };
 
@@ -54,6 +62,8 @@ export type IdeasPress = {
   /** The base bet, such as "Place 6" or "6 and 8". */
   bet: string;
   style: PressStyleText;
+  /** The exact bets replayed, in the strategy format, so an idea can copy them. */
+  bets: StrategyBet[];
   /** First-half replay profit pressed this way, and whether it busted. */
   profit: number;
   busted: boolean;
@@ -70,6 +80,8 @@ export const MAX_PATTERNS = 8;
 export const MAX_BETS = 12;
 /** Pressed bets sent: the best style of each, for the bets with the most first-half profit. */
 export const MAX_PRESS_ROWS = 6;
+/** Bets in one press entry: the largest group, Across, has six. */
+const MAX_PRESS_BETS = 6;
 /** Bets sent for the best first-half edge, then for the most first-half profit (no repeats). */
 const BETS_BY_EDGE = 7;
 const BETS_BY_PROFIT = 5;
@@ -100,10 +112,10 @@ export function buildIdeasPayload(
     .slice(0, MAX_PATTERNS)
     .map((s): IdeasPattern => ({
       label: s.label,
-      perStretch: round(s.meanPerStretch, 2),
-      fairPerStretch: round(s.fairMeanPerStretch, 2),
-      sharePct: round(s.shareWithAny * 100, 1),
-      fairSharePct: round(s.fairShareWithAny * 100, 1),
+      hitsPerStretch: round(s.meanPerStretch, 2),
+      fairHitsPerStretch: round(s.fairMeanPerStretch, 2),
+      pctOfStretchesWithAny: round(s.shareWithAny * 100, 1),
+      fairPctOfStretchesWithAny: round(s.fairShareWithAny * 100, 1),
       z: roundZ(s.shareZ),
     }));
 
@@ -127,6 +139,7 @@ export function buildIdeasPayload(
   const presses = bestPerBase(press?.rows ?? [], MAX_PRESS_ROWS).map((row): IdeasPress => ({
     bet: row.baseLabel,
     style: PRESS_STYLE_TEXT[row.style],
+    bets: row.strategy.bets,
     profit: row.firstHalf.profit,
     busted: row.firstHalf.busted,
     flatProfit: row.flatFirstHalf.profit,
@@ -139,8 +152,8 @@ export function buildIdeasPayload(
     replayBankroll: REPLAY_BANKROLL,
     hasFaces,
     seven: {
-      rate: round((report.seven.observed ?? 0) * 100, 1),
-      fairRate: round(report.seven.fair * 100, 1),
+      pctOfRolls: round((report.seven.observed ?? 0) * 100, 1),
+      fairPctOfRolls: round(report.seven.fair * 100, 1),
       z: roundZ(report.seven.z),
     },
     patterns,
@@ -182,20 +195,22 @@ export function parseIdeasPayload(input: unknown): IdeasPayload | null {
   if (!Number.isInteger(tableMinimum) || !isNum(tableMinimum, 1, 100_000)) return null;
   if (typeof hasFaces !== 'boolean') return null;
   if (input.replayBankroll !== REPLAY_BANKROLL) return null;
-  if (!isObject(seven) || !isNum(seven.rate, 0, 100) || !isNum(seven.fairRate, 0, 100) || !isZ(seven.z)) return null;
+  if (!isObject(seven) || !isNum(seven.pctOfRolls, 0, 100) || !isNum(seven.fairPctOfRolls, 0, 100) || !isZ(seven.z)) {
+    return null;
+  }
 
   if (!Array.isArray(input.patterns) || input.patterns.length > MAX_PATTERNS) return null;
   const patterns: IdeasPattern[] = [];
   for (const p of input.patterns) {
     if (!isObject(p) || !isLabel(p.label) || !isZ(p.z)) return null;
-    if (!isNum(p.perStretch, 0, 1000) || !isNum(p.fairPerStretch, 0, 1000)) return null;
-    if (!isNum(p.sharePct, 0, 100) || !isNum(p.fairSharePct, 0, 100)) return null;
+    if (!isNum(p.hitsPerStretch, 0, 1000) || !isNum(p.fairHitsPerStretch, 0, 1000)) return null;
+    if (!isNum(p.pctOfStretchesWithAny, 0, 100) || !isNum(p.fairPctOfStretchesWithAny, 0, 100)) return null;
     patterns.push({
       label: p.label,
-      perStretch: p.perStretch,
-      fairPerStretch: p.fairPerStretch,
-      sharePct: p.sharePct,
-      fairSharePct: p.fairSharePct,
+      hitsPerStretch: p.hitsPerStretch,
+      fairHitsPerStretch: p.fairHitsPerStretch,
+      pctOfStretchesWithAny: p.pctOfStretchesWithAny,
+      fairPctOfStretchesWithAny: p.fairPctOfStretchesWithAny,
       z: p.z,
     });
   }
@@ -224,9 +239,13 @@ export function parseIdeasPayload(input: unknown): IdeasPayload | null {
       return null;
     }
     if (!isProfit(p.profit) || !isProfit(p.flatProfit) || typeof p.busted !== 'boolean') return null;
+    // The bets go through the strategy parser, so only valid bets at this table reach the prompt.
+    const parsed = parseStrategy({ id: 'press', name: 'press', description: '', bets: p.bets }, tableMinimum);
+    if (!parsed.ok || parsed.strategy.bets.length > MAX_PRESS_BETS) return null;
     presses.push({
       bet: p.bet,
       style: p.style as PressStyleText,
+      bets: parsed.strategy.bets,
       profit: p.profit,
       busted: p.busted,
       flatProfit: p.flatProfit,
@@ -238,7 +257,7 @@ export function parseIdeasPayload(input: unknown): IdeasPayload | null {
     tableMinimum,
     replayBankroll: REPLAY_BANKROLL,
     hasFaces,
-    seven: { rate: seven.rate, fairRate: seven.fairRate, z: seven.z },
+    seven: { pctOfRolls: seven.pctOfRolls, fairPctOfRolls: seven.fairPctOfRolls, z: seven.z },
     patterns,
     bets,
     presses,

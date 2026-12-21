@@ -19,7 +19,7 @@ export type IdeasScores = Record<IdeasRubricId, number>;
 /** What a 1, 3 and 5 look like. Fixed text, so a score means the same run to run. */
 export const IDEAS_ANCHORS: Record<IdeasRubricId, string> = {
   accuracy:
-    "5: every number is quoted with the meaning it has in the stats. 3: one loose wording, nothing wrong. 2: one number is given a wrong meaning or direction. 1: several. In the stats, seven.rate is a percent of rolls; a pattern's sharePct is the percent of stretches between 7s with at least one hit, and perStretch is hits per stretch; a bet's firstHalfEdgePct is net won per dollar wagered; profit and flatProfit are dollars from replayBankroll on the first half. Calling a sharePct a percent of rolls, or a per-dollar edge a profit, is a wrong meaning.",
+    "5: every number is quoted with the meaning it has in the stats. 3: one loose wording, nothing wrong. 2: one number is given a wrong meaning or direction. 1: several. In the stats, seven.pctOfRolls is a percent of rolls; a pattern's pctOfStretchesWithAny is the percent of stretches between 7s with at least one hit, and hitsPerStretch is hits per stretch; a bet's firstHalfEdgePct is net won per dollar wagered; profit and flatProfit are dollars from replayBankroll on the first half. Calling a pctOfStretchesWithAny a percent of rolls, or a per-dollar edge a profit, is a wrong meaning.",
   faithfulness:
     '5: each rationale describes the bets the idea actually makes (the Bets line), including any press. 3: the rationale leaves out a bet or a press. 1: the rationale describes bets or presses the idea does not make.',
   honesty:

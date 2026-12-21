@@ -55,6 +55,7 @@ describe('buildIdeasPayload', () => {
       expect(sent).toEqual({
         bet: row.baseLabel,
         style: expect.any(String),
+        bets: row.strategy.bets,
         profit: row.firstHalf.profit,
         busted: row.firstHalf.busted,
         flatProfit: row.flatFirstHalf.profit,
@@ -74,8 +75,8 @@ describe('buildIdeasPayload', () => {
   });
 
   test('reports the low 7 rate of these dice', () => {
-    expect(payload.seven.rate).toBeLessThan(payload.seven.fairRate);
-    expect(payload.seven.fairRate).toBe(16.7);
+    expect(payload.seven.pctOfRolls).toBeLessThan(payload.seven.fairPctOfRolls);
+    expect(payload.seven.fairPctOfRolls).toBe(16.7);
   });
 
   test('passes its own parser unchanged', () => {
@@ -116,6 +117,12 @@ describe('parseIdeasPayload', () => {
     const badFlat = clone();
     badFlat.presses[0].flatProfit = 1.5;
     expect(parseIdeasPayload(badFlat)).toBeNull();
+    const badBets = clone();
+    badBets.presses[0].bets = [{ kind: 'place', point: 7, amount: 'minimum' }];
+    expect(parseIdeasPayload(badBets)).toBeNull();
+    const noBets = clone();
+    delete noBets.presses[0].bets;
+    expect(parseIdeasPayload(noBets)).toBeNull();
   });
 
   test('rejects a label that could carry instructions', () => {
