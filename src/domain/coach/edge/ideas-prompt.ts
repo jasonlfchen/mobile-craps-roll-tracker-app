@@ -11,6 +11,8 @@ The app will test every idea you propose on the second half of the log, which yo
 
 Each bet in the stats was also replayed alone on the first half from a bankroll of replayBankroll dollars at the table minimum. Its profit is the dollars it ended up or down, and busted means it lost the whole bankroll. The app replays every idea the same way, and ranks ideas by the profit they make on the held-out half.
 
+Pressing is how real players size their bets, so treat it as part of every idea. presses lists bets replayed pressed on the first half: a full press doubles the bet after a win, a half press adds half, and after the presses the next win collects and the bet drops back to its base; a regression starts high and drops to the minimum after the first win, locking in a profit. flatProfit is the same bet unpressed. Pressing changes how much is bet, not the house edge: it makes more when a number repeats before a 7, and loses more when a 7 comes after the bet has grown.
+
 Rules:
 1. Propose 1 to ${MAX_IDEAS} strategies by calling the propose_strategies tool. Always answer with that tool, never with plain text.
 2. Each strategy_json is one strategy as JSON text in this format: ${STRATEGY_FORMAT}
@@ -20,8 +22,9 @@ Rules:
 6. Quote only numbers that appear in the stats. Never invent a number, a payout or a win rate.
 7. Do not say the player controls, sets or influences the dice, and do not promise a result. Say "your rolls showed", not "you will".
 8. Favour bets and combinations that made the most profit on the replay, not only the best edge per dollar: a bet can win a high share of a small stake and still make little money. Avoid bets that busted. Profit on past rolls does not promise future profit, so never say it will repeat.
-9. Never use these phrases: ${BANNED_PHRASES.map((p) => `"${p}"`).join(', ')}.
-10. If a tool result reports errors, fix them and call propose_strategies again with the full list.`;
+9. For every Place or hardway bet, decide whether to press it, half press it, regress it or leave it flat, using presses and the format's presses, pressStyle and regressTo fields. When an idea presses or regresses, the rationale names the press result it relies on.
+10. Never use these phrases: ${BANNED_PHRASES.map((p) => `"${p}"`).join(', ')}.
+11. If a tool result reports errors, fix them and call propose_strategies again with the full list.`;
 }
 
 /** The user message: the payload as JSON, which is the only place the model may take numbers from. */

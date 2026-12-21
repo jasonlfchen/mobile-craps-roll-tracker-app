@@ -9,6 +9,10 @@ describe('buildIdeasSystemPrompt', () => {
   test('asks for ideas that made the most on the bankroll replay', () => {
     expect(prompt).toContain('replayBankroll');
     expect(prompt).toContain('Favour bets and combinations that made the most profit on the replay');
+    // Pressing is part of every idea: the styles are explained and each Place or hardway bet is decided.
+    expect(prompt).toContain('presses lists bets replayed pressed on the first half');
+    expect(prompt).toContain('Pressing changes how much is bet, not the house edge');
+    expect(prompt).toContain('decide whether to press it, half press it, regress it or leave it flat');
   });
 
   test('carries the strategy format and every banned phrase', () => {

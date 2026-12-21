@@ -15,6 +15,7 @@ import { EDGE_TABLE_MINIMUM } from '@/domain/coach/edge/config';
 import { buildEdgeTable } from '@/domain/coach/edge/edge-table';
 import { buildIdeasPayload } from '@/domain/coach/edge/ideas-payload';
 import { betweenSevens } from '@/domain/coach/edge/patterns';
+import { buildPressVariants } from '@/domain/coach/edge/press-variants';
 import { findNotableRolls } from '@/domain/coach/findings';
 import { formatPayload, toPayload } from '@/domain/coach/prompt';
 import { useCoachRecap } from '@/hooks/use-coach-recap';
@@ -47,6 +48,7 @@ export default function DiceCoachScreen() {
     [rolls],
   );
   const edgeTable = useMemo(() => buildEdgeTable(simRolls, { tableMinimum: EDGE_TABLE_MINIMUM }), [simRolls]);
+  const pressReport = useMemo(() => buildPressVariants(simRolls, EDGE_TABLE_MINIMUM), [simRolls]);
   const patternLines = useMemo(
     () => betweenSevensLines(betweenSevens(simRolls.map((r) => ({ total: r.total, double: r.double === true })))),
     [simRolls],
@@ -117,7 +119,7 @@ export default function DiceCoachScreen() {
             if (edgeTable.status !== 'ok') return;
             const firstHalf = simRolls.slice(0, edgeTable.splitAt);
             ideas.request({
-              payload: buildIdeasPayload(firstHalf, edgeTable, EDGE_TABLE_MINIMUM),
+              payload: buildIdeasPayload(firstHalf, edgeTable, EDGE_TABLE_MINIMUM, pressReport),
               rolls: simRolls,
               table: edgeTable,
               tableMinimum: EDGE_TABLE_MINIMUM,

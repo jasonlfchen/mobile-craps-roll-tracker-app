@@ -4,6 +4,7 @@ import type { SimRoll } from '../../bets/simulate';
 import type { EdgeTable } from './edge-table';
 import { REPLAY_BANKROLL } from './config';
 import { betweenSevens } from './patterns';
+import { PRESS_STYLE_TEXT, type PressReport } from './press-variants';
 import { replayProfit } from './replay';
 
 /**
@@ -22,6 +23,8 @@ export type IdeasPayload = {
   seven: { rate: number; fairRate: number; z: number | null };
   patterns: IdeasPattern[];
   bets: IdeasBet[];
+  /** The best press style of each of the top pressed bets on the first half. */
+  presses: IdeasPress[];
   /** The face-pair spread test on the first half. Left out when it reads as random or faces are unknown. */
   dice?: { p: number; label: 'influence' | 'possible' };
 };
@@ -47,10 +50,26 @@ export type IdeasBet = {
   busted: boolean;
 };
 
+export type IdeasPress = {
+  /** The base bet, such as "Place 6" or "6 and 8". */
+  bet: string;
+  style: PressStyleText;
+  /** First-half replay profit pressed this way, and whether it busted. */
+  profit: number;
+  busted: boolean;
+  /** First-half replay profit of the same bet unpressed. */
+  flatProfit: number;
+};
+
+type PressStyleText = (typeof PRESS_STYLE_TEXT)[keyof typeof PRESS_STYLE_TEXT];
+const PRESS_STYLE_TEXTS: readonly string[] = Object.values(PRESS_STYLE_TEXT);
+
 /** Upper bound on the request body, in characters. A full payload is a few thousand. */
 export const MAX_IDEAS_PAYLOAD_CHARS = 12_000;
 export const MAX_PATTERNS = 8;
 export const MAX_BETS = 12;
+/** Pressed bets sent: the best style of each, for the bets with the most first-half profit. */
+export const MAX_PRESS_ROWS = 6;
 /** Bets sent for the best first-half edge, then for the most first-half profit (no repeats). */
 const BETS_BY_EDGE = 7;
 const BETS_BY_PROFIT = 5;
@@ -64,11 +83,15 @@ const MAX_ABS_Z = 100;
 const round = (value: number, places: number) => Number(value.toFixed(places));
 const roundZ = (z: number | null) => (z === null ? null : round(z, 1));
 
-/** Builds the payload from the first half and the edge table, already split by the caller. */
+/**
+ * Builds the payload from the first half, the edge table and the press variants, already split by the
+ * caller. Only first-half figures are copied from either.
+ */
 export function buildIdeasPayload(
   firstHalf: readonly SimRoll[],
   table: Extract<EdgeTable, { status: 'ok' }>,
   tableMinimum: number,
+  press: PressReport | null = null,
 ): IdeasPayload {
   const report = betweenSevens(firstHalf.map((r) => ({ total: r.total, double: r.double === true })));
   const patterns = [...report.subjects]
@@ -101,6 +124,23 @@ export function buildIdeasPayload(
     busted: replay.busted,
   }));
 
+  // Press rows are sorted by first-half profit. Keep the best style of each base bet, so one bet
+  // pressed three ways does not crowd out the others.
+  const seen = new Set<string>();
+  const presses: IdeasPress[] = [];
+  for (const row of press?.rows ?? []) {
+    if (presses.length >= MAX_PRESS_ROWS) break;
+    if (seen.has(row.baseId)) continue;
+    seen.add(row.baseId);
+    presses.push({
+      bet: row.baseLabel,
+      style: PRESS_STYLE_TEXT[row.style],
+      profit: row.firstHalf.profit,
+      busted: row.firstHalf.busted,
+      flatProfit: row.flatFirstHalf.profit,
+    });
+  }
+
   const hasFaces = firstHalf.every((r) => r.faces !== undefined);
   const payload: IdeasPayload = {
     rolls: firstHalf.length,
@@ -114,6 +154,7 @@ export function buildIdeasPayload(
     },
     patterns,
     bets,
+    presses,
   };
 
   if (hasFaces) {
@@ -134,9 +175,10 @@ type Obj = Record<string, unknown>;
 const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNum = (v: unknown, min: number, max: number): v is number =>
   typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
+const isProfit = (v: unknown): v is number => Number.isInteger(v) && isNum(v, -MAX_ABS_PROFIT, MAX_ABS_PROFIT);
 const isZ = (v: unknown): v is number | null => v === null || isNum(v, -MAX_ABS_Z, MAX_ABS_Z);
 const isLabel = (v: unknown): v is string =>
-  typeof v === 'string' && v.length > 0 && v.length <= MAX_LABEL && /^[\w '()+/-]+$/.test(v);
+  typeof v === 'string' && v.length > 0 && v.length <= MAX_LABEL && /^[\w '(),+/-]+$/.test(v);
 
 /**
  * Checks a client-sent payload and rebuilds it from known fields only, as parseCoachPayload does
@@ -172,7 +214,7 @@ export function parseIdeasPayload(input: unknown): IdeasPayload | null {
   for (const b of input.bets) {
     if (!isObject(b) || !isLabel(b.label) || !isZ(b.z)) return null;
     if (!isNum(b.fairHouseEdgePct, -100, 100) || !isNum(b.firstHalfEdgePct, -100_000, 100_000)) return null;
-    if (!Number.isInteger(b.profit) || !isNum(b.profit, -MAX_ABS_PROFIT, MAX_ABS_PROFIT)) return null;
+    if (!isProfit(b.profit)) return null;
     if (typeof b.busted !== 'boolean') return null;
     bets.push({
       label: b.label,
@@ -184,6 +226,22 @@ export function parseIdeasPayload(input: unknown): IdeasPayload | null {
     });
   }
 
+  if (!Array.isArray(input.presses) || input.presses.length > MAX_PRESS_ROWS) return null;
+  const presses: IdeasPress[] = [];
+  for (const p of input.presses) {
+    if (!isObject(p) || !isLabel(p.bet) || typeof p.style !== 'string' || !PRESS_STYLE_TEXTS.includes(p.style)) {
+      return null;
+    }
+    if (!isProfit(p.profit) || !isProfit(p.flatProfit) || typeof p.busted !== 'boolean') return null;
+    presses.push({
+      bet: p.bet,
+      style: p.style as PressStyleText,
+      profit: p.profit,
+      busted: p.busted,
+      flatProfit: p.flatProfit,
+    });
+  }
+
   const payload: IdeasPayload = {
     rolls,
     tableMinimum,
@@ -192,6 +250,7 @@ export function parseIdeasPayload(input: unknown): IdeasPayload | null {
     seven: { rate: seven.rate, fairRate: seven.fairRate, z: seven.z },
     patterns,
     bets,
+    presses,
   };
   if (input.dice !== undefined) {
     const dice = input.dice;
