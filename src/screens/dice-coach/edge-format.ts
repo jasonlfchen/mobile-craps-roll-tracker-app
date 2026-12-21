@@ -31,6 +31,8 @@ export function shownRows(rows: readonly EdgeRow[]): EdgeRow[] {
   return [...held, ...rest].slice(0, Math.max(SHOWN_BETS, held.length));
 }
 
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 const pct = (value: number) => `${Math.round(value * 1000) / 10}%`;
 
 /**
@@ -48,7 +50,7 @@ export function betweenSevensLines(report: PatternReport): string[] {
     .filter((s) => s !== undefined)
     .map(
       (s) =>
-        `${s.label} before the 7: ${pct(s.shareWithAny)} of stretches (fair dice: ${pct(s.fairShareWithAny)}), ` +
+        `${capitalize(s.label)} before the 7: ${pct(s.shareWithAny)} of stretches (fair dice: ${pct(s.fairShareWithAny)}), ` +
         `${s.meanPerStretch.toFixed(2)} per stretch (fair: ${s.fairMeanPerStretch.toFixed(2)})`,
     );
 }

@@ -102,7 +102,7 @@ export function patternSubjects(): PatternSubject[] {
   for (const group of BET_GROUPS.filter((g) => !g.totals.includes(SEVEN))) {
     subjects.push({
       id: `group-${group.id}`,
-      label: group.name.toLowerCase(),
+      label: group.name,
       probability: group.totals.reduce((sum, t) => sum + waysToRoll(t), 0) / 36,
       matches: (roll) => group.totals.includes(roll.total),
     });

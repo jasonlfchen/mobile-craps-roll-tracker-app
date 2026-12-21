@@ -37,6 +37,19 @@ describe('edge-format', () => {
     expect(lines[0]).toBe('6 or 8 before the 7: 66.7% of stretches (fair dice: 62.5%), 1.00 per stretch (fair: 1.67)');
   });
 
+  test('betweenSevensLines starts each line with a capital, and keeps group names as written', () => {
+    const report = betweenSevens(
+      Array.from({ length: 2000 }, (_, i) => ({ total: [6, 9, 3, 7][i % 4], double: false })),
+    );
+    expect(report.subjects.find((s) => s.id === 'group-horn')?.label).toBe('Horn');
+    const easy = { ...report.subjects.find((s) => s.id === 'pair-6-8')!, id: 'easy-6', label: 'easy 6', shareZ: 9 };
+    const lines = betweenSevensLines({
+      ...report,
+      subjects: [report.subjects.find((s) => s.id === 'pair-6-8')!, easy],
+    });
+    expect(lines[1].startsWith('Easy 6 before the 7')).toBe(true);
+  });
+
   test('betweenSevensLines is empty before the first 7', () => {
     expect(betweenSevensLines(betweenSevens([{ total: 6, double: false }]))).toEqual([]);
   });
