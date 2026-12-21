@@ -4,17 +4,28 @@ import { useEffect, useMemo } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { betweenSevensLines } from './edge-format';
+import { EdgeFinderCard } from './edge-finder-card';
 import { RecapCard } from './recap-card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { RoundAction } from '@/components/ui/round-action';
+import { DEFAULT_PAYOUTS } from '@/domain/bets/payouts';
+import type { SimRoll } from '@/domain/bets/simulate';
 import { describeReport } from '@/domain/coach/describe';
+import { buildEdgeTable } from '@/domain/coach/edge/edge-table';
+import { buildIdeasPayload } from '@/domain/coach/edge/ideas-payload';
+import { betweenSevens } from '@/domain/coach/edge/patterns';
 import { findNotableRolls } from '@/domain/coach/findings';
 import { formatPayload, toPayload } from '@/domain/coach/prompt';
 import { useCoachRecap } from '@/hooks/use-coach-recap';
 import { useSession, useSessionRolls } from '@/hooks/use-session';
+import { useStrategyIdeas } from '@/hooks/use-strategy-ideas';
 import { useSessionAnalysis } from '@/hooks/use-session-analysis';
 import { useActiveSession } from '@/providers/active-session-provider';
 import { colors, spacing } from '@/theme/tokens';
+
+/** The Edge finder plays bets at the default table minimum. */
+const EDGE_TABLE_MINIMUM = DEFAULT_PAYOUTS.tableMinimum;
 
 export default function DiceCoachScreen() {
   const router = useRouter();
@@ -24,13 +35,37 @@ export default function DiceCoachScreen() {
   const { rolls } = useSessionAnalysis(session.data?.diceSet ?? null, rollState.rolls);
   const { state, request, reset } = useCoachRecap();
 
+  const ideas = useStrategyIdeas();
+
   const report = useMemo(() => findNotableRolls(rolls), [rolls]);
+
+  // Dice faces are kept, so exact-pair hops can be tested. Nothing here leaves the device.
+  const simRolls = useMemo(
+    () =>
+      rolls.map((r): SimRoll => ({
+        total: r.leftDie + r.rightDie,
+        faces: [r.leftDie, r.rightDie],
+        double: r.leftDie === r.rightDie,
+      })),
+    [rolls],
+  );
+  const edgeTable = useMemo(() => buildEdgeTable(simRolls, { tableMinimum: EDGE_TABLE_MINIMUM }), [simRolls]);
+  const patternLines = useMemo(
+    () => betweenSevensLines(betweenSevens(simRolls.map((r) => ({ total: r.total, double: r.double === true })))),
+    [simRolls],
+  );
 
   // A recap describes one set of findings. Changing the session or the findings clears it.
   const payloadText = useMemo(() => formatPayload(toPayload(report)), [report]);
   useEffect(() => {
     reset();
   }, [activeSessionId, payloadText, reset]);
+
+  // Ideas were tested on one log. A new roll or another session clears them.
+  const resetIdeas = ideas.reset;
+  useEffect(() => {
+    resetIdeas();
+  }, [activeSessionId, simRolls, resetIdeas]);
 
   if (activeSessionId == null && !session.loading) {
     return (
@@ -74,6 +109,23 @@ export default function DiceCoachScreen() {
           state={state}
           canRequest={report.status === 'ok'}
           onRequest={() => request(toPayload(report))}
+        />
+
+        <EdgeFinderCard
+          table={edgeTable}
+          patternLines={patternLines}
+          tableMinimum={EDGE_TABLE_MINIMUM}
+          state={ideas.state}
+          onRequest={() => {
+            if (edgeTable.status !== 'ok') return;
+            const firstHalf = simRolls.slice(0, edgeTable.splitAt);
+            ideas.request({
+              payload: buildIdeasPayload(firstHalf, edgeTable, EDGE_TABLE_MINIMUM),
+              rolls: simRolls,
+              table: edgeTable,
+              tableMinimum: EDGE_TABLE_MINIMUM,
+            });
+          }}
         />
       </ScrollView>
     </SafeAreaView>

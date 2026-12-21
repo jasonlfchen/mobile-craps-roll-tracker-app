@@ -1,0 +1,43 @@
+import type { EdgeRow, HalfResult } from '@/domain/coach/edge/edge-table';
+import { betweenSevens } from '@/domain/coach/edge/patterns';
+
+import { betweenSevensLines, resultLine, shownRows, signedPct, SHOWN_BETS } from './edge-format';
+
+const half = (playerEdge: number | null): HalfResult => ({ rolls: 200, net: 0, wagered: 100, playerEdge, z: null });
+const row = (id: string, verdict: EdgeRow['verdict']) =>
+  ({ id, label: id, verdict, firstHalf: half(0), heldOut: half(0), fairHouseEdge: 0.01 }) as unknown as EdgeRow;
+
+describe('edge-format', () => {
+  test('signedPct', () => {
+    expect(signedPct(0.0423)).toBe('+4.2%');
+    expect(signedPct(-0.1111)).toBe('-11.1%');
+    expect(signedPct(0)).toBe('0.0%');
+  });
+
+  test('resultLine names the fair house edge and both halves', () => {
+    expect(resultLine(0.01515, half(0.05), half(null))).toBe(
+      'House edge on fair dice 1.52% · Your first half +5.0% · Held-out half no bets',
+    );
+  });
+
+  test('shownRows puts held-up bets first and keeps all of them', () => {
+    const rows = [
+      ...Array.from({ length: 6 }, (_, i) => row(`a${i}`, 'no-edge')),
+      row('h1', 'held-up'),
+      row('h2', 'held-up'),
+    ];
+    const shown = shownRows(rows);
+    expect(shown.map((r) => r.id).slice(0, 2)).toEqual(['h1', 'h2']);
+    expect(shown).toHaveLength(SHOWN_BETS);
+  });
+
+  test('betweenSevensLines leads with 6 or 8 and states the fair values', () => {
+    const totals = [6, 8, 7, 5, 6, 7, 4, 7];
+    const lines = betweenSevensLines(betweenSevens(totals.map((total) => ({ total, double: false }))));
+    expect(lines[0]).toBe('6 or 8 before the 7: 66.7% of stretches (fair dice: 62.5%), 1.00 per stretch (fair: 1.67)');
+  });
+
+  test('betweenSevensLines is empty before the first 7', () => {
+    expect(betweenSevensLines(betweenSevens([{ total: 6, double: false }]))).toEqual([]);
+  });
+});

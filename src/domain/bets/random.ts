@@ -1,3 +1,5 @@
+import type { Face } from '../dice';
+
 /** A small seeded generator (mulberry32). The same seed always gives the same rolls. */
 export function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
@@ -9,8 +11,6 @@ export function mulberry32(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
-import type { Face } from '../dice';
 
 /** Totals from `count` fair two-dice rolls, drawn from the generator. */
 export function rollTotals(rng: () => number, count: number): number[] {
