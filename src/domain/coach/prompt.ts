@@ -2,6 +2,7 @@ import { BET_GROUPS, type BetGroup } from '../group-stats';
 import { HARD_WAY_EXPECTED_PERCENT } from '../hard-way-stats';
 import { waysToRoll } from '../number-stats';
 import { BOX_NUMBERS, PROBABLE_BSR, PROBABLE_SRR, type ProbableStatus } from '../stats';
+import type { InfluenceLabel } from '../dice-influence';
 import type { CoachReport, Direction, RatioStatus, SessionRatios, SubjectFinding } from './findings';
 
 /**
@@ -53,6 +54,7 @@ function glossary(): string {
     ...BET_GROUPS.map(groupLine),
     `- A hard way is a double (both dice the same). Each hard way has an expected share of ${(HARD_WAY_EXPECTED_PERCENT * 100).toFixed(2)}% (1 of 36).`,
     `- Probable (expected) count is rolls × share of the dice combinations.`,
+    `- The dice entry, when present, is a dice-influence test on the face pairs, with dice 1 and dice 2 treated alike. It says whether the pairs are spread unevenly. It does not say why. Its "reading" is the text to use.`,
   ].join('\n');
 }
 
@@ -74,6 +76,7 @@ Rules:
 8. Always give SRR and BSR from the session numbers, with their values, even when nothing else stood out. A ratio with status "above" or "below" may be described as standing out from what chance usually produces, using its exact value and its reading. A ratio with status "on-par" is ordinary: do not call it notable. Use each ratio's "reading" as written: do not work out a direction yourself. If \`findings\` is empty, say that no number, bet group or hard way stood out other than any ratio described above. Do not invent a pattern.
 9. Keep the answer to at most ${MAX_SENTENCES} sentences, in plain language for a phone screen. Do not use markdown.
 10. Never use these phrases: ${BANNED_PHRASES.map((p) => `"${p}"`).join(', ')}.
+11. If there is a dice entry, mention it in one sentence using its reading as written, within the sentence limit. Never say the dice or the shooter were controlled, biased or skilled.
 
 Probability table (dice combinations for each total, out of 36):
 ${probabilityTable()}
@@ -109,6 +112,15 @@ type PayloadSession = {
   bsr: PayloadRatio;
 };
 
+/**
+ * The dice-influence result, sent only when the spread is unusual. A random spread is not sent, so the
+ * recap says nothing about dice when there is nothing to say.
+ */
+export type PayloadDice = {
+  p: number;
+  label: Exclude<InfluenceLabel, 'random'>;
+};
+
 export type CoachPayload =
   | { status: 'insufficient-rolls'; rollCount: number; minRolls: number }
   | {
@@ -116,7 +128,14 @@ export type CoachPayload =
       rollCount: number;
       session: PayloadSession;
       findings: PayloadSubject[];
+      dice?: PayloadDice;
     };
+
+/** The plain reading of a dice label, written in code. It says what the test shows, and no more. */
+export function diceReading(label: Exclude<InfluenceLabel, 'random'>): string {
+  if (label === 'influence') return 'the face pairs were spread unevenly, an influence signal. This shows the spread, not what caused it';
+  return 'the face pairs were spread somewhat unevenly, a possible influence. This shows the spread, not what caused it';
+}
 
 const round = (value: number, places: number) => Number(value.toFixed(places));
 
@@ -164,11 +183,15 @@ export function toPayload(report: CoachReport): CoachPayload {
     return { status: report.status, rollCount: report.rollCount, minRolls: report.minRolls };
   }
   const subjects = report.findings.filter((f): f is SubjectFinding => f.kind !== 'session');
+  const dice = report.dice;
+  const sentDice: PayloadDice | undefined =
+    dice?.status === 'ok' && dice.label !== 'random' ? { p: round(dice.p, 4), label: dice.label } : undefined;
   return {
     status: report.status,
     rollCount: report.rollCount,
     session: payloadSession(report.ratios),
     findings: subjects.map(payloadSubject),
+    ...(sentDice ? { dice: sentDice } : {}),
   };
 }
 
@@ -201,13 +224,15 @@ export function formatPayload(payload: CoachPayload): string {
     ...r,
     reading: ratioReading(kind, r),
   });
+  const { dice, ...rest } = payload;
   const model = {
-    ...payload,
+    ...rest,
     session: {
       sevenCount: payload.session.sevenCount,
       srr: withReading('srr', payload.session.srr),
       bsr: withReading('bsr', payload.session.bsr),
     },
+    ...(dice ? { dice: { ...dice, reading: diceReading(dice.label) } } : {}),
   };
   return JSON.stringify(model, null, 2);
 }

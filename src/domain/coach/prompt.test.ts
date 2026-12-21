@@ -1,6 +1,7 @@
 import { waysToRoll } from '../number-stats';
 import { findNotableRolls, type RollInput } from './findings';
-import { BANNED_PHRASES, buildFindingsMessage, buildSystemPrompt, ratioReading, type CoachPayload } from './prompt';
+import { BANNED_PHRASES, buildFindingsMessage, buildSystemPrompt, diceReading, formatPayload, ratioReading, toPayload, type CoachPayload } from './prompt';
+import { JULY_2025, OCTOBER_2025 } from '../__fixtures__/bonetracker-sessions';
 
 const fromTotals = (totals: readonly number[]): RollInput[] => totals.map((total) => ({ total, hardWay: null }));
 
@@ -179,5 +180,45 @@ describe('ratioReading', () => {
   test('no seven yet gives an undefined ratio, whatever the status', () => {
     expect(ratioReading('srr', r(null, 'above'))).toBe('no seven has come up yet, so the ratio is not defined');
     expect(ratioReading('bsr', r(null, 'on-par'))).toBe('no seven has come up yet, so the ratio is not defined');
+  });
+});
+
+describe('dice entry in the payload', () => {
+  const faced = JULY_2025.rolls.map(([leftDie, rightDie]) => ({
+    total: leftDie + rightDie,
+    hardWay: leftDie === rightDie ? leftDie + rightDie : null,
+    leftDie,
+    rightDie,
+  }));
+  const julyReport = findNotableRolls(faced);
+
+  test('a spread that is an influence signal is sent with its p and label', () => {
+    const payload = toPayload(julyReport) as CoachPayload;
+    if (payload.status !== 'ok') throw new Error('expected ok');
+    expect(payload.dice).toEqual({ p: expect.any(Number), label: 'influence' });
+    expect((payload.dice as { p: number }).p).toBeCloseTo(0.044, 3);
+  });
+
+  test('the model message adds the code-written reading, and the system prompt says to use it', () => {
+    const message = JSON.parse(formatPayload(toPayload(julyReport))) as { dice: { reading: string } };
+    expect(message.dice.reading).toBe(diceReading('influence'));
+    expect(buildSystemPrompt()).toContain('11. If there is a dice entry, mention it in one sentence');
+  });
+
+  test('a random spread is not sent at all, so the recap is silent about dice', () => {
+    const octoberRolls = OCTOBER_2025.rolls.map(([leftDie, rightDie]) => ({
+      total: leftDie + rightDie,
+      hardWay: leftDie === rightDie ? leftDie + rightDie : null,
+      leftDie,
+      rightDie,
+    }));
+    const payload = toPayload(findNotableRolls(octoberRolls));
+    expect(payload.status === 'ok' && 'dice' in payload).toBe(false);
+  });
+
+  test('the two readings differ and name no numbers', () => {
+    expect(diceReading('influence')).not.toEqual(diceReading('possible'));
+    expect(diceReading('influence')).not.toMatch(/\d/);
+    expect(diceReading('possible')).not.toMatch(/\d/);
   });
 });

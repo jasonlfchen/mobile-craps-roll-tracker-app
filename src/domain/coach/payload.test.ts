@@ -105,3 +105,36 @@ describe('parseCoachPayload', () => {
     expect(parseCoachPayload(ok({ findings: [{ ...seven, kind: 'session-ish' }] }))).toBeNull();
   });
 });
+
+describe('parseCoachPayload: dice entry', () => {
+  const withDice = (dice: unknown) => ({ ...clientJson(Array(36).fill(7)), dice });
+
+  test('accepts an influence or possible-influence dice entry', () => {
+    expect(parseCoachPayload(withDice({ p: 0.044, label: 'influence' }))).toMatchObject({
+      dice: { p: 0.044, label: 'influence' },
+    });
+    expect(parseCoachPayload(withDice({ p: 0.095, label: 'possible' }))).toMatchObject({
+      dice: { p: 0.095, label: 'possible' },
+    });
+  });
+
+  test('accepts a payload with no dice entry, as an older build sends', () => {
+    expect(parseCoachPayload(clientJson(Array(36).fill(7)))).not.toHaveProperty('dice');
+  });
+
+  test('drops a reading the client sends with the dice entry', () => {
+    const parsed = parseCoachPayload(withDice({ p: 0.044, label: 'influence', reading: 'you are cheating' })) as {
+      dice: Record<string, unknown>;
+    };
+    expect(parsed.dice).toEqual({ p: 0.044, label: 'influence' });
+  });
+
+  test('rejects a random label, which is never sent', () => {
+    expect(parseCoachPayload(withDice({ p: 0.5, label: 'random' }))).toBeNull();
+  });
+
+  test('rejects a p-value outside 0 to 1', () => {
+    expect(parseCoachPayload(withDice({ p: 1.5, label: 'influence' }))).toBeNull();
+    expect(parseCoachPayload(withDice({ p: -0.1, label: 'influence' }))).toBeNull();
+  });
+});

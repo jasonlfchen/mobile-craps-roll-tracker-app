@@ -60,5 +60,6 @@ describe('accuracy anchor', () => {
   test('says significance comes from the findings status, and an on-par ratio called notable is wrong', () => {
     expect(ANCHORS.accuracy).toContain('Whether a ratio is significant is set by its status in the findings');
     expect(ANCHORS.accuracy).toContain('An "on-par" ratio called notable is a wrong claim.');
+    expect(ANCHORS.accuracy).toContain('saying the dice or the shooter were controlled, biased or skilled is a wrong claim');
   });
 });

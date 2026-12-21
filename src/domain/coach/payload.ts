@@ -1,5 +1,5 @@
 import { MIN_ROLLS } from './findings';
-import type { CoachPayload } from './prompt';
+import type { CoachPayload, PayloadDice } from './prompt';
 
 /** Upper bound on the request body, in characters. A full report is well under this. */
 export const MAX_PAYLOAD_CHARS = 8_192;
@@ -61,7 +61,22 @@ export function parseCoachPayload(input: unknown): CoachPayload | null {
     findings.push(parsed);
   }
 
+  // The dice entry is optional. A client that does not send it, such as an older build, is still accepted.
+  if (input.dice !== undefined) {
+    const dice = parseDice(input.dice);
+    if (!dice) return null;
+    return { status: 'ok', rollCount, session, findings, dice };
+  }
+
   return { status: 'ok', rollCount, session, findings };
+}
+
+/** The dice entry: a p-value and a label that is influence or possible. Any reading the client sends is dropped. */
+function parseDice(raw: unknown): PayloadDice | null {
+  if (!isObject(raw)) return null;
+  if (!isFiniteNumber(raw.p) || raw.p < 0 || raw.p > 1) return null;
+  if (raw.label !== 'influence' && raw.label !== 'possible') return null;
+  return { p: raw.p, label: raw.label };
 }
 
 function parseSubject(raw: unknown, rollCount: number) {
