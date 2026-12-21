@@ -6,10 +6,13 @@ import { useEffect, type PropsWithChildren } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { DATABASE_NAME, migrateDatabase } from '@/db/migrations';
+import { ErrorFallback } from '@/components/ui/error-fallback';
 import { ActiveSessionProvider } from '@/providers/active-session-provider';
 import { colors } from '@/theme/tokens';
 
 SplashScreen.preventAutoHideAsync();
+
+export const ErrorBoundary = ErrorFallback;
 
 export default function RootLayout() {
   return (
