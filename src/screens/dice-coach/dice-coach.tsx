@@ -4,7 +4,7 @@ import { useEffect, useMemo } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { RecapCard } from '@/components/coach/recap-card';
+import { RecapCard } from './recap-card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { RoundAction } from '@/components/ui/round-action';
 import { describeReport } from '@/domain/coach/describe';

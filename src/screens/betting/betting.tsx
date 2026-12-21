@@ -4,10 +4,10 @@ import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BankrollChart } from '@/components/betting/bankroll-chart';
-import { bankrollLabel } from '@/components/betting/bankroll-label';
-import { ResultSummary } from '@/components/betting/result-summary';
-import { SetupForm } from '@/components/betting/setup-form';
+import { BankrollChart } from './bankroll-chart';
+import { bankrollLabel } from './bankroll-label';
+import { ResultSummary } from './result-summary';
+import { SetupForm } from './setup-form';
 import { EmptyState } from '@/components/ui/empty-state';
 import { RoundAction } from '@/components/ui/round-action';
 import { SectionHeader } from '@/components/ui/section-header';
