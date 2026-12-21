@@ -16,6 +16,23 @@ const pass = (amount: number | 'minimum'): Strategy => ({
 });
 
 describe('runBankroll', () => {
+  test('replays hardway and hop bets from rolls with faces', () => {
+    const hard8: Strategy = { id: 't', name: 't', description: '', bets: [{ kind: 'hardway', point: 8, amount: 25 }] };
+    // A 2-3 leaves it up, then 4-4 wins Hard 8 at 9:1.
+    const rolls = [
+      { total: 5, faces: [2, 3] as const, double: false },
+      { total: 8, faces: [4, 4] as const, double: true },
+    ];
+    const run = runBankroll(hard8, rolls, { bankroll: 2000, tableMinimum: 25 });
+    expect(run.endingBankroll).toBe(2225);
+    expect(run.rollCount).toBe(2);
+  });
+
+  test('a hardway on totals alone is refused, since the dice are unknown', () => {
+    const hard8: Strategy = { id: 't', name: 't', description: '', bets: [{ kind: 'hardway', point: 8, amount: 25 }] };
+    expect(() => runBankroll(hard8, [8, 8], { bankroll: 2000, tableMinimum: 25 })).toThrow(/double/);
+  });
+
   test('a field win adds the payout to the starting bankroll', () => {
     // A 2 on the field pays 2:1, so $15 wins $30.
     const run = runBankroll(field(15), [2], { bankroll: 500, tableMinimum: 15 });

@@ -1,5 +1,11 @@
 /** Settings for the Edge finder. The table, the ideas route and the UI all read these. */
 
+/** The Edge finder plays every bet and idea at this table minimum. */
+export const EDGE_TABLE_MINIMUM = 25;
+
+/** Each idea is replayed from this bankroll, to report its ending balance and profit. */
+export const REPLAY_BANKROLL = 2_000;
+
 /** Rolls needed before anything is judged: 180 in each half, the dice-influence minimum. */
 export const EDGE_MIN_ROLLS = 360;
 

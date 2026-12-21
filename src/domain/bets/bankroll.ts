@@ -1,6 +1,6 @@
 import { DEFAULT_PAYOUTS } from './payouts';
 import { STANDARD_RULES, type TableRules } from './rules';
-import { simulate } from './simulate';
+import { simulate, type SimInput } from './simulate';
 import type { Strategy } from './strategy';
 
 export type BankrollOptions = {
@@ -35,13 +35,14 @@ export type BankrollRun = {
 };
 
 /**
- * Replays a strategy over the session's rolls from a starting bankroll. The engine does the betting;
+ * Replays a strategy over the session's rolls (totals, or rolls with faces for hardway and hop bets)
+ * from a starting bankroll. The engine does the betting;
  * this adds the bankroll line: where it ends, where it bottomed out, and the roll that busted it.
  * Play stops at the bust, and the bankroll is never shown below zero.
  */
-export function runBankroll(strategy: Strategy, totals: readonly number[], options: BankrollOptions): BankrollRun {
+export function runBankroll(strategy: Strategy, rolls: SimInput, options: BankrollOptions): BankrollRun {
   const { bankroll: start, tableMinimum, rules = STANDARD_RULES } = options;
-  const result = simulate(strategy, totals, { bankroll: start, tableMinimum, rules, payouts: DEFAULT_PAYOUTS });
+  const result = simulate(strategy, rolls, { bankroll: start, tableMinimum, rules, payouts: DEFAULT_PAYOUTS });
 
   // Walk the per-roll changes to find the roll that takes the bankroll to zero.
   let cumulative = 0;
@@ -62,7 +63,7 @@ export function runBankroll(strategy: Strategy, totals: readonly number[], optio
   let peak = start;
   let maxDrawdown = 0;
   let net = 0;
-  for (let i = 0; i < totals.length; i++) {
+  for (let i = 0; i < rolls.length; i++) {
     if (i < rollsPlayed) {
       net += result.perRoll[i];
       running = Math.max(0, start + net);
@@ -78,7 +79,7 @@ export function runBankroll(strategy: Strategy, totals: readonly number[], optio
     endingBankroll: series[series.length - 1],
     net,
     wagered: result.wagered,
-    rollCount: totals.length,
+    rollCount: rolls.length,
     rollsPlayed,
     busted: bustIndex >= 0,
     bustRoll: bustIndex >= 0 ? bustIndex + 1 : null,

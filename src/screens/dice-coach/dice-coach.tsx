@@ -9,9 +9,9 @@ import { EdgeFinderCard } from './edge-finder-card';
 import { RecapCard } from './recap-card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { RoundAction } from '@/components/ui/round-action';
-import { DEFAULT_PAYOUTS } from '@/domain/bets/payouts';
 import type { SimRoll } from '@/domain/bets/simulate';
 import { describeReport } from '@/domain/coach/describe';
+import { EDGE_TABLE_MINIMUM } from '@/domain/coach/edge/config';
 import { buildEdgeTable } from '@/domain/coach/edge/edge-table';
 import { buildIdeasPayload } from '@/domain/coach/edge/ideas-payload';
 import { betweenSevens } from '@/domain/coach/edge/patterns';
@@ -23,9 +23,6 @@ import { useStrategyIdeas } from '@/hooks/use-strategy-ideas';
 import { useSessionAnalysis } from '@/hooks/use-session-analysis';
 import { useActiveSession } from '@/providers/active-session-provider';
 import { colors, spacing } from '@/theme/tokens';
-
-/** The Edge finder plays bets at the default table minimum. */
-const EDGE_TABLE_MINIMUM = DEFAULT_PAYOUTS.tableMinimum;
 
 export default function DiceCoachScreen() {
   const router = useRouter();
