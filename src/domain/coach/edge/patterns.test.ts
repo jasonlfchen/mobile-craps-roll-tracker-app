@@ -1,21 +1,11 @@
-import { mulberry32, rollDice } from '../../bets/random';
+import { fairRolls, fewerSevens as biased } from './__fixtures__/dice';
 import { betweenSevens, patternSubjects, type PatternRoll } from './patterns';
 
 const roll = (total: number, double = false): PatternRoll => ({ total, double });
-const fair = (seed: number, count: number): PatternRoll[] =>
-  rollDice(mulberry32(seed), count).map(([a, b]) => ({ total: a + b, double: a === b }));
-
-/** Dice that throw fewer 7s: a 7 is thrown again with this chance. */
-function fewerSevens(seed: number, count: number, rethrow: number): PatternRoll[] {
-  const rng = mulberry32(seed);
-  const rolls: PatternRoll[] = [];
-  while (rolls.length < count) {
-    let [[a, b]] = rollDice(rng, 1);
-    if (a + b === 7 && rng() < rethrow) [[a, b]] = rollDice(rng, 1);
-    rolls.push({ total: a + b, double: a === b });
-  }
-  return rolls;
-}
+const asPattern = (rolls: ReturnType<typeof fairRolls>): PatternRoll[] =>
+  rolls.map((r) => ({ total: r.total, double: r.double === true }));
+const fair = (seed: number, count: number) => asPattern(fairRolls(seed, count));
+const fewerSevens = (seed: number, count: number, rethrow: number) => asPattern(biased(seed, count, rethrow));
 
 const byId = (report: ReturnType<typeof betweenSevens>, id: string) => {
   const stat = report.subjects.find((s) => s.id === id);
