@@ -130,24 +130,24 @@ The judge is not calibrated against a person yet, as with the recap judge at fir
 
 ## Results so far
 
-Three live runs on 2026-12-21, each 6 fixtures × 10 runs with a $5 cap. Each fix went in between runs.
+Four live runs on 2026-12-21, each 6 fixtures × 10 runs with a $5 cap. Each fix went in between runs.
 
 | Run                                                             | Failed runs (bar: 3) | Mean score | Accuracy | Faithfulness | Repairs | Pressed | Cost  |
 | --------------------------------------------------------------- | -------------------- | ---------- | -------- | ------------ | ------- | ------- | ----- |
 | 1. First run                                                    | 12                   | 4.09       | 3.68     | 3.63         | 46      | 93%     | $2.19 |
 | 2. Units named, press bets sent, press claims checked           | 11                   | 4.26       | 3.92     | 4.00         | 8       | 100%    | $2.48 |
 | 3. Each total of a pair sent, edge sides and rankings explained | 4                    | 4.45       | 4.33     | 4.10         | 1       | 100%    | $2.47 |
+| 4. Pair lines dropped, lines labelled by what they count        | 2 (pass)             | 4.36       | 4.18     | 4.03         | 4       | 100%    | $2.69 |
 
-All three fail the 5% bar. Honesty scored 5 in every run of the third. No idea held up on the held-out half in any run, as the calibration run predicts at these log lengths.
+Runs 1 to 3 fail the 5% bar; run 4 passes all three bars. No idea held up on the held-out half in any run, as the calibration run predicts at these log lengths.
 
 What the fixes removed:
 
 - **Run 1:** a share of stretches between 7s called a share of rolls. Fixed by putting the units in the field names.
 - **Run 1:** rationales that cited a regression result for bets that did not regress (8 runs). Fixed by sending each press entry's bets and checking cited press results in code.
-- **Run 2:** a "4 or 10" figure quoted as the 4 alone (6 runs). Sending each total of a pair cut this to 2.
+- **Runs 2 and 3:** a "4 or 10" figure quoted as the 4 alone (6 runs, then 2), and an easy-10 figure given for Place 10. Fixed in run 4: pair lines are no longer sent to the model, each Place number always has its own line, and lines are labelled "4 (easy or hard)", "10 easy only" and "4 hard only". The screen keeps its short labels.
 
-What still fails in run 3:
+What still fails in run 4 (2 runs, both scored 2 for accuracy):
 
-- **2 runs:** a "4 or 10" figure quoted as the 4 alone.
-- **1 run:** an easy-10 figure given as Place 10's stat.
-- **1 run:** a house edge compared with a player edge as if both were the player's.
+- a $60 Place 8 bet called "60 units";
+- a per-dollar edge (`firstHalfEdgePct`) described as a share of an edge.
