@@ -21,6 +21,9 @@ describe('buildIdeasSystemPrompt', () => {
     expect(prompt).toContain('it is the only figure that is a share of rolls');
     expect(prompt).toContain('pctOfStretchesWithAny is the percent of stretches');
     expect(prompt).toContain('"4 or 10" is either total');
+    expect(prompt).toContain("quote the single total's own figures");
+    expect(prompt).toContain('fairHouseEdgePct is the house');
+    expect(prompt).toContain('only when no other entry in the stats beats it');
     expect(prompt).toContain('Place 6 and 8 amounts and their regressTo are multiples of $6');
   });
 

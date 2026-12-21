@@ -77,6 +77,8 @@ const PRESS_STYLE_TEXTS: readonly string[] = Object.values(PRESS_STYLE_TEXT);
 /** Upper bound on the request body, in characters. A full payload is a few thousand. */
 export const MAX_IDEAS_PAYLOAD_CHARS = 12_000;
 export const MAX_PATTERNS = 8;
+/** Patterns sent at most: the top ones, plus each total of a top pair such as "4 or 10" (three pairs). */
+export const MAX_PATTERN_ROWS = MAX_PATTERNS + 6;
 export const MAX_BETS = 12;
 /** Pressed bets sent: the best style of each, for the bets with the most first-half profit. */
 export const MAX_PRESS_ROWS = 6;
@@ -106,10 +108,21 @@ export function buildIdeasPayload(
   press: PressReport | null = null,
 ): IdeasPayload {
   const report = betweenSevens(firstHalf.map((r) => ({ total: r.total, double: r.double === true })));
-  const patterns = [...report.subjects]
+  const ranked = [...report.subjects]
     .filter((s) => s.shareZ !== null)
-    .sort((a, b) => Math.abs(b.shareZ ?? 0) - Math.abs(a.shareZ ?? 0))
-    .slice(0, MAX_PATTERNS)
+    .sort((a, b) => Math.abs(b.shareZ ?? 0) - Math.abs(a.shareZ ?? 0));
+  const chosen = new Set(ranked.slice(0, MAX_PATTERNS));
+  // A pair's figure counts both totals, so each total goes with it: a Place bet on one number then has
+  // its own figure to quote, instead of borrowing the pair's.
+  for (const pattern of [...chosen]) {
+    const pair = /^pair-(\d+)-(\d+)$/.exec(pattern.id);
+    for (const total of pair ? [pair[1], pair[2]] : []) {
+      const single = ranked.find((s) => s.id === `total-${total}`);
+      if (single) chosen.add(single);
+    }
+  }
+  const patterns = ranked
+    .filter((s) => chosen.has(s))
     .map((s): IdeasPattern => ({
       label: s.label,
       hitsPerStretch: round(s.meanPerStretch, 2),
@@ -199,7 +212,7 @@ export function parseIdeasPayload(input: unknown): IdeasPayload | null {
     return null;
   }
 
-  if (!Array.isArray(input.patterns) || input.patterns.length > MAX_PATTERNS) return null;
+  if (!Array.isArray(input.patterns) || input.patterns.length > MAX_PATTERN_ROWS) return null;
   const patterns: IdeasPattern[] = [];
   for (const p of input.patterns) {
     if (!isObject(p) || !isLabel(p.label) || !isZ(p.z)) return null;

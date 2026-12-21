@@ -7,7 +7,7 @@ import {
   buildIdeasPayload,
   MAX_BETS,
   MAX_IDEAS_PAYLOAD_CHARS,
-  MAX_PATTERNS,
+  MAX_PATTERN_ROWS,
   MAX_PRESS_ROWS,
   parseIdeasPayload,
 } from './ideas-payload';
@@ -68,8 +68,17 @@ describe('buildIdeasPayload', () => {
     expect(buildIdeasPayload(firstHalf, table, 15).presses).toEqual([]);
   });
 
+  test('sends each total of a pair pattern alongside it', () => {
+    const labels = payload.patterns.map((p) => p.label);
+    const pairs = labels.filter((l) => / or /.test(l));
+    expect(pairs.length).toBeGreaterThan(0);
+    for (const pair of pairs) {
+      for (const total of pair.split(' or ')) expect(labels).toContain(total);
+    }
+  });
+
   test('caps the patterns and bets and fits the size limit', () => {
-    expect(payload.patterns.length).toBeLessThanOrEqual(MAX_PATTERNS);
+    expect(payload.patterns.length).toBeLessThanOrEqual(MAX_PATTERN_ROWS);
     expect(payload.bets).toHaveLength(MAX_BETS);
     expect(JSON.stringify(payload).length).toBeLessThan(MAX_IDEAS_PAYLOAD_CHARS);
   });
@@ -97,6 +106,9 @@ describe('parseIdeasPayload', () => {
     expect(parseIdeasPayload({ ...clone(), rolls: -1 })).toBeNull();
     expect(parseIdeasPayload({ ...clone(), hasFaces: 'yes' })).toBeNull();
     expect(parseIdeasPayload({ ...clone(), bets: new Array(MAX_BETS + 1).fill(payload.bets[0]) })).toBeNull();
+    expect(
+      parseIdeasPayload({ ...clone(), patterns: new Array(MAX_PATTERN_ROWS + 1).fill(payload.patterns[0]) }),
+    ).toBeNull();
     expect(parseIdeasPayload({ ...clone(), dice: { p: 0.01, label: 'random' } })).toBeNull();
     expect(parseIdeasPayload({ ...clone(), replayBankroll: 1_000_000 })).toBeNull();
     const badProfit = clone();
