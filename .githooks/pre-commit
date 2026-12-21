@@ -1,7 +1,14 @@
 #!/bin/sh
-# Blocks a commit that stages a secret. Scans only what is staged, not the whole working tree.
+# Runs two checks before a commit:
+#   1. Formatting: `npm run format:check` over the whole working tree (not only staged files), so a
+#      file formatted in the tree but staged unformatted can still get through.
+#   2. Secrets: blocks a commit that stages a secret. Scans only what is staged.
 # Install gitleaks once: brew install gitleaks
 # This hook is active after: git config core.hooksPath .githooks
+if ! npm run --silent format:check >/dev/null 2>&1; then
+  echo "pre-commit: files are not formatted. Run: npm run format" >&2
+  exit 1
+fi
 if ! command -v gitleaks >/dev/null 2>&1; then
   echo "pre-commit: gitleaks is not installed, so the commit cannot be checked for secrets." >&2
   echo "pre-commit: install it with: brew install gitleaks" >&2
