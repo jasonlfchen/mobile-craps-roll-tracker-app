@@ -2,6 +2,7 @@ import type { SimRoll } from '../../bets/simulate';
 import { parseStrategy, type Strategy } from '../../bets/strategy';
 import { MAX_IDEAS } from './config';
 import { fairHouseEdge } from './fair-edge';
+import { replayBoth, type ReplayBoth } from './replay';
 import { evaluateHalves, judge, type EdgeTable, type EdgeVerdict, type HalfResult } from './edge-table';
 
 /** Served by the API route in src/app/api/strategy-ideas+api.ts. */
@@ -18,6 +19,8 @@ export type EvaluatedIdea = ReceivedIdea & {
   firstHalf: HalfResult;
   heldOut: HalfResult;
   verdict: EdgeVerdict;
+  /** The strategy replayed on a REPLAY_BANKROLL bankroll: the whole log, and the held-out half alone. */
+  replay: ReplayBoth;
 };
 
 const MESSAGES: Record<string, string> = {
@@ -65,7 +68,9 @@ export function parseIdeasResponse(status: number, body: unknown, tableMinimum: 
 
 /**
  * Plays each idea on the first half and the held-out half, under the same bar as the edge table
- * (which already counted MAX_IDEAS ideas in it), and works out its house edge on fair dice.
+ * (which already counted MAX_IDEAS ideas in it), works out its house edge on fair dice, and replays
+ * it on a bankroll. Ideas come back ordered by held-out profit, highest first: the model never saw
+ * those rolls, so that order cannot be inflated by fitting.
  */
 export function evaluateIdeas(
   ideas: readonly ReceivedIdea[],
@@ -73,7 +78,7 @@ export function evaluateIdeas(
   table: Extract<EdgeTable, { status: 'ok' }>,
   tableMinimum: number,
 ): EvaluatedIdea[] {
-  return ideas.map((idea) => {
+  const evaluated = ideas.map((idea): EvaluatedIdea => {
     const { firstHalf, heldOut } = evaluateHalves(idea.strategy, rolls, table.splitAt, tableMinimum);
     return {
       ...idea,
@@ -81,6 +86,17 @@ export function evaluateIdeas(
       firstHalf,
       heldOut,
       verdict: judge(firstHalf, heldOut, table.zRequired, rolls.length),
+      replay: replayBoth(idea.strategy, rolls, table.splitAt, tableMinimum),
     };
   });
+  return evaluated.sort((a, b) => b.replay.heldOut.profit - a.replay.heldOut.profit);
+}
+
+/** The idea that made the most on the held-out rolls, or null when none made money there. */
+export function mostProfitableId(ideas: readonly EvaluatedIdea[]): string | null {
+  const best = ideas.reduce<EvaluatedIdea | null>(
+    (top, idea) => (top === null || idea.replay.heldOut.profit > top.replay.heldOut.profit ? idea : top),
+    null,
+  );
+  return best && best.replay.heldOut.profit > 0 ? best.strategy.id : null;
 }

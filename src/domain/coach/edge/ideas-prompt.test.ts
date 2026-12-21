@@ -6,6 +6,11 @@ const PAYLOAD = '{"rolls":400,"seven":{"rate":12.4,"fairRate":16.7},"patterns":[
 
 describe('buildIdeasSystemPrompt', () => {
   const prompt = buildIdeasSystemPrompt();
+  test('asks for ideas that made the most on the bankroll replay', () => {
+    expect(prompt).toContain('replayBankroll');
+    expect(prompt).toContain('Favour bets and combinations that made the most profit on the replay');
+  });
+
   test('carries the strategy format and every banned phrase', () => {
     expect(prompt).toContain(STRATEGY_FORMAT);
     for (const phrase of BANNED_PHRASES) expect(prompt).toContain(`"${phrase}"`);
@@ -15,6 +20,7 @@ describe('buildIdeasSystemPrompt', () => {
 describe('numbersIn', () => {
   test('normalizes number tokens', () => {
     expect(numbersIn('12.40% of 400 rolls, z 2.0, 6-8')).toEqual(['12.4', '400', '2', '6', '8']);
+    expect(numbersIn('ended at $2,340 from $2,000, up $340')).toEqual(['2340', '2000', '340']);
   });
 });
 

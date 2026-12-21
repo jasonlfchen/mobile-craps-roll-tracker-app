@@ -1,5 +1,7 @@
 import { fairRolls, fewerSevens } from './__fixtures__/dice';
 import { buildEdgeTable, splitPoint } from './edge-table';
+import { REPLAY_BANKROLL } from './config';
+import { replayProfit } from './replay';
 import { buildIdeasPayload, MAX_BETS, MAX_IDEAS_PAYLOAD_CHARS, MAX_PATTERNS, parseIdeasPayload } from './ideas-payload';
 
 function payloadFor(rolls: ReturnType<typeof fairRolls>) {
@@ -20,6 +22,17 @@ describe('buildIdeasPayload', () => {
     const heldOutEdges = table.rows.slice(0, MAX_BETS).map((r) => (r.heldOut.playerEdge ?? 0) * 100);
     const sent = payload.bets.map((b) => b.firstHalfEdgePct);
     expect(sent).not.toEqual(heldOutEdges.map((e) => Number(e.toFixed(1))));
+  });
+
+  test('sends each bet’s first-half replay profit, including the most profitable bets', () => {
+    const firstHalf = rolls.slice(0, splitPoint(rolls.length));
+    for (const bet of payload.bets) {
+      const row = table.rows.find((r) => r.label === bet.label)!;
+      expect(bet.profit).toBe(replayProfit(row.strategy, firstHalf, 15).profit);
+    }
+    const best = Math.max(...table.rows.map((r) => replayProfit(r.strategy, firstHalf, 15).profit));
+    expect(payload.bets.some((b) => b.profit === best)).toBe(true);
+    expect(payload.replayBankroll).toBe(REPLAY_BANKROLL);
   });
 
   test('caps the patterns and bets and fits the size limit', () => {
@@ -52,6 +65,13 @@ describe('parseIdeasPayload', () => {
     expect(parseIdeasPayload({ ...clone(), hasFaces: 'yes' })).toBeNull();
     expect(parseIdeasPayload({ ...clone(), bets: new Array(MAX_BETS + 1).fill(payload.bets[0]) })).toBeNull();
     expect(parseIdeasPayload({ ...clone(), dice: { p: 0.01, label: 'random' } })).toBeNull();
+    expect(parseIdeasPayload({ ...clone(), replayBankroll: 1_000_000 })).toBeNull();
+    const badProfit = clone();
+    badProfit.bets[0].profit = 12.5;
+    expect(parseIdeasPayload(badProfit)).toBeNull();
+    const badBust = clone();
+    delete badBust.bets[0].busted;
+    expect(parseIdeasPayload(badBust)).toBeNull();
   });
 
   test('rejects a label that could carry instructions', () => {

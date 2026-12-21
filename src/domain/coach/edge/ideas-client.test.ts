@@ -1,7 +1,8 @@
 import { houseEdge } from '../../bets/edge';
 import { fairRolls } from './__fixtures__/dice';
 import { buildEdgeTable } from './edge-table';
-import { evaluateIdeas, parseIdeasResponse } from './ideas-client';
+import { evaluateIdeas, mostProfitableId, parseIdeasResponse, type EvaluatedIdea } from './ideas-client';
+import { replayBoth } from './replay';
 
 const place6 = {
   id: 'place-6',
@@ -60,5 +61,46 @@ describe('evaluateIdeas', () => {
     expect(idea.heldOut).toEqual(row.heldOut);
     expect(idea.verdict).toBe(row.verdict);
     expect(idea.fairHouseEdge).toBeCloseTo(houseEdge('place6'), 12);
+  });
+
+  test('replays each idea on a bankroll and orders ideas by held-out profit', () => {
+    const rolls = fairRolls(4, 720);
+    const table = buildEdgeTable(rolls, { tableMinimum: 25 });
+    if (table.status !== 'ok') throw new Error('expected a table');
+    const field = { ...place6, id: 'field', name: 'Field', bets: [{ kind: 'field', amount: 'minimum' }] };
+    const parsed = parseIdeasResponse(
+      200,
+      {
+        ideas: [
+          { strategy: place6, rationale: 'r' },
+          { strategy: field, rationale: 'r' },
+        ],
+      },
+      25,
+    );
+    if (!parsed.ok) throw new Error('expected ideas');
+
+    const ideas = evaluateIdeas(parsed.ideas, rolls, table, 25);
+    for (const idea of ideas) {
+      expect(idea.replay).toEqual(replayBoth(idea.strategy, rolls, table.splitAt, 25));
+    }
+    expect(ideas[0].replay.heldOut.profit).toBeGreaterThanOrEqual(ideas[1].replay.heldOut.profit);
+  });
+});
+
+describe('mostProfitableId', () => {
+  const idea = (id: string, heldOutProfit: number) =>
+    ({
+      strategy: { id },
+      replay: { heldOut: { profit: heldOutProfit } },
+    }) as unknown as EvaluatedIdea;
+
+  test('picks the idea that made the most on the held-out rolls', () => {
+    expect(mostProfitableId([idea('a', 40), idea('b', 310), idea('c', -90)])).toBe('b');
+  });
+
+  test('picks none when no idea made money on the held-out rolls', () => {
+    expect(mostProfitableId([idea('a', 0), idea('b', -25)])).toBeNull();
+    expect(mostProfitableId([])).toBeNull();
   });
 });

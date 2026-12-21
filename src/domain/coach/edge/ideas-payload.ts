@@ -2,7 +2,9 @@ import type { Face } from '../../dice';
 import { diceInfluence } from '../../dice-influence';
 import type { SimRoll } from '../../bets/simulate';
 import type { EdgeTable } from './edge-table';
+import { REPLAY_BANKROLL } from './config';
 import { betweenSevens } from './patterns';
+import { replayProfit } from './replay';
 
 /**
  * What the ideas model sees: stats from the first half of the log only. The held-out half, the
@@ -13,6 +15,8 @@ export type IdeasPayload = {
   /** Rolls in the first half. */
   rolls: number;
   tableMinimum: number;
+  /** Bankroll each bet's profit was replayed from. */
+  replayBankroll: number;
   /** Whether every roll has dice faces, so exact-pair hops can be checked. */
   hasFaces: boolean;
   seven: { rate: number; fairRate: number; z: number | null };
@@ -37,12 +41,21 @@ export type IdeasBet = {
   /** Player edge on the first half: net won per dollar wagered, in percent. */
   firstHalfEdgePct: number;
   z: number | null;
+  /** Dollars made replaying the bet alone on the first half, from REPLAY_BANKROLL at the table minimum. */
+  profit: number;
+  /** Whether that replay lost the whole bankroll. */
+  busted: boolean;
 };
 
 /** Upper bound on the request body, in characters. A full payload is a few thousand. */
 export const MAX_IDEAS_PAYLOAD_CHARS = 12_000;
 export const MAX_PATTERNS = 8;
-export const MAX_BETS = 10;
+export const MAX_BETS = 12;
+/** Bets sent for the best first-half edge, then for the most first-half profit (no repeats). */
+const BETS_BY_EDGE = 7;
+const BETS_BY_PROFIT = 5;
+/** Largest |profit| the payload accepts. A bust can overshoot the bankroll, but not by this much. */
+const MAX_ABS_PROFIT = 10_000_000;
 
 const MAX_ROLLS = 100_000;
 const MAX_LABEL = 40;
@@ -71,18 +84,28 @@ export function buildIdeasPayload(
       z: roundZ(s.shareZ),
     }));
 
-  // Table rows are already sorted by first-half edge, best first. Only first-half fields are copied.
-  const bets = table.rows.slice(0, MAX_BETS).map((row): IdeasBet => ({
+  // Every bet is replayed on the first half only. Table rows are already sorted by first-half edge,
+  // best first. Only first-half fields are copied.
+  const replayed = table.rows.map((row) => ({ row, replay: replayProfit(row.strategy, firstHalf, tableMinimum) }));
+  const byEdge = replayed.slice(0, BETS_BY_EDGE);
+  const byProfit = [...replayed]
+    .sort((a, b) => b.replay.profit - a.replay.profit)
+    .filter((entry) => !byEdge.includes(entry))
+    .slice(0, BETS_BY_PROFIT);
+  const bets = [...byEdge, ...byProfit].map(({ row, replay }): IdeasBet => ({
     label: row.label,
     fairHouseEdgePct: round(row.fairHouseEdge * 100, 2),
     firstHalfEdgePct: round((row.firstHalf.playerEdge ?? 0) * 100, 1),
     z: roundZ(row.firstHalf.z),
+    profit: replay.profit,
+    busted: replay.busted,
   }));
 
   const hasFaces = firstHalf.every((r) => r.faces !== undefined);
   const payload: IdeasPayload = {
     rolls: firstHalf.length,
     tableMinimum,
+    replayBankroll: REPLAY_BANKROLL,
     hasFaces,
     seven: {
       rate: round((report.seven.observed ?? 0) * 100, 1),
@@ -125,6 +148,7 @@ export function parseIdeasPayload(input: unknown): IdeasPayload | null {
   if (!Number.isInteger(rolls) || !isNum(rolls, 1, MAX_ROLLS)) return null;
   if (!Number.isInteger(tableMinimum) || !isNum(tableMinimum, 1, 100_000)) return null;
   if (typeof hasFaces !== 'boolean') return null;
+  if (input.replayBankroll !== REPLAY_BANKROLL) return null;
   if (!isObject(seven) || !isNum(seven.rate, 0, 100) || !isNum(seven.fairRate, 0, 100) || !isZ(seven.z)) return null;
 
   if (!Array.isArray(input.patterns) || input.patterns.length > MAX_PATTERNS) return null;
@@ -148,12 +172,22 @@ export function parseIdeasPayload(input: unknown): IdeasPayload | null {
   for (const b of input.bets) {
     if (!isObject(b) || !isLabel(b.label) || !isZ(b.z)) return null;
     if (!isNum(b.fairHouseEdgePct, -100, 100) || !isNum(b.firstHalfEdgePct, -100_000, 100_000)) return null;
-    bets.push({ label: b.label, fairHouseEdgePct: b.fairHouseEdgePct, firstHalfEdgePct: b.firstHalfEdgePct, z: b.z });
+    if (!Number.isInteger(b.profit) || !isNum(b.profit, -MAX_ABS_PROFIT, MAX_ABS_PROFIT)) return null;
+    if (typeof b.busted !== 'boolean') return null;
+    bets.push({
+      label: b.label,
+      fairHouseEdgePct: b.fairHouseEdgePct,
+      firstHalfEdgePct: b.firstHalfEdgePct,
+      z: b.z,
+      profit: b.profit,
+      busted: b.busted,
+    });
   }
 
   const payload: IdeasPayload = {
     rolls,
     tableMinimum,
+    replayBankroll: REPLAY_BANKROLL,
     hasFaces,
     seven: { rate: seven.rate, fairRate: seven.fairRate, z: seven.z },
     patterns,

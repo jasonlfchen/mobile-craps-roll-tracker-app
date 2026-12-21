@@ -100,6 +100,10 @@ describe('EdgeFinderCard', () => {
           firstHalf: half(0.08),
           heldOut: half(0.06),
           verdict: 'held-up',
+          replay: {
+            whole: { ending: 2340, profit: 340, busted: false, bustRoll: null },
+            heldOut: { ending: 2120, profit: 120, busted: false, bustRoll: null },
+          },
         },
       ],
     });
