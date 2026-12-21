@@ -12,9 +12,9 @@ A mobile and web app for logging dice rolls and reviewing the results. You set u
 - **Stats**: summary tiles for roll count, SRR and BSR, coloured against the probable values. A running SRR chart, a dice influence section, and a number distribution table that compares tossed and probable counts for each total with a 2 standard deviation range.
 - **Collapsible sections**: tap a Stats section header to hide or show that section. The choice is remembered on the device.
 - **Live updates**: the Sessions summary, Roll tab and Stats tab refresh as soon as a roll is added, edited or removed.
-- **Dice Coach**: a fourth tab that describes what stood out in the active session, in plain language, with no network needed. Tap **Get recap** for a short written summary from a model. See [Dice Coach](#dice-coach).
+- **Dice Coach**: a fourth tab that describes what stood out in the active session, in plain language, with no network needed. Tap **Get recap** for a short written summary from a model. Below it, the **Edge finder** tests every single bet on your own rolls and can ask a model for strategy ideas. See [Dice Coach](#dice-coach) and [Edge finder](#edge-finder).
 - **Betting**: replays the active session's rolls through a named strategy from a starting bankroll and shows where the bankroll ends. See [Betting tab](#betting-tab).
-- **Offline storage**: sessions and rolls are kept in a local SQLite database with versioned migrations. Display preferences are kept with `expo-sqlite`'s key-value store. There is no backend. The Dice Coach is the only feature that makes a network request, and only when you ask for a recap.
+- **Offline storage**: sessions and rolls are kept in a local SQLite database with versioned migrations. Display preferences are kept with `expo-sqlite`'s key-value store. There is no backend. The Dice Coach is the only feature that makes a network request, and only when you ask for a recap or for strategy ideas.
 
 ## Tech stack
 
@@ -95,6 +95,24 @@ For production, set `ANTHROPIC_API_KEY` as a secret in EAS environment variables
 
 Live runs call the API and cost money, so set `RUN_EVAL=1` to start one. A live run is capped at `EVAL_BUDGET_USD` (default $3): it refuses to start if its worst case is over the cap, and it stops before a call that would take spend past it. The judge is checked against a person's pass/fail scores, and disagreements go to a second look. The commands and the calibration steps are in [test/eval/README.md](test/eval/README.md).
 
+### Edge finder
+
+The Edge finder looks for bets or betting patterns that would have beaten the house on this player's own rolls. With fair dice none can: no bet, timing or pattern changes the house edge, because each roll is independent. The only real edge comes from dice that land differently from fair dice, such as fewer 7s. So the card measures that, and labels everything it shows honestly.
+
+1. **Split the log.** The rolls are split in half. The first half suggests ideas, and the second half, which is held out, checks them. A pattern that shows up by chance in one half rarely shows up again in the other.
+2. **Every single bet (on the device, no AI).** `src/domain/coach/edge/edge-table.ts` plays each bet on both halves: Place 4 to 10, hardways, Pass and Don't Pass, the field, Any 7, easy and hard hops by total, and the 21 exact-pair hops (only when every roll has faces). The one-roll bets are tested both on every roll and only while a point is on. Place bets and hardways work only while a point is on, as at a casino. Bets are played at the default $15 table minimum.
+3. **The bar.** A bet is **Held up** only if it was ahead on the first half and its held-out result clears a one-sided z bar of p < 0.05 divided by the number of things tested (Bonferroni: every bet in the table, plus three slots for model ideas). Anything else is **Matched chance**. On seeded fair dice, at most about 5% of sessions show any bet that held up. Dice that throw about a third fewer 7s are caught on Place 6 or 8 in most 6000-roll sessions.
+4. **Between 7s.** `patterns.ts` counts how often each total, its easy and hard ways, the pairs 6 or 8, 5 or 9 and 4 or 10, and the bet groups came up between consecutive 7s. Each count is shown next to the fair value. For example, fair dice throw a 6 or 8 before the next 7 in 62.5% of stretches, about 1.67 times per stretch.
+5. **Strategy ideas (on the server).** **Find strategy ideas** sends first-half stats only to `POST /api/strategy-ideas`: the 7 rate, the between-7s counts furthest from fair, the top ten bets by first-half result, and the dice influence label when it is not random. It never sends rolls, held-out results or verdicts. Haiku 5.5 proposes up to three strategies in the same JSON format the chat uses, through one strict tool. Code checks each idea: it must parse as a valid strategy at the table minimum, use exact-pair hops only when faces are known, and quote no number missing from the stats and no banned phrase. Ideas that fail go back once as an error for a repair. The device parses the ideas again, then plays each on both halves under the same bar, and on seeded fair dice for its house edge.
+
+Limits:
+
+- **Minimum rolls:** 360, so each half has 180, the dice influence minimum. Below that the card says how many more rolls are needed.
+- **Past rolls only:** a bet that held up describes rolls already thrown. It is not a promise about the next session. The card says so, and says that gambling can cost money.
+- **Cost on the device:** the edge table is rebuilt when the rolls change. It takes about 150 ms for 3000 rolls in Node, and longer on a phone.
+- **Rate limit:** 10 requests per minute per client address, held in memory like the recap's. Each request makes at most two model calls.
+- **No eval yet:** idea quality has no scored eval like the recap's. Every idea is checked by code before it is shown.
+
 ## Betting tab
 
 The Betting tab replays the active session's recorded rolls through one of seven named strategies, from a starting bankroll you choose, and shows where the bankroll ends. It is a replay of rolls you have already recorded. It does not predict future rolls, and it is not advice on what to bet.
@@ -136,20 +154,20 @@ The full setup, tags and known issues are in [test/mobilewright/README.md](test/
 ```
 src/
   app/          Routes only: tabs (sessions, roll, stats, dice-coach), new-session, root layout, api/ (server routes)
-  screens/      One screen per route (sessions/ also holds its row and delete action)
-  components/   dice/ (die faces, keypad, pickers), stats/ (running SRR chart, number distribution), coach/ (recap card), ui/ (shared)
+  screens/      One screen per route, with the parts only that screen uses (betting/ setup and chart, dice-coach/ recap and Edge finder cards)
+  components/   dice/ (die faces, keypad, pickers), stats/ (running SRR chart, number distribution), ui/ (shared)
   hooks/        Data and UI hooks (sessions, analysis, DB queries, collapsed sections, double tap)
   providers/    Active-session provider
   domain/       Pure dice, dice-set, presets, roll and stats logic (no React)
   domain/bets/  Betting engine: strategies, bet simulator, bankroll replay and setup rules (no React)
-  domain/coach/ Dice Coach findings, prompt, payload validation, eval gates, judge, calibration and spend cap (no React)
+  domain/coach/ Dice Coach findings, prompt, payload validation, chat tools, and edge/ (Edge finder: patterns, edge table, ideas) (no React)
   db/           SQLite migrations, repositories and change notifications
   theme/        Colour and spacing tokens
   testUtils/    Shared test helpers
   __mocks__/    Jest mocks for third-party libraries
 docs/           Reference tables: bet minimums and craps payouts (docs/local/ is ignored)
 test/
-  eval/         Scored eval for the Dice Coach recap (run with npm run eval) and judge calibration
+  eval/         Scored eval for the Dice Coach recap (run with npm run eval), its gates, judge, calibration and spend cap
   mobilewright/ Mobilewright UI tests (own package): specs, page objects, test data
 ```
 
