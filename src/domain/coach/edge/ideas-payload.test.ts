@@ -9,6 +9,7 @@ import {
   MAX_IDEAS_PAYLOAD_CHARS,
   MAX_PATTERN_ROWS,
   MAX_PRESS_ROWS,
+  modelLabel,
   parseIdeasPayload,
 } from './ideas-payload';
 
@@ -68,13 +69,24 @@ describe('buildIdeasPayload', () => {
     expect(buildIdeasPayload(firstHalf, table, 15).presses).toEqual([]);
   });
 
-  test('sends each total of a pair pattern alongside it', () => {
+  test('sends no pair lines, a line for every Place number, and labels that say what they count', () => {
     const labels = payload.patterns.map((p) => p.label);
-    const pairs = labels.filter((l) => / or /.test(l));
-    expect(pairs.length).toBeGreaterThan(0);
-    for (const pair of pairs) {
-      for (const total of pair.split(' or ')) expect(labels).toContain(total);
-    }
+    expect(labels.some((l) => /\d or \d/.test(l))).toBe(false);
+    for (const total of [4, 6, 8, 10]) expect(labels).toContain(`${total} (easy or hard)`);
+    for (const total of [5, 9]) expect(labels).toContain(`${total}`);
+    const ways = labels.filter((l) => /easy|hard/.test(l) && !l.includes('(easy or hard)'));
+    expect(ways.length).toBeGreaterThan(0);
+    for (const label of ways) expect(label).toMatch(/^\d+ (easy|hard) only$/);
+    expect(payload.patterns.length).toBeGreaterThan(6);
+  });
+
+  test('labels each pattern for the model and keeps group names', () => {
+    const easy = new Set(['4', '6', '8', '10']);
+    expect(modelLabel({ id: 'total-6', label: '6' }, easy)).toBe('6 (easy or hard)');
+    expect(modelLabel({ id: 'total-11', label: '11' }, easy)).toBe('11');
+    expect(modelLabel({ id: 'easy-10', label: 'easy 10' }, easy)).toBe('10 easy only');
+    expect(modelLabel({ id: 'hard-4', label: 'hard 4' }, easy)).toBe('4 hard only');
+    expect(modelLabel({ id: 'group-inside', label: 'Inside (5, 6, 8, 9)' }, easy)).toBe('Inside (5, 6, 8, 9)');
   });
 
   test('caps the patterns and bets and fits the size limit', () => {

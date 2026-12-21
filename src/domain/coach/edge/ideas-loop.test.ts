@@ -32,7 +32,7 @@ const payload: IdeasPayload = {
   seven: { pctOfRolls: 12.4, fairPctOfRolls: 16.7, z: -2.6 },
   patterns: [
     {
-      label: '6 or 8',
+      label: '6 (easy or hard)',
       hitsPerStretch: 2.4,
       fairHitsPerStretch: 1.67,
       pctOfStretchesWithAny: 71.3,
@@ -51,7 +51,7 @@ const place68 = strategy('place-68', [
   { kind: 'place', point: 8, amount: 'minimum', when: 'pointOn' },
 ]);
 const hopPair = strategy('hop-33', [{ kind: 'hopPair', faces: [3, 3], amount: 1 }]);
-const idea = (strategy_json: string, rationale = 'Your rolls showed 6 or 8 in 71.3% of stretches.') => ({
+const idea = (strategy_json: string, rationale = 'Your rolls showed a 6 in 71.3% of stretches.') => ({
   strategy_json,
   rationale,
 });

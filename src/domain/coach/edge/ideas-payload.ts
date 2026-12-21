@@ -3,7 +3,7 @@ import { diceInfluence } from '../../dice-influence';
 import type { SimRoll } from '../../bets/simulate';
 import type { EdgeTable } from './edge-table';
 import { REPLAY_BANKROLL } from './config';
-import { betweenSevens } from './patterns';
+import { betweenSevens, type PatternStat } from './patterns';
 import { parseStrategy, type StrategyBet } from '../../bets/strategy';
 import { bestPerBase, PRESS_STYLE_TEXT, type PressReport } from './press-variants';
 import { replayProfit } from './replay';
@@ -77,8 +77,10 @@ const PRESS_STYLE_TEXTS: readonly string[] = Object.values(PRESS_STYLE_TEXT);
 /** Upper bound on the request body, in characters. A full payload is a few thousand. */
 export const MAX_IDEAS_PAYLOAD_CHARS = 12_000;
 export const MAX_PATTERNS = 8;
-/** Patterns sent at most: the top ones, plus each total of a top pair such as "4 or 10" (three pairs). */
-export const MAX_PATTERN_ROWS = MAX_PATTERNS + 6;
+/** Pattern ids of the Place numbers, sent every time so a Place bet has its own figure. */
+const PLACE_TOTAL_IDS: readonly string[] = [4, 5, 6, 8, 9, 10].map((t) => `total-${t}`);
+/** Patterns sent at most: each Place number, plus the top others. */
+export const MAX_PATTERN_ROWS = PLACE_TOTAL_IDS.length + MAX_PATTERNS;
 export const MAX_BETS = 12;
 /** Pressed bets sent: the best style of each, for the bets with the most first-half profit. */
 export const MAX_PRESS_ROWS = 6;
@@ -97,6 +99,20 @@ const MAX_ABS_Z = 100;
 const round = (value: number, places: number) => Number(value.toFixed(places));
 const roundZ = (z: number | null) => (z === null ? null : round(z, 1));
 
+const byDistanceFromFair = (a: PatternStat, b: PatternStat) => Math.abs(b.shareZ ?? 0) - Math.abs(a.shareZ ?? 0);
+
+/**
+ * The label the model sees, which spells out what a line counts. The screen keeps the short labels.
+ * "4 (easy or hard)" is every 4; "4 easy only" and "4 hard only" are one way of rolling it.
+ */
+export function modelLabel(stat: Pick<PatternStat, 'id' | 'label'>, hasEasyWay: ReadonlySet<string>): string {
+  const [kind, total] = [stat.id.slice(0, stat.id.indexOf('-')), stat.id.slice(stat.id.indexOf('-') + 1)];
+  if (kind === 'total') return hasEasyWay.has(total) ? `${total} (easy or hard)` : total;
+  if (kind === 'easy') return `${total} easy only`;
+  if (kind === 'hard') return `${total} hard only`;
+  return stat.label;
+}
+
 /**
  * Builds the payload from the first half, the edge table and the press variants, already split by the
  * caller. Only first-half figures are copied from either.
@@ -108,29 +124,23 @@ export function buildIdeasPayload(
   press: PressReport | null = null,
 ): IdeasPayload {
   const report = betweenSevens(firstHalf.map((r) => ({ total: r.total, double: r.double === true })));
-  const ranked = [...report.subjects]
-    .filter((s) => s.shareZ !== null)
-    .sort((a, b) => Math.abs(b.shareZ ?? 0) - Math.abs(a.shareZ ?? 0));
-  const chosen = new Set(ranked.slice(0, MAX_PATTERNS));
-  // A pair's figure counts both totals, so each total goes with it: a Place bet on one number then has
-  // its own figure to quote, instead of borrowing the pair's.
-  for (const pattern of [...chosen]) {
-    const pair = /^pair-(\d+)-(\d+)$/.exec(pattern.id);
-    for (const total of pair ? [pair[1], pair[2]] : []) {
-      const single = ranked.find((s) => s.id === `total-${total}`);
-      if (single) chosen.add(single);
-    }
-  }
-  const patterns = ranked
-    .filter((s) => chosen.has(s))
-    .map((s): IdeasPattern => ({
-      label: s.label,
-      hitsPerStretch: round(s.meanPerStretch, 2),
-      fairHitsPerStretch: round(s.fairMeanPerStretch, 2),
-      pctOfStretchesWithAny: round(s.shareWithAny * 100, 1),
-      fairPctOfStretchesWithAny: round(s.fairShareWithAny * 100, 1),
-      z: roundZ(s.shareZ),
-    }));
+  // Pairs such as "4 or 10" are left out: the model kept crediting a pair's figure to one of its
+  // totals. Each Place number always has its own line instead, then the patterns furthest from fair.
+  const subjects = report.subjects.filter((s) => !s.id.startsWith('pair-'));
+  const placeLines = subjects.filter((s) => PLACE_TOTAL_IDS.includes(s.id));
+  const others = subjects
+    .filter((s) => !PLACE_TOTAL_IDS.includes(s.id) && s.shareZ !== null)
+    .sort(byDistanceFromFair)
+    .slice(0, MAX_PATTERNS);
+  const hasEasyWay = new Set(subjects.filter((s) => s.id.startsWith('easy-')).map((s) => s.id.slice('easy-'.length)));
+  const patterns = [...placeLines, ...others].sort(byDistanceFromFair).map((s): IdeasPattern => ({
+    label: modelLabel(s, hasEasyWay),
+    hitsPerStretch: round(s.meanPerStretch, 2),
+    fairHitsPerStretch: round(s.fairMeanPerStretch, 2),
+    pctOfStretchesWithAny: round(s.shareWithAny * 100, 1),
+    fairPctOfStretchesWithAny: round(s.fairShareWithAny * 100, 1),
+    z: roundZ(s.shareZ),
+  }));
 
   // Every bet is replayed on the first half only. Table rows are already sorted by first-half edge,
   // best first. Only first-half fields are copied.

@@ -3,7 +3,7 @@ import { BANNED_PHRASES } from '../prompt';
 import { buildIdeasSystemPrompt, claimProblems, numbersIn, rationaleProblems } from './ideas-prompt';
 
 const PAYLOAD =
-  '{"rolls":400,"seven":{"pctOfRolls":12.4,"fairPctOfRolls":16.7},"patterns":[{"label":"6 or 8","pctOfStretchesWithAny":71.3}]}';
+  '{"rolls":400,"seven":{"pctOfRolls":12.4,"fairPctOfRolls":16.7},"patterns":[{"label":"6 (easy or hard)","pctOfStretchesWithAny":71.3}]}';
 
 describe('buildIdeasSystemPrompt', () => {
   const prompt = buildIdeasSystemPrompt();
@@ -20,8 +20,10 @@ describe('buildIdeasSystemPrompt', () => {
   test('spells out what each stat measures, so shares of stretches are not read as shares of rolls', () => {
     expect(prompt).toContain('it is the only figure that is a share of rolls');
     expect(prompt).toContain('pctOfStretchesWithAny is the percent of stretches');
-    expect(prompt).toContain('"4 or 10" is either total');
-    expect(prompt).toContain("quote the single total's own figures");
+    expect(prompt).toContain('Each Place number has its own line, such as "4 (easy or hard)"');
+    expect(prompt).toContain('it backs a hardway or hop bet, not a Place bet');
+    expect(prompt).toContain('quote it only for bets on the whole group');
+    expect(prompt).not.toMatch(/\d or \d/);
     expect(prompt).toContain('fairHouseEdgePct is the house');
     expect(prompt).toContain('only when no other entry in the stats beats it');
     expect(prompt).toContain('Place 6 and 8 amounts and their regressTo are multiples of $6');
