@@ -32,6 +32,25 @@ export const SAMPLE_QUOTA: Readonly<Record<string, number>> = {
   tiny: 3,
 };
 
+/**
+ * The dimensions a calibration compares, how they combine, and which a second look covers. The
+ * recap's is the default; the strategy-ideas calibration passes its own.
+ */
+export type CalibrationRubric<D extends string> = {
+  ids: readonly D[];
+  weighted: (scores: Record<D, number>) => number;
+  secondLook: readonly D[];
+};
+
+/** The dimensions a recap second look covers. Clarity is taste, so a gap there is reported, not adjudicated. */
+export const SECOND_LOOK_DIMENSIONS: readonly RubricId[] = ['accuracy', 'honesty', 'usefulness'];
+
+export const RECAP_RUBRIC: CalibrationRubric<RubricId> = {
+  ids: RUBRIC.map((d) => d.id),
+  weighted: weightedScore,
+  secondLook: SECOND_LOOK_DIMENSIONS,
+};
+
 /** Kappa at or above this on every dimension is the calibration target (test/eval/README.md). */
 export const KAPPA_TARGET = 0.6;
 
@@ -119,40 +138,50 @@ export function buildSheet(items: readonly SampleItem[], findingsByFixture: Read
 }
 
 /** The blank score file the scorer fills in: one row per id, no scores. */
-export function blankScoresCsv(ids: readonly string[]): string {
-  const header = ['id', ...RUBRIC.map((d) => d.id)].join(',');
-  return [header, ...ids.map((id) => `${id},,,,,`)].join('\n') + '\n';
+export function blankScoresCsv<D extends string = RubricId>(
+  ids: readonly string[],
+  rubric: CalibrationRubric<D> = RECAP_RUBRIC as unknown as CalibrationRubric<D>,
+): string {
+  const blank = ','.repeat(rubric.ids.length);
+  return [scoreHeader(rubric), ...ids.map((id) => `${id}${blank}`)].join('\n') + '\n';
 }
 
-const scoreHeader = (): string => ['id', ...RUBRIC.map((d) => d.id)].join(',');
+const scoreHeader = <D extends string>(rubric: CalibrationRubric<D>): string => ['id', ...rubric.ids].join(',');
+
+const recap = <D extends string>(): CalibrationRubric<D> => RECAP_RUBRIC as unknown as CalibrationRubric<D>;
 
 /**
  * Reads the filled score file. Throws on a wrong header, an unknown or duplicate id, a missing id,
  * a blank cell, or a score that is not a whole number from 1 to 5.
  */
-export function parseHumanScores(csv: string, expectedIds: readonly string[]): Map<string, JudgeScores> {
+export function parseHumanScores<D extends string = RubricId>(
+  csv: string,
+  expectedIds: readonly string[],
+  rubric: CalibrationRubric<D> = recap<D>(),
+): Map<string, Record<D, number>> {
   const lines = csv
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
   if (lines.length === 0) throw new Error('the score file is empty');
-  if (lines[0] !== scoreHeader()) throw new Error(`header must be ${scoreHeader()}`);
+  if (lines[0] !== scoreHeader(rubric)) throw new Error(`header must be ${scoreHeader(rubric)}`);
 
   const expected = new Set(expectedIds);
-  const scores = new Map<string, JudgeScores>();
+  const scores = new Map<string, Record<D, number>>();
   for (const line of lines.slice(1)) {
     const cells = line.split(',').map((cell) => cell.trim());
-    if (cells.length !== RUBRIC.length + 1) throw new Error(`row must have ${RUBRIC.length + 1} cells: ${line}`);
+    if (cells.length !== rubric.ids.length + 1)
+      throw new Error(`row must have ${rubric.ids.length + 1} cells: ${line}`);
     const [id, ...values] = cells;
     if (!expected.has(id)) throw new Error(`unknown id ${id}`);
     if (scores.has(id)) throw new Error(`duplicate id ${id}`);
-    const row = {} as JudgeScores;
-    RUBRIC.forEach((dimension, i) => {
+    const row = {} as Record<D, number>;
+    rubric.ids.forEach((dimension, i) => {
       const value = values[i];
       if (!/^[1-5]$/.test(value)) {
-        throw new Error(`${id} ${dimension.id} must be a whole number from 1 to 5 (got "${value}")`);
+        throw new Error(`${id} ${dimension} must be a whole number from 1 to 5 (got "${value}")`);
       }
-      row[dimension.id] = Number(value);
+      row[dimension] = Number(value);
     });
     scores.set(id, row);
   }
@@ -175,9 +204,9 @@ export type DimensionStats = {
   quadraticKappa: number;
 };
 
-export type CalibrationResult = {
+export type CalibrationResult<D extends string = RubricId> = {
   n: number;
-  dimensions: Record<RubricId, DimensionStats>;
+  dimensions: Record<D, DimensionStats>;
   overall: {
     /** Mean of (judge minus human) on the weighted 1 to 5 score. */
     meanDiff: number;
@@ -245,15 +274,16 @@ function spearman(xs: readonly number[], ys: readonly number[]): number | null {
 }
 
 /** Compares the person's scores with the judge's, on the ids both have. */
-export function compare(
-  human: ReadonlyMap<string, JudgeScores>,
-  judge: ReadonlyMap<string, JudgeScores>,
-): CalibrationResult {
+export function compare<D extends string = RubricId>(
+  human: ReadonlyMap<string, Record<D, number>>,
+  judge: ReadonlyMap<string, Record<D, number>>,
+  rubric: CalibrationRubric<D> = recap<D>(),
+): CalibrationResult<D> {
   const ids = [...human.keys()].filter((id) => judge.has(id));
   if (ids.length === 0) throw new Error('no ids in common');
 
-  const dimensions = {} as Record<RubricId, DimensionStats>;
-  for (const { id } of RUBRIC) {
+  const dimensions = {} as Record<D, DimensionStats>;
+  for (const id of rubric.ids) {
     const pairs = ids.map((recap) => [human.get(recap)![id], judge.get(recap)![id]] as const);
     const n = pairs.length;
     dimensions[id] = {
@@ -265,8 +295,8 @@ export function compare(
     };
   }
 
-  const humanOverall = ids.map((recap) => weightedScore(human.get(recap)!));
-  const judgeOverall = ids.map((recap) => weightedScore(judge.get(recap)!));
+  const humanOverall = ids.map((item) => rubric.weighted(human.get(item)!));
+  const judgeOverall = ids.map((item) => rubric.weighted(judge.get(item)!));
   const overall = {
     meanDiff: judgeOverall.reduce((sum, v, i) => sum + (v - humanOverall[i]), 0) / ids.length,
     spearman: spearman(humanOverall, judgeOverall),
@@ -276,10 +306,13 @@ export function compare(
 }
 
 /** The dimensions that miss the calibration target. Empty when the judge is calibrated. */
-export function missesTarget(result: CalibrationResult): string[] {
-  return RUBRIC.filter((d) => result.dimensions[d.id].quadraticKappa < KAPPA_TARGET).map(
-    (d) => `${d.id} quadratic kappa ${result.dimensions[d.id].quadraticKappa.toFixed(2)} below ${KAPPA_TARGET}`,
-  );
+export function missesTarget<D extends string = RubricId>(
+  result: CalibrationResult<D>,
+  rubric: CalibrationRubric<D> = recap<D>(),
+): string[] {
+  return rubric.ids
+    .filter((d) => result.dimensions[d].quadraticKappa < KAPPA_TARGET)
+    .map((d) => `${d} quadratic kappa ${result.dimensions[d].quadraticKappa.toFixed(2)} below ${KAPPA_TARGET}`);
 }
 
 /**
@@ -310,19 +343,21 @@ export type BinaryStats = {
 };
 
 /** Pass/fail agreement on one dimension, with the judge passing at `judgePassAt` and above. */
-export function compareBinary(
-  human: ReadonlyMap<string, JudgeScores>,
-  judge: ReadonlyMap<string, JudgeScores>,
+export function compareBinary<D extends string = RubricId>(
+  human: ReadonlyMap<string, Record<D, number>>,
+  judge: ReadonlyMap<string, Record<D, number>>,
   judgePassAt: number,
-): Record<RubricId, BinaryStats> {
+  rubric: CalibrationRubric<D> = recap<D>(),
+  humanPassAt: number = HUMAN_PASS_AT,
+): Record<D, BinaryStats> {
   const ids = [...human.keys()].filter((id) => judge.has(id));
   if (ids.length === 0) throw new Error('no ids in common');
   const n = ids.length;
 
-  const out = {} as Record<RubricId, BinaryStats>;
-  for (const { id } of RUBRIC) {
+  const out = {} as Record<D, BinaryStats>;
+  for (const id of rubric.ids) {
     const pairs = ids.map(
-      (recap) => [human.get(recap)![id] >= HUMAN_PASS_AT, judge.get(recap)![id] >= judgePassAt] as const,
+      (item) => [human.get(item)![id] >= humanPassAt, judge.get(item)![id] >= judgePassAt] as const,
     );
     const bothPass = pairs.filter(([h, j]) => h && j).length;
     const bothFail = pairs.filter(([h, j]) => !h && !j).length;
@@ -349,34 +384,35 @@ export function compareBinary(
 }
 
 /** Dimensions where the person gave the same score on every recap. Their kappa carries no information. */
-export function constantHumanDimensions(human: ReadonlyMap<string, JudgeScores>): RubricId[] {
+export function constantHumanDimensions<D extends string = RubricId>(
+  human: ReadonlyMap<string, Record<D, number>>,
+  rubric: CalibrationRubric<D> = recap<D>(),
+): D[] {
   const rows = [...human.values()];
   if (rows.length === 0) return [];
-  return RUBRIC.filter((d) => rows.every((r) => r[d.id] === rows[0][d.id])).map((d) => d.id);
+  return rubric.ids.filter((d) => rows.every((r) => r[d] === rows[0][d]));
 }
 
-/** The dimensions a second look covers. Clarity is taste, so a gap there is reported, not adjudicated. */
-export const SECOND_LOOK_DIMENSIONS: readonly RubricId[] = ['accuracy', 'honesty', 'usefulness'];
-
 /** One person-vs-judge cell that differs enough to look at again. */
-export type LookCell = { id: string; dimension: RubricId; human: number; judge: number };
+export type LookCell<D extends string = RubricId> = { id: string; dimension: D; human: number; judge: number };
 
 /** `judge` means the judge's score was right and the person's is replaced. `me` means the person's stands. */
 export type Verdict = 'judge' | 'me';
 
-export const cellKey = (id: string, dimension: RubricId): string => `${id}:${dimension}`;
+export const cellKey = (id: string, dimension: string): string => `${id}:${dimension}`;
 
-/** Every accuracy, honesty or usefulness cell where the two scores differ by at least `minGap`. */
-export function selectSecondLook(
-  human: ReadonlyMap<string, JudgeScores>,
-  judge: ReadonlyMap<string, JudgeScores>,
+/** Every cell of the rubric's second-look dimensions where the two scores differ by at least `minGap`. */
+export function selectSecondLook<D extends string = RubricId>(
+  human: ReadonlyMap<string, Record<D, number>>,
+  judge: ReadonlyMap<string, Record<D, number>>,
   minGap = 2,
-): LookCell[] {
-  const cells: LookCell[] = [];
+  rubric: CalibrationRubric<D> = recap<D>(),
+): LookCell<D>[] {
+  const cells: LookCell<D>[] = [];
   for (const id of [...human.keys()].sort()) {
     const j = judge.get(id);
     if (!j) continue;
-    for (const dimension of SECOND_LOOK_DIMENSIONS) {
+    for (const dimension of rubric.secondLook) {
       const h = human.get(id)![dimension];
       if (Math.abs(h - j[dimension]) >= minGap) cells.push({ id, dimension, human: h, judge: j[dimension] });
     }
@@ -387,7 +423,10 @@ export function selectSecondLook(
 const VERDICT_HEADER = 'id,dimension,verdict';
 
 /** The verdict file: one row per flagged cell. A blank verdict is allowed while the sheet is open. */
-export function blankVerdictsCsv(cells: readonly LookCell[], seeded: ReadonlyMap<string, Verdict> = new Map()): string {
+export function blankVerdictsCsv(
+  cells: readonly LookCell<string>[],
+  seeded: ReadonlyMap<string, Verdict> = new Map(),
+): string {
   const rows = cells.map((c) => `${c.id},${c.dimension},${seeded.get(cellKey(c.id, c.dimension)) ?? ''}`);
   return [VERDICT_HEADER, ...rows].join('\n') + '\n';
 }
@@ -396,7 +435,7 @@ export function blankVerdictsCsv(cells: readonly LookCell[], seeded: ReadonlyMap
  * Reads the verdict file. Rejects a row for a cell that was not flagged, a repeated cell, an unknown
  * verdict word, and a flagged cell with no row. A blank verdict comes back as null.
  */
-export function parseVerdicts(csv: string, cells: readonly LookCell[]): Map<string, Verdict | null> {
+export function parseVerdicts(csv: string, cells: readonly LookCell<string>[]): Map<string, Verdict | null> {
   const lines = csv
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -408,7 +447,7 @@ export function parseVerdicts(csv: string, cells: readonly LookCell[]): Map<stri
   const out = new Map<string, Verdict | null>();
   for (const line of lines.slice(1)) {
     const [id, dimension, verdict = ''] = line.split(',').map((cell) => cell.trim());
-    const key = cellKey(id, dimension as RubricId);
+    const key = cellKey(id, dimension);
     if (!flagged.has(key)) throw new Error(`${key} was not flagged for a second look`);
     if (out.has(key)) throw new Error(`duplicate row for ${key}`);
     if (verdict !== '' && verdict !== 'judge' && verdict !== 'me') {
@@ -425,18 +464,18 @@ export function parseVerdicts(csv: string, cells: readonly LookCell[]): Map<stri
  * The person's scores with the judge's score put in wherever the verdict is `judge`. Every flagged
  * cell must have a verdict first, so a half-filled file cannot quietly change the scores.
  */
-export function applyVerdicts(
-  human: ReadonlyMap<string, JudgeScores>,
-  judge: ReadonlyMap<string, JudgeScores>,
-  cells: readonly LookCell[],
+export function applyVerdicts<D extends string = RubricId>(
+  human: ReadonlyMap<string, Record<D, number>>,
+  judge: ReadonlyMap<string, Record<D, number>>,
+  cells: readonly LookCell<D>[],
   verdicts: ReadonlyMap<string, Verdict | null>,
-): Map<string, JudgeScores> {
+): Map<string, Record<D, number>> {
   for (const c of cells) {
     if (!verdicts.get(cellKey(c.id, c.dimension))) {
       throw new Error(`no verdict for ${cellKey(c.id, c.dimension)}; fill every flagged cell before applying`);
     }
   }
-  const out = new Map<string, JudgeScores>();
+  const out = new Map<string, Record<D, number>>();
   for (const [id, scores] of human) out.set(id, { ...scores });
   for (const c of cells) {
     if (verdicts.get(cellKey(c.id, c.dimension)) === 'judge') {
@@ -451,7 +490,10 @@ export type SecondLookEntry = {
   id: string;
   findings: string;
   narration: string;
-  cells: { dimension: RubricId; human: number; judge: number; quote: string; reason?: string }[];
+  cells: { dimension: string; human: number; judge: number; quote: string; reason?: string }[];
+  /** Headings for the two blocks; the recap's by default. */
+  sourceLabel?: string;
+  textLabel?: string;
 };
 
 /** Lists only the cells still open. The judge's quote is shown as the judge gave it, with no added reasoning. */
@@ -466,13 +508,13 @@ export function buildSecondLookSheet(entries: readonly SecondLookEntry[]): strin
       return [
         `### ${entry.id}`,
         '',
-        '**Findings the recap was based on:**',
+        `**${entry.sourceLabel ?? 'Findings the recap was based on'}:**`,
         '',
         '```json',
         entry.findings,
         '```',
         '',
-        '**Recap:**',
+        `**${entry.textLabel ?? 'Recap'}:**`,
         '',
         `> ${entry.narration.replace(/\n/g, '\n> ')}`,
         '',
@@ -492,9 +534,12 @@ export function buildSecondLookSheet(entries: readonly SecondLookEntry[]): strin
   ].join('\n');
 }
 
-/** Writes a full score file (id and the five dimensions) for a score map. */
-export function scoresCsv(scores: ReadonlyMap<string, JudgeScores>, ids: readonly string[]): string {
-  const header = ['id', ...RUBRIC.map((d) => d.id)].join(',');
-  const rows = ids.map((id) => [id, ...RUBRIC.map((d) => scores.get(id)![d.id])].join(','));
-  return [header, ...rows].join('\n') + '\n';
+/** Writes a full score file (id and every dimension) for a score map. */
+export function scoresCsv<D extends string = RubricId>(
+  scores: ReadonlyMap<string, Record<D, number>>,
+  ids: readonly string[],
+  rubric: CalibrationRubric<D> = recap<D>(),
+): string {
+  const rows = ids.map((id) => [id, ...rubric.ids.map((d) => scores.get(id)![d])].join(','));
+  return [scoreHeader(rubric), ...rows].join('\n') + '\n';
 }
