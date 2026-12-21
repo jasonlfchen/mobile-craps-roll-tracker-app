@@ -1,6 +1,6 @@
 import { placeAmount } from './edge';
 import { hopCombos } from './hops';
-import type { Strategy, StrategyBet, Timing } from './strategy';
+import type { PressStyle, Strategy, StrategyBet, Timing } from './strategy';
 
 const TIMING_TEXT: Record<Timing, string | null> = {
   always: null,
@@ -10,6 +10,12 @@ const TIMING_TEXT: Record<Timing, string | null> = {
 
 const money = (amount: number) => `$${amount}`;
 const pair = ([a, b]: readonly [number, number]) => `${Math.min(a, b)}-${Math.max(a, b)}`;
+
+/** "full press ×2", "half press ×1 as a group", or null for a bet that is not pressed. */
+function pressText(presses: number | undefined, style: PressStyle | undefined, group: boolean): string | null {
+  if (!presses) return null;
+  return `${style ?? 'full'} press ×${presses}${group ? ' as a group' : ''}`;
+}
 
 /**
  * One bet in plain words, with its dollar amount at this table, such as "Place 6 ($18, point on)"
@@ -23,11 +29,16 @@ export function describeBet(bet: StrategyBet, tableMinimum: number): string {
   switch (bet.kind) {
     case 'place': {
       const amount = bet.amount === 'minimum' ? placeAmount(bet.point, tableMinimum) : bet.amount;
-      const presses = bet.presses ? `presses ${bet.presses}` : null;
-      return `Place ${bet.point} (${details(money(amount), presses, timing)})`;
+      const regress =
+        bet.regressTo === undefined
+          ? null
+          : `regress to ${money(bet.regressTo === 'minimum' ? placeAmount(bet.point, tableMinimum) : bet.regressTo)}`;
+      const presses = pressText(bet.presses, bet.pressStyle, bet.pressScope === 'group');
+      const regressThenPress = regress && presses ? `${regress}, then ${presses}` : (regress ?? presses);
+      return `Place ${bet.point} (${details(money(amount), regressThenPress, timing)})`;
     }
     case 'hardway':
-      return `Hard ${bet.point} (${details(flat(bet.amount), timing)})`;
+      return `Hard ${bet.point} (${details(flat(bet.amount), pressText(bet.presses, bet.pressStyle, false), timing)})`;
     case 'field':
       return `Field (${details(flat(bet.amount), timing)})`;
     case 'anySeven':

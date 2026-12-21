@@ -5,7 +5,7 @@ describe('describeBet', () => {
     expect(describeBet({ kind: 'place', point: 6, amount: 'minimum', when: 'pointOn' }, 15)).toBe(
       'Place 6 ($18, point on)',
     );
-    expect(describeBet({ kind: 'place', point: 5, amount: 25, presses: 2 }, 15)).toBe('Place 5 ($25, presses 2)');
+    expect(describeBet({ kind: 'place', point: 5, amount: 25, presses: 2 }, 15)).toBe('Place 5 ($25, full press ×2)');
   });
 
   test('a hop by total lists every pair it covers', () => {

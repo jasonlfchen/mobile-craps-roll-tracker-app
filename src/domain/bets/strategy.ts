@@ -46,8 +46,23 @@ export type PlaceBet = {
    * so any two wins on the group are presses and the third collects and regresses all of them.
    */
   pressScope?: 'self' | 'group';
+  /** How each press grows the bet. 'full' (default) doubles it; 'half' adds half, in the point's units. */
+  pressStyle?: PressStyle;
+  /**
+   * Regression: start at `amount`, and after the first win drop to this amount and collect the rest.
+   * Any presses count from there. A 7 starts the bet over at `amount`. Must be below `amount`, at
+   * least the table minimum for the number, and in the number's units.
+   */
+  regressTo?: number | 'minimum';
   when?: Timing;
 };
+
+/**
+ * 'full' doubles the bet on a press. 'half' adds half of it, rounded down to the bet's unit and at
+ * least one unit, so $30 on the 6 presses to $42 and then $60.
+ */
+export type PressStyle = 'full' | 'half';
+export const PRESS_STYLES: readonly PressStyle[] = ['full', 'half'];
 
 /**
  * The field is re-bet every working roll. Any amount at or above the table minimum; 'minimum' means
@@ -67,7 +82,18 @@ export const HARDWAY_POINTS: readonly HardwayPoint[] = [4, 6, 8, 10];
  * way or a 7; after a loss it is bet again, so each resolved decision counts its stake once. 'minimum'
  * sizes it to the table minimum.
  */
-export type HardwayBet = { kind: 'hardway'; point: HardwayPoint; amount: number | 'minimum'; when?: Timing };
+export type HardwayBet = {
+  kind: 'hardway';
+  point: HardwayPoint;
+  amount: number | 'minimum';
+  /**
+   * Pressing a hardway: after a win the bet goes back up bigger (see PressStyle), for this many wins.
+   * The next win collects and drops it to the base. A loss (the easy way or a 7) resets it to the base.
+   */
+  presses?: number;
+  pressStyle?: PressStyle;
+  when?: Timing;
+};
 
 /**
  * A one-roll hop on a total. 'easy' bets `amount` on each non-double pair of the total (easy 6 is
@@ -124,6 +150,27 @@ function parseWhen(raw: Obj, where: string): { when: Partial<{ when: Timing }> }
   return { when: { when: raw.when as Timing } };
 }
 
+/** Reads `presses` and `pressStyle`, which every pressable bet shares. */
+function parsePresses(
+  raw: Record<string, unknown>,
+  where: string,
+): { presses?: number; pressStyle?: PressStyle } | { error: string } {
+  const { presses, pressStyle } = raw;
+  if (presses !== undefined) {
+    if (typeof presses !== 'number' || !Number.isInteger(presses) || presses < 1 || presses > MAX_PRESSES) {
+      return { error: `${where}: presses must be a whole number from 1 to ${MAX_PRESSES}` };
+    }
+  }
+  if (pressStyle !== undefined && !PRESS_STYLES.includes(pressStyle as PressStyle)) {
+    return { error: `${where}: pressStyle must be full or half` };
+  }
+  if (pressStyle !== undefined && presses === undefined) return { error: `${where}: pressStyle needs presses` };
+  return {
+    ...(presses === undefined ? {} : { presses: presses as number }),
+    ...(pressStyle === undefined ? {} : { pressStyle: pressStyle as PressStyle }),
+  };
+}
+
 function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: string } {
   const where = `bet ${index + 1}`;
   if (!isObject(raw)) return { error: `${where} must be an object` };
@@ -169,28 +216,49 @@ function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: 
       };
     }
     case 'place': {
-      const extra = onlyKeys(raw, ['kind', 'point', 'amount', 'presses', 'pressScope', 'when']);
+      const extra = onlyKeys(raw, [
+        'kind',
+        'point',
+        'amount',
+        'presses',
+        'pressScope',
+        'pressStyle',
+        'regressTo',
+        'when',
+      ]);
       if (extra) return { error: `${where}: ${extra}` };
       if (!POINTS.includes(raw.point as PointNumber)) return { error: `${where}: point must be 4, 5, 6, 8, 9 or 10` };
       const timing = parseWhen(raw, where);
       if ('error' in timing) return timing;
       const point = raw.point as PointNumber;
-      const presses = raw.presses;
-      if (presses !== undefined) {
-        if (typeof presses !== 'number' || !Number.isInteger(presses) || presses < 1 || presses > MAX_PRESSES) {
-          return { error: `${where}: presses must be a whole number from 1 to ${MAX_PRESSES}` };
-        }
-      }
+      const press = parsePresses(raw, where);
+      if ('error' in press) return press;
       const scope = raw.pressScope;
       if (scope !== undefined && scope !== 'self' && scope !== 'group') {
         return { error: `${where}: pressScope must be self or group` };
       }
-      if (scope !== undefined && presses === undefined) {
+      if (scope !== undefined && press.presses === undefined) {
         return { error: `${where}: pressScope needs presses` };
       }
+      const regressTo = raw.regressTo;
+      if (regressTo !== undefined) {
+        if (scope === 'group')
+          return { error: `${where}: regressTo works on each number alone, not with pressScope group` };
+        if (raw.amount === 'minimum') {
+          return { error: `${where}: regressTo needs a starting amount above the table minimum, not "minimum"` };
+        }
+        if (regressTo !== 'minimum') {
+          const regressError = checkAmount(regressTo, `${where} regressTo`);
+          if (regressError) return { error: regressError };
+          if ((regressTo as number) % PLACE_UNIT[point] !== 0) {
+            return { error: `${where}: regressTo must be a multiple of $${PLACE_UNIT[point]} on the ${point}` };
+          }
+        }
+      }
       const pressed = {
-        ...(presses === undefined ? {} : { presses: presses as number }),
+        ...press,
         ...(scope === undefined ? {} : { pressScope: scope as 'self' | 'group' }),
+        ...(regressTo === undefined ? {} : { regressTo: regressTo as number | 'minimum' }),
         ...timing.when,
       };
       if (raw.amount === 'minimum') return { bet: { kind: 'place', point, amount: 'minimum', ...pressed } };
@@ -221,17 +289,21 @@ function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: 
       return { bet: { kind: raw.kind, amount: raw.amount as number, ...timing.when } };
     }
     case 'hardway': {
-      const extra = onlyKeys(raw, ['kind', 'point', 'amount', 'when']);
+      const extra = onlyKeys(raw, ['kind', 'point', 'amount', 'presses', 'pressStyle', 'when']);
       if (extra) return { error: `${where}: ${extra}` };
       if (!HARDWAY_POINTS.includes(raw.point as HardwayPoint))
         return { error: `${where}: point must be 4, 6, 8 or 10` };
       const timing = parseWhen(raw, where);
       if ('error' in timing) return timing;
+      const press = parsePresses(raw, where);
+      if ('error' in press) return press;
       const point = raw.point as HardwayPoint;
-      if (raw.amount === 'minimum') return { bet: { kind: 'hardway', point, amount: 'minimum', ...timing.when } };
+      if (raw.amount === 'minimum') {
+        return { bet: { kind: 'hardway', point, amount: 'minimum', ...press, ...timing.when } };
+      }
       const amountError = checkAmount(raw.amount, `${where} amount`);
       if (amountError) return { error: amountError };
-      return { bet: { kind: 'hardway', point, amount: raw.amount as number, ...timing.when } };
+      return { bet: { kind: 'hardway', point, amount: raw.amount as number, ...press, ...timing.when } };
     }
     case 'hop': {
       const extra = onlyKeys(raw, ['kind', 'total', 'way', 'amount', 'when']);
@@ -333,6 +405,12 @@ export function parseStrategy(input: unknown, tableMinimum: number = DEFAULT_PAY
   );
   if (groupPresses.size > 1) {
     return { ok: false, error: 'every group press bet must have the same presses count' };
+  }
+  const groupStyles = new Set(
+    bets.flatMap((bet) => (bet.kind === 'place' && bet.pressScope === 'group' ? [bet.pressStyle ?? 'full'] : [])),
+  );
+  if (groupStyles.size > 1) {
+    return { ok: false, error: 'every group press bet must have the same pressStyle' };
   }
   return {
     ok: true,

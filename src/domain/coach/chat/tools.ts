@@ -38,10 +38,10 @@ export const STRATEGY_FORMAT =
   'JSON object {id (lowercase letters, digits, dashes), name, description, bets (1 to 8 items)}. ' +
   'Each bet is one of: ' +
   '{kind:"line", line:"pass"|"dontPass", amount: whole number or "minimum", odds:"none"|"max"|1-5, progression:"flat"|"martingale", maxDoublings (1-8 if martingale, else 0)}; ' +
-  '{kind:"place", point:4|5|6|8|9|10, amount: whole number or "minimum", presses: optional 1-4 (each win doubles the bet, then the next win collects and drops it back to the base), pressScope: optional "self" (default, each number has its own count) or "group" (all group bets share one count), when: optional}; ' +
+  '{kind:"place", point:4|5|6|8|9|10, amount: whole number or "minimum", presses: optional 1-4 (each win presses the bet, then the next win collects and drops it back to the base), pressStyle: optional "full" (default, doubles the bet) or "half" (adds half, in the number\'s units; needs presses), pressScope: optional "self" (default, each number has its own count) or "group" (all group bets share one count), regressTo: optional whole number or "minimum" below a numeric amount (the first win drops the bet to it and collects the rest; presses count from there; a 7 starts over at amount; not with group), when: optional}; ' +
   '{kind:"field", amount: whole number or "minimum", when: optional}; ' +
   '{kind:"anySeven", amount, when: optional}; ' +
-  '{kind:"hardway", point:4|6|8|10, amount: whole number or "minimum", when: optional}; ' +
+  '{kind:"hardway", point:4|6|8|10, amount: whole number or "minimum", presses: optional 1-4, pressStyle: optional "full" or "half" (a win presses the bet back up, $5 units; the easy way or a 7 resets it), when: optional}; ' +
   '{kind:"hop", total: a total the dice can make, way:"easy"|"hard", amount (bet on each pair of that total: easy 6 is 1-5 and 2-4), when: optional}; ' +
   '{kind:"hopPair", faces:[1-6, 1-6], amount, when: optional} (one exact pair; needs the dice faces). ' +
   'when is "always" (default), "pointOn" (works only while a point is on) or "comeOut" (works only on come-out rolls). ' +

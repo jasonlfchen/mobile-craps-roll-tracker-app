@@ -1,6 +1,7 @@
 import { MIN_ROLLS, Z_THRESHOLD } from '../coach/findings';
 import { tableMinimumViolation } from './minimums';
-import { BUY_TRUE_ODDS, PLACE_PROFIT, placeAmount, type PointNumber } from './edge';
+import { BUY_TRUE_ODDS, PLACE_PROFIT, PLACE_UNIT, placeAmount, type PointNumber } from './edge';
+import { HARDWAY_PRESS_UNIT, pressStep } from './press';
 import type { Face } from '../dice';
 import { mulberry32, rollDice } from './random';
 import { DEFAULT_PAYOUTS, type PayoutConfig } from './payouts';
@@ -53,6 +54,12 @@ export type SimOptions = {
 /** Stake for a Place bet: an explicit amount, or the exact-payout stake at the table minimum. */
 function placeStake(bet: PlaceBet, tableMinimum: number): number {
   return bet.amount === 'minimum' ? placeAmount(bet.point, tableMinimum) : bet.amount;
+}
+
+/** Where a Place bet sits after its regression, or null when it never regresses. */
+function regressStake(bet: PlaceBet, tableMinimum: number): number | null {
+  if (bet.regressTo === undefined) return null;
+  return bet.regressTo === 'minimum' ? placeAmount(bet.point, tableMinimum) : bet.regressTo;
 }
 
 /**
@@ -137,6 +144,10 @@ export function simulate(strategy: Strategy, rolls: SimInput, options: SimOption
   const pressHits = new Map<PointNumber, number>();
   /** Wins on the group of 'group' press bets since the last collect. The group shares one count. */
   let groupHits = 0;
+  /** Place bets that have taken their regression since they went up. A 7 clears this. */
+  const regressed = new Set<PointNumber>();
+  /** Each hardway's current bet and wins since its last collect, while it is pressed up. */
+  const hardStake = new Map<HardwayPoint, { amount: number; hits: number }>();
   let net = 0;
   let peak = 0;
   let maxDrawdown = 0;
@@ -179,6 +190,7 @@ export function simulate(strategy: Strategy, rolls: SimInput, options: SimOption
           wagered += amount;
           placed.delete(point);
           pressHits.delete(point);
+          regressed.delete(point);
           lostAny = true;
         }
         if (lostAny) groupHits = 0;
@@ -188,15 +200,20 @@ export function simulate(strategy: Strategy, rolls: SimInput, options: SimOption
         if (amount !== undefined && works(point)) {
           net += placeWinnings(point, amount, payouts);
           wagered += amount;
-          // A power press: the first `presses` wins double the bet, and the next win collects and
-          // drops it back to the base. Winnings are banked, so only the principal changes here.
+          // A press: the first `presses` wins grow the bet (see pressStep), and the next win collects
+          // and drops it back to the base. Winnings are banked, so only the principal changes here.
           const bet = placeBets.find((b) => b.point === point);
-          if (bet?.presses && bet.pressScope === 'group') {
+          const regress = bet ? regressStake(bet, tableMinimum) : null;
+          if (bet && regress !== null && !regressed.has(point)) {
+            // Regression: the first win takes the bet down to `regressTo`; presses count from there.
+            placed.set(point, regress);
+            regressed.add(point);
+          } else if (bet?.presses && bet.pressScope === 'group') {
             // Shared count: the first `presses` wins on the group press this number, and the next
             // win collects and regresses every group bet that is up.
             groupHits += 1;
             if (groupHits <= bet.presses) {
-              placed.set(point, amount * 2);
+              placed.set(point, pressStep(amount, bet.pressStyle, PLACE_UNIT[point]));
             } else {
               for (const other of placeBets) {
                 if (other.pressScope === 'group' && placed.has(other.point)) {
@@ -208,10 +225,10 @@ export function simulate(strategy: Strategy, rolls: SimInput, options: SimOption
           } else if (bet?.presses) {
             const hits = (pressHits.get(point) ?? 0) + 1;
             if (hits <= bet.presses) {
-              placed.set(point, amount * 2);
+              placed.set(point, pressStep(amount, bet.pressStyle, PLACE_UNIT[point]));
               pressHits.set(point, hits);
             } else {
-              placed.set(point, placeStake(bet, tableMinimum));
+              placed.set(point, regress ?? placeStake(bet, tableMinimum));
               pressHits.set(point, 0);
             }
           }
@@ -238,12 +255,27 @@ export function simulate(strategy: Strategy, rolls: SimInput, options: SimOption
     }
 
     // A hardway is decided by a 7 or by its point; any other roll leaves it up. After a loss it is bet
-    // again, so the stake counts once per decision.
+    // again at the base, so the stake counts once per decision. A pressed hardway grows after a win.
     for (const bet of hardwayBets) {
       if (!isWorking(bet.when, state) || (total !== SEVEN && total !== bet.point)) continue;
-      const amount = bet.amount === 'minimum' ? tableMinimum : bet.amount;
-      wagered += amount;
-      net += total === bet.point && double ? winnings(amount, hardwayPayout(bet.point, payouts)) : -amount;
+      const base = bet.amount === 'minimum' ? tableMinimum : bet.amount;
+      const current = hardStake.get(bet.point) ?? { amount: base, hits: 0 };
+      wagered += current.amount;
+      if (total === bet.point && double) {
+        net += winnings(current.amount, hardwayPayout(bet.point, payouts));
+        if (bet.presses) {
+          const hits = current.hits + 1;
+          hardStake.set(
+            bet.point,
+            hits <= bet.presses
+              ? { amount: pressStep(current.amount, bet.pressStyle, HARDWAY_PRESS_UNIT), hits }
+              : { amount: base, hits: 0 },
+          );
+        }
+      } else {
+        net -= current.amount;
+        hardStake.delete(bet.point);
+      }
     }
 
     // A hop by total is one bet per covered pair. The winning pair pays; the others lose.

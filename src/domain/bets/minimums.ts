@@ -1,4 +1,4 @@
-import type { BetId } from './edge';
+import { placeAmount, type BetId } from './edge';
 import type { HardwayPoint, StrategyBet } from './strategy';
 
 /** The engine's bet id for each hardway point. */
@@ -70,6 +70,18 @@ export function tableMinimumViolation(bets: readonly StrategyBet[], tableMinimum
       const id: BetId = `place${bet.point}`;
       if (MINIMUM_RULES[id] === 'at-or-above' && typeof bet.amount === 'number' && below(bet.amount)) {
         return `a Place ${bet.point} bet cannot be below the table minimum of $${tableMinimum}`;
+      }
+      // A regression must land at or above the minimum, and below where the bet started.
+      if (bet.regressTo !== undefined) {
+        const floor = placeAmount(bet.point, tableMinimum);
+        const regress = bet.regressTo === 'minimum' ? floor : bet.regressTo;
+        if (regress < floor) {
+          return `a Place ${bet.point} bet cannot regress below the table minimum of $${floor} on the ${bet.point}`;
+        }
+        const start = bet.amount === 'minimum' ? floor : bet.amount;
+        if (regress >= start) {
+          return `a Place ${bet.point} regression must drop below its starting $${start}`;
+        }
       }
     } else if (bet.kind === 'field') {
       if (MINIMUM_RULES.field === 'at-or-above' && typeof bet.amount === 'number' && below(bet.amount)) {

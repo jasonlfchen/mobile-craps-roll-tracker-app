@@ -61,7 +61,9 @@ const strategyOf = (id: string, label: string, bet: StrategyBet): Strategy => ({
 
 /**
  * The fair house edge of a single bet, from the closed forms in edge.ts. A Place 4 or 10 at or above
- * the auto-buy threshold is a Buy.
+ * the auto-buy threshold is a Buy. The starting amount decides: a pressed Place 4 or 10 that grows past
+ * the threshold is paid as a Buy by the simulator but is not re-priced here, so below the threshold the
+ * edge of a pressed 4 or 10 reads slightly high.
  */
 export function fairEdgeOfBet(bet: StrategyBet, tableMinimum: number, payouts: PayoutConfig = DEFAULT_PAYOUTS): number {
   switch (bet.kind) {
