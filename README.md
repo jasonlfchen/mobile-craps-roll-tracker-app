@@ -9,7 +9,7 @@ A mobile and web app for logging dice rolls and reviewing the results. You set u
 - **Sessions**: create a session with a name, notes and a dice set. Set the dice by hand, or pick one of ten common setups from the Presets dropdown (Hardways, 3V, 2V, Crossed, Straight and Parallel 6s, All 7). The picker rejects impossible die orientations (same face twice, or opposite faces).
 - **Choosing a session**: tap a session to preview its summary at the top of the Sessions tab. Double-tap it to open the Roll tab, or swipe it left to delete it.
 - **Roll logging**: enter each roll with a six-face keypad, using die face artwork. Edit, delete or undo rolls from the roll history. Each roll shows its axis zone, pitch (P/S/X), double pitch and hard ways.
-- **Stats**: summary tiles for roll count, SRR and BSR, coloured against the probable values. A running SRR chart, and a number distribution table that compares tossed and probable counts for each total with a 2 standard deviation range.
+- **Stats**: summary tiles for roll count, SRR and BSR, coloured against the probable values. A running SRR chart, a dice influence section, and a number distribution table that compares tossed and probable counts for each total with a 2 standard deviation range.
 - **Collapsible sections**: tap a Stats section header to hide or show that section. The choice is remembered on the device.
 - **Live updates**: the Sessions summary, Roll tab and Stats tab refresh as soon as a roll is added, edited or removed.
 - **Dice Coach**: a fourth tab that describes what stood out in the active session, in plain language, with no network needed. Tap **Get recap** for a short written summary from a model. See [Dice Coach](#dice-coach).
@@ -70,7 +70,7 @@ The Dice Coach describes a session's rolls in plain language. Code decides what 
 
 1. **Findings (on the device, no AI).** `src/domain/coach/findings.ts` compares each total, bet group and hard way with its expected count, and picks up to three that stand out. It needs at least 36 rolls, and a subject needs at least 5 expected rolls. A finding needs |z| of at least 2.5, stricter than the Stats screen's 2 standard deviations. Cold numbers are reported. A cold 7, or a bet group that is cold only because of its 7, is not. SRR and BSR are not findings: they are always sent as a separate `session` object, with a status of above, below or on-par, so the recap can quote both even when neither stands out.
 2. **Plain-language lines (on the device).** `describe.ts` turns the findings into the lines the card shows before any recap is requested.
-3. **Recap (on the server).** Tapping **Get recap** sends the findings and the session ratios, not the rolls, to `POST /api/dice-coach`. The route validates the payload and rebuilds it from known fields, adds a plain reading for each ratio from its status (for example, "more box-number rolls per seven than expected"), then calls the model with the system prompt in `prompt.ts`. The model quotes the reading instead of working out the direction itself. That prompt holds the rules: rolls are independent, never say a number is due, use only the numbers provided, and keep the answer to four sentences.
+3. **Recap (on the server).** Tapping **Get recap** sends the findings and the session ratios, not the rolls, to `POST /api/dice-coach`. When the session has faces for every roll, the dice influence result is sent only if the face pairs are unusually spread (an influence signal, or a possible influence). The route validates the payload and rebuilds it from known fields, adds a plain reading for each ratio and for the dice entry from its status or label (for example, "more box-number rolls per seven than expected"), then calls the model with the system prompt in `prompt.ts`. The model quotes the reading instead of working out the direction itself. That prompt holds the rules: rolls are independent, never say a number is due, use only the numbers provided, and keep the answer to four sentences.
 
 The model is `claude-haiku-5-5`. Its settings live in `src/domain/coach/config.ts`, which the route and the eval both read.
 
@@ -84,7 +84,8 @@ For production, set `ANTHROPIC_API_KEY` as a secret in EAS environment variables
 
 ### Limits
 
-- **Payload version:** the route requires the `session` object (SRR and BSR). An app build from before that change gets a 400 until it is updated.
+- **Payload version:** the route requires the `session` object (SRR and BSR). An app build from before that change gets a 400 until it is updated. The `dice` entry is optional, so builds without it still work.
+- **Dice influence:** a chi-squared test on the 21 face pairs, with dice 1 and dice 2 treated alike. It shows whether the faces are spread evenly, not what caused it. Chat sessions do not send faces, so they never include it.
 - **Rate limit:** 20 requests per minute per client address. It is held in memory, so each server instance counts separately. The real bound is the spend limit set in the Anthropic console.
 - **Production origin (not set yet):** native builds send recap requests to the deployed server, so `app.json` needs the server URL in the `expo-router` plugin config as `origin`. The URL is not known yet.
 
