@@ -10,11 +10,23 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
+import type { Face } from '../dice';
+
 /** Totals from `count` fair two-dice rolls, drawn from the generator. */
 export function rollTotals(rng: () => number, count: number): number[] {
-  const totals: number[] = [];
+  return rollDice(rng, count).map(([a, b]) => a + b);
+}
+
+/**
+ * Faces from `count` fair two-dice rolls. Draws the generator exactly as `rollTotals` does, so the
+ * same seed gives the same totals either way.
+ */
+export function rollDice(rng: () => number, count: number): [Face, Face][] {
+  const dice: [Face, Face][] = [];
   for (let i = 0; i < count; i++) {
-    totals.push(Math.floor(rng() * 6) + Math.floor(rng() * 6) + 2);
+    const a = (Math.floor(rng() * 6) + 1) as Face;
+    const b = (Math.floor(rng() * 6) + 1) as Face;
+    dice.push([a, b]);
   }
-  return totals;
+  return dice;
 }

@@ -1,11 +1,32 @@
 import { MIN_ROLLS, Z_THRESHOLD } from '../coach/findings';
 import { tableMinimumViolation } from './minimums';
 import { BUY_TRUE_ODDS, PLACE_PROFIT, placeAmount, type PointNumber } from './edge';
-import { mulberry32, rollTotals } from './random';
+import type { Face } from '../dice';
+import { mulberry32, rollDice } from './random';
 import { DEFAULT_PAYOUTS, type PayoutConfig } from './payouts';
 import { SEVEN, STANDARD_RULES, type TableRules } from './rules';
 import { COME_OUT, stepTable, type TableState } from './table-state';
-import type { AnySevenBet, FieldBet, LineBet, OddsSetting, PlaceBet, Strategy } from './strategy';
+import type { AnySevenBet, FieldBet, LineBet, OddsSetting, PlaceBet, Strategy, Timing } from './strategy';
+
+/**
+ * One roll for the simulator. Faces are needed by bets that depend on the exact dice (hops on a pair);
+ * `double` is enough for bets that only need to know whether the dice matched (hardways, hops by total).
+ * Faces imply `double`.
+ */
+export type SimRoll = { total: number; faces?: readonly [Face, Face]; double?: boolean };
+
+/** The simulator takes plain totals or roll objects. Plain totals carry no face information. */
+export type SimInput = readonly (number | SimRoll)[];
+
+function toSimRoll(roll: number | SimRoll): SimRoll {
+  return typeof roll === 'number' ? { total: roll } : roll;
+}
+
+/** Whether a bet with this timing works on a roll thrown from `state`. */
+export function isWorking(when: Timing | undefined, state: TableState): boolean {
+  if (when === undefined || when === 'always') return true;
+  return when === 'pointOn' ? state.phase === 'point' : state.phase === 'come-out';
+}
 
 export type SimOptions = {
   /** Stop betting once the net falls to minus this amount. Infinity means never. */
@@ -73,7 +94,7 @@ function nextStake(bet: LineBet, losses: number, tableMinimum: number): number {
  * Exact for the rules it models: the simulator and the closed-form edges in edge.ts share the
  * payouts and table rules, so their results should agree (checked in simulate.test.ts).
  */
-export function simulate(strategy: Strategy, totals: readonly number[], options: SimOptions = {}): SimulationResult {
+export function simulate(strategy: Strategy, rolls: SimInput, options: SimOptions = {}): SimulationResult {
   const payouts = options.payouts ?? DEFAULT_PAYOUTS;
   const tableMinimum = options.tableMinimum ?? payouts.tableMinimum;
   const rules = options.rules ?? STANDARD_RULES;
@@ -101,32 +122,40 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
   let busted = false;
   const perRoll: number[] = [];
 
-  for (const total of totals) {
+  for (const input of rolls) {
     if (net <= -bankroll) {
       busted = true;
       break;
     }
+    const { total } = toSimRoll(input);
     const before = net;
     const { outcome, stateAfter } = stepTable(state, total, rules);
 
-    // Place bets work on every roll until a 7 takes them down. A win pays and the bet stays up, so
-    // each roll that resolves a bet counts its stake as wagered (the basis of the house edge).
+    // Place bets work on every working roll until a 7 takes them down. A win pays and the bet stays up,
+    // so each roll that resolves a bet counts its stake as wagered (the basis of the house edge). A bet
+    // that is not working on this roll stays on the table untouched.
     if (placeBets.length > 0) {
+      const works = (point: number) => isWorking(placeBets.find((b) => b.point === point)?.when, state);
       for (const bet of placeBets) {
-        if (!placed.has(bet.point)) placed.set(bet.point, placeStake(bet, tableMinimum));
+        if (isWorking(bet.when, state) && !placed.has(bet.point)) {
+          placed.set(bet.point, placeStake(bet, tableMinimum));
+        }
       }
       if (total === SEVEN) {
-        for (const amount of placed.values()) {
+        let lostAny = false;
+        for (const [point, amount] of placed) {
+          if (!works(point)) continue;
           net -= amount;
           wagered += amount;
+          placed.delete(point);
+          pressHits.delete(point);
+          lostAny = true;
         }
-        placed.clear();
-        pressHits.clear();
-        groupHits = 0;
+        if (lostAny) groupHits = 0;
       } else {
         const point = total as PointNumber;
         const amount = placed.get(point);
-        if (amount !== undefined) {
+        if (amount !== undefined && works(point)) {
           net += placeWinnings(point, amount, payouts);
           wagered += amount;
           // A power press: the first `presses` wins double the bet, and the next win collects and
@@ -160,7 +189,7 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
       }
     }
 
-    if (fieldBet) {
+    if (fieldBet && isWorking(fieldBet.when, state)) {
       wagered += fieldAmount;
       if (FIELD_LOSES.has(total)) {
         net -= fieldAmount;
@@ -173,7 +202,7 @@ export function simulate(strategy: Strategy, totals: readonly number[], options:
       }
     }
 
-    if (anySevenBet) {
+    if (anySevenBet && isWorking(anySevenBet.when, state)) {
       wagered += anySevenBet.amount;
       net += total === SEVEN ? winnings(anySevenBet.amount, payouts.anySeven) : -anySevenBet.amount;
     }
@@ -260,7 +289,12 @@ export function monteCarlo(strategy: Strategy, options: MonteCarloOptions): Mont
   let totalNet = 0;
   let busted = 0;
   for (let i = 0; i < options.sessions; i++) {
-    const result = simulate(strategy, rollTotals(rng, options.rollsPerSession), options);
+    const rolls = rollDice(rng, options.rollsPerSession).map((faces): SimRoll => ({
+      total: faces[0] + faces[1],
+      faces,
+      double: faces[0] === faces[1],
+    }));
+    const result = simulate(strategy, rolls, options);
     sumNet += result.net;
     sumSquares += result.net * result.net;
     totalNet += result.net;
@@ -317,12 +351,12 @@ function segment(result: SimulationResult): WalkForwardSegment {
  */
 export function walkForward(
   strategy: Strategy,
-  totals: readonly number[],
+  rolls: SimInput,
   options: SimOptions & { splitAt?: number } = {},
 ): WalkForwardResult {
-  const splitAt = options.splitAt ?? Math.floor(totals.length / 2);
-  const inSample = segment(simulate(strategy, totals.slice(0, splitAt), options));
-  const outOfSample = segment(simulate(strategy, totals.slice(splitAt), options));
+  const splitAt = options.splitAt ?? Math.floor(rolls.length / 2);
+  const inSample = segment(simulate(strategy, rolls.slice(0, splitAt), options));
+  const outOfSample = segment(simulate(strategy, rolls.slice(splitAt), options));
 
   let verdict: WalkForwardResult['verdict'] = 'no-evidence';
   if (outOfSample.rolls < MIN_ROLLS) verdict = 'insufficient-rolls';

@@ -170,7 +170,7 @@ describe('documented strategy format', () => {
     );
     expect(result.ok).toBe(false);
     if (!result.ok)
-      expect(result.error).toMatch(/unknown field number \(allowed: kind, point, amount, presses, pressScope\)/);
+      expect(result.error).toMatch(/unknown field number \(allowed: kind, point, amount, presses, pressScope, when\)/);
   });
 
   test('a wrong kind names the value it got', () => {

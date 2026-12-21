@@ -5,6 +5,14 @@ import { tableMinimumViolation } from './minimums';
 /** Odds behind a Pass or Don't Pass line bet: none, the table maximum for the point, or a multiple of the line bet (at most 5x). */
 export type OddsSetting = 'none' | 'max' | number;
 
+/**
+ * When a bet is working, judged by the table state before the roll. 'always' (the default) works on
+ * every roll. 'pointOn' works only while a point is on. 'comeOut' works only on come-out rolls. A bet
+ * that is not working on a roll neither wins nor loses, and a standing bet stays on the table.
+ */
+export type Timing = 'always' | 'pointOn' | 'comeOut';
+export const TIMINGS: readonly Timing[] = ['always', 'pointOn', 'comeOut'];
+
 export type LineBet = {
   kind: 'line';
   line: 'pass' | 'dontPass';
@@ -36,18 +44,17 @@ export type PlaceBet = {
    * so any two wins on the group are presses and the third collects and regresses all of them.
    */
   pressScope?: 'self' | 'group';
+  when?: Timing;
 };
 
-/** The field is re-bet every roll. */
-/** The field is re-bet every roll. It is always placed at the table minimum ('minimum'). */
 /**
- * The field is re-bet every roll. Any amount at or above the table minimum; 'minimum' means exactly
- * the table minimum.
+ * The field is re-bet every working roll. Any amount at or above the table minimum; 'minimum' means
+ * exactly the table minimum.
  */
-export type FieldBet = { kind: 'field'; amount: number | 'minimum' };
+export type FieldBet = { kind: 'field'; amount: number | 'minimum'; when?: Timing };
 
-/** Any 7 is re-bet every roll. */
-export type AnySevenBet = { kind: 'anySeven'; amount: number };
+/** Any 7 is re-bet every working roll. */
+export type AnySevenBet = { kind: 'anySeven'; amount: number; when?: Timing };
 
 export type StrategyBet = LineBet | PlaceBet | FieldBet | AnySevenBet;
 
@@ -86,6 +93,13 @@ function checkAmount(value: unknown, label: string): string | null {
     return `${label} must be a whole number from 1 to ${MAX_AMOUNT}`;
   }
   return null;
+}
+
+/** Reads an optional timing. Omitted stays omitted, so a parsed catalog strategy equals its source. */
+function parseWhen(raw: Obj, where: string): { when: Partial<{ when: Timing }> } | { error: string } {
+  if (raw.when === undefined) return { when: {} };
+  if (!TIMINGS.includes(raw.when as Timing)) return { error: `${where}: when must be always, pointOn or comeOut` };
+  return { when: { when: raw.when as Timing } };
 }
 
 function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: string } {
@@ -133,9 +147,11 @@ function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: 
       };
     }
     case 'place': {
-      const extra = onlyKeys(raw, ['kind', 'point', 'amount', 'presses', 'pressScope']);
+      const extra = onlyKeys(raw, ['kind', 'point', 'amount', 'presses', 'pressScope', 'when']);
       if (extra) return { error: `${where}: ${extra}` };
       if (!POINTS.includes(raw.point as PointNumber)) return { error: `${where}: point must be 4, 5, 6, 8, 9 or 10` };
+      const timing = parseWhen(raw, where);
+      if ('error' in timing) return timing;
       const point = raw.point as PointNumber;
       const presses = raw.presses;
       if (presses !== undefined) {
@@ -153,6 +169,7 @@ function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: 
       const pressed = {
         ...(presses === undefined ? {} : { presses: presses as number }),
         ...(scope === undefined ? {} : { pressScope: scope as 'self' | 'group' }),
+        ...timing.when,
       };
       if (raw.amount === 'minimum') return { bet: { kind: 'place', point, amount: 'minimum', ...pressed } };
       const amountError = checkAmount(raw.amount, `${where} amount`);
@@ -167,17 +184,19 @@ function parseBet(raw: unknown, index: number): { bet: StrategyBet } | { error: 
     }
     case 'field':
     case 'anySeven': {
-      const extra = onlyKeys(raw, ['kind', 'amount']);
+      const extra = onlyKeys(raw, ['kind', 'amount', 'when']);
       if (extra) return { error: `${where}: ${extra}` };
+      const timing = parseWhen(raw, where);
+      if ('error' in timing) return timing;
       if (raw.kind === 'field') {
-        if (raw.amount === 'minimum') return { bet: { kind: 'field', amount: 'minimum' } };
+        if (raw.amount === 'minimum') return { bet: { kind: 'field', amount: 'minimum', ...timing.when } };
         const amountError = checkAmount(raw.amount, `${where} amount`);
         if (amountError) return { error: amountError };
-        return { bet: { kind: 'field', amount: raw.amount as number } };
+        return { bet: { kind: 'field', amount: raw.amount as number, ...timing.when } };
       }
       const amountError = checkAmount(raw.amount, `${where} amount`);
       if (amountError) return { error: amountError };
-      return { bet: { kind: raw.kind, amount: raw.amount as number } };
+      return { bet: { kind: raw.kind, amount: raw.amount as number, ...timing.when } };
     }
     default:
       return { error: `${where}: kind must be line, place, field or anySeven (got ${JSON.stringify(raw.kind)})` };
