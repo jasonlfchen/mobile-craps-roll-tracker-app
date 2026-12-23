@@ -1,0 +1,51 @@
+# The Definition of done from AGENTS.md, on every push and pull request. No secrets, no API calls.
+name: checks
+
+on:
+  push:
+    branches: [main]
+  # pull_request, never pull_request_target: code from forks runs without this repo's secrets.
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npx expo lint
+      - name: Format
+        run: |
+          npm run format:check
+          npx prettier --check AGENTS.md
+
+      - name: Jest
+        run: npm test -- --ci
+
+      # Dry runs check the eval wiring with canned replies. They never call the API: a live run
+      # spends money and needs the user's OK, so it is never run here.
+      - name: Eval dry runs
+        env:
+          ANTHROPIC_API_KEY: ''
+        run: |
+          RUN_EVAL=1 EVAL_DRY=1 npm run eval -- --ci
+          RUN_IDEAS_EVAL=1 EVAL_DRY=1 npm run eval -- --ci

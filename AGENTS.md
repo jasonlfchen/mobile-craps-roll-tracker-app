@@ -34,7 +34,9 @@ Before declaring any task done, meet the Definition of done under Testing.
 
 ## Testing
 
-Four layers, each with its own place and command. There is no CI: run the checks yourself.
+Four layers, each with its own place and command.
+
+CI (`.github/workflows/`) runs the Definition of done and the eval dry runs on every push and pull request. It runs the Mobilewright suite nightly, on UI changes to main, and on demand. CI never runs the live eval. A green CI does not replace running the checks yourself before you commit.
 
 ### Definition of done
 
@@ -72,7 +74,7 @@ Report a failure with its output; never weaken or skip a test to get it green.
 
 ### 4. End-to-end UI tests (`test/mobilewright/`)
 
-- A separate package with its own `AGENTS.md` and README: follow those inside that folder.
+- A separate package with its own `AGENTS.md` and README: follow those inside that folder. In CI, `.github/workflows/ui-tests.yml` builds the debug app and runs `test/mobilewright/scripts/ci-run.sh` on a fresh emulator.
 - Android emulator only. It refuses to run without `ANDROID_AVD_NAME`, and it clears the app's data on that emulator. Run it only when the user asks, or after a UI flow changes and an emulator is set up.
 - It needs the dev build installed and Metro running. Never restart someone else's Metro on 8081: start your own on another port and stop only that one.
 
