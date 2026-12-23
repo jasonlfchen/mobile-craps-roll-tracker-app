@@ -46,7 +46,7 @@ export class StatsScreen extends BaseScreen {
    */
   async distributionTotal(rolls: number): Promise<Locator> {
     const total = this.screen.getByLabel(`Total, ${rolls} rolls tossed, ${rolls} probable`, { exact: true });
-    await total.scrollIntoViewIfNeeded();
+    await this.scrollTo(total);
     return total;
   }
 
@@ -56,7 +56,7 @@ export class StatsScreen extends BaseScreen {
    */
   async numberRow(total: number, tossed: number): Promise<Locator> {
     const row = this.screen.getByLabel(`Number ${total}, tossed ${tossed},`, { exact: false });
-    await row.scrollIntoViewIfNeeded();
+    await this.scrollTo(row);
     return row;
   }
 

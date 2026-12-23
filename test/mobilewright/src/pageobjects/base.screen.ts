@@ -14,4 +14,17 @@ export abstract class BaseScreen {
   protected tab(name: 'Sessions' | 'Roll' | 'Stats'): Locator {
     return this.screen.getByLabel(name, { exact: true }).last();
   }
+
+  /**
+   * Scrolls until `locator` is on screen: first down the page, then back up. Off-screen rows are not
+   * in Android's accessibility tree, so a swipe that flings past a row leaves nothing to steer by, and
+   * the default search then keeps going down. Searching back up finds a row that was passed.
+   */
+  protected async scrollTo(locator: Locator): Promise<void> {
+    try {
+      await locator.scrollIntoViewIfNeeded();
+    } catch {
+      await locator.scrollIntoViewIfNeeded({ direction: 'down' });
+    }
+  }
 }

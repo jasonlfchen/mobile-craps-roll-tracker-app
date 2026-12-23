@@ -42,7 +42,7 @@ export class SessionsScreen extends BaseScreen {
    */
   async sessionRow(name: string, rollCount: number): Promise<Locator> {
     const row = this.screen.getByRole('button', { name: `${name}, ${rollCount} rolls` });
-    await row.scrollIntoViewIfNeeded();
+    await this.scrollTo(row);
     return row;
   }
 
