@@ -2,6 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 
 import { CHAT_EFFORT, CHAT_MAX_TOKENS, CHAT_MODEL, CHAT_THINKING, MAX_MODEL_STEPS, MAX_TOOL_CALLS } from './config';
 import type { ChatMessage } from './request';
+import { cachedSystem } from '../cache';
 import { runTool, TOOL_DEFINITIONS, type ToolContext } from './tools';
 
 /** The one SDK call the loop makes. Tests pass a fake with this shape. */
@@ -41,7 +42,10 @@ export async function runChat(
       max_tokens: CHAT_MAX_TOKENS,
       thinking: CHAT_THINKING,
       output_config: { effort: CHAT_EFFORT },
-      system,
+      // An explicit breakpoint caches the tools and system prompt; automatic caching (top level) moves a
+      // second breakpoint to the end of the conversation, so each later step and turn reads the history.
+      system: cachedSystem(system),
+      cache_control: { type: 'ephemeral' },
       tools: TOOL_DEFINITIONS as unknown as Anthropic.Beta.BetaToolUnion[],
       tool_choice: { type: 'auto' },
       messages: convo,

@@ -4,7 +4,7 @@ import type { ChatClient } from '../chat/loop';
 import { IDEAS_MODEL, IDEAS_THINKING } from './config';
 import type { IdeasPayload } from './ideas-payload';
 import { checkIdeas, PROPOSE_TOOL, runIdeas } from './ideas-loop';
-import { formatIdeasPayload } from './ideas-prompt';
+import { buildIdeasSystemPrompt, formatIdeasPayload } from './ideas-prompt';
 
 function fakeClient(script: Record<string, unknown>[]) {
   const bodies: Anthropic.Beta.MessageCreateParamsNonStreaming[] = [];
@@ -121,6 +121,17 @@ describe('runIdeas', () => {
     const last = bodies[1].messages[bodies[1].messages.length - 1] as unknown as { content: Record<string, unknown>[] };
     expect(last.content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'u1', is_error: true });
     expect(String(last.content[0].content)).toContain('idea 1: strategy_json is not valid JSON');
+  });
+
+  test('caches the tool and system prompt, and the repair turn sends the same prefix to read it back', async () => {
+    const { client, bodies } = fakeClient([proposal(idea('{bad')), proposal(idea(place68))]);
+    await runIdeas(client, payload);
+    const cached = [{ type: 'text', text: buildIdeasSystemPrompt(), cache_control: { type: 'ephemeral' } }];
+    expect(bodies[0].system).toEqual(cached);
+    expect(bodies[1].system).toEqual(bodies[0].system);
+    expect(bodies[1].tools).toEqual(bodies[0].tools);
+    // No automatic caching: the per-player payload would pay the write premium on every request.
+    expect(bodies[0]).not.toHaveProperty('cache_control');
   });
 
   test('stops after one repair and reports what is still wrong', async () => {

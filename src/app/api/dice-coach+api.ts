@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 
 import { parseCoachPayload, MAX_PAYLOAD_CHARS } from '@/domain/coach/payload';
+import { cachedSystem } from '@/domain/coach/cache';
 import { buildSystemPrompt, formatPayload } from '@/domain/coach/prompt';
 import { RECAP_EFFORT, RECAP_MAX_TOKENS, RECAP_MODEL, RECAP_THINKING } from '@/domain/coach/config';
 import { createFixedWindowLimiter } from '@/domain/coach/rate-limit';
@@ -47,7 +48,8 @@ export async function POST(request: Request): Promise<Response> {
       model: RECAP_MODEL,
       max_tokens: RECAP_MAX_TOKENS,
       thinking: RECAP_THINKING,
-      system: buildSystemPrompt(),
+      // The system prompt is cached; the findings message is unique per request, so it is not.
+      system: cachedSystem(buildSystemPrompt()),
       messages: [{ role: 'user', content: formatPayload(payload) }],
       output_config: { effort: RECAP_EFFORT },
     });

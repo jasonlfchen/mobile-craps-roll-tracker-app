@@ -73,12 +73,14 @@ describe('runChat', () => {
     expect(resultTurn.content[0].is_error).toBe(true);
   });
 
-  test('sends the model, the tools, the system prompt and thinking off on every call', async () => {
+  test('sends the model, the tools, the cached system prompt and thinking off on every call', async () => {
     const { client, bodies } = fakeClient([reply('ok')]);
     await runChat(client, history, ctx, SYSTEM);
     expect(bodies[0]).toMatchObject({
       model: 'claude-haiku-5-5',
-      system: SYSTEM,
+      // One breakpoint on the fixed tools and system prompt, and automatic caching for the conversation.
+      system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
+      cache_control: { type: 'ephemeral' },
       tool_choice: { type: 'auto' },
       thinking: { type: 'disabled' },
     });

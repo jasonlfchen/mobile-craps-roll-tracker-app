@@ -1,6 +1,7 @@
 import type Anthropic from '@anthropic-ai/sdk';
 
 import { parseStrategy, type Strategy } from '../../bets/strategy';
+import { cachedSystem } from '../cache';
 import type { ChatClient } from '../chat/loop';
 import { MAX_STRATEGY_JSON_CHARS } from '../chat/config';
 import { IDEAS_EFFORT, IDEAS_MAX_TOKENS, IDEAS_MODEL, IDEAS_THINKING, MAX_IDEAS } from './config';
@@ -115,7 +116,9 @@ export async function runIdeas(client: ChatClient, payload: IdeasPayload): Promi
       max_tokens: IDEAS_MAX_TOKENS,
       thinking: IDEAS_THINKING,
       output_config: { effort: IDEAS_EFFORT },
-      system: buildIdeasSystemPrompt(),
+      // Caches the tool and the system prompt. The repair turn reads them back; the payload after
+      // them is unique per player, so it gets no breakpoint.
+      system: cachedSystem(buildIdeasSystemPrompt()),
       tools: [PROPOSE_TOOL_DEFINITION] as unknown as Anthropic.Beta.BetaToolUnion[],
       tool_choice: { type: 'auto' },
       messages: convo,
