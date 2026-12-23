@@ -23,9 +23,15 @@ export class RollScreen extends BaseScreen {
     return this.screen.getByText(name, { exact: true }).first();
   }
 
-  /** A row in "Recent rolls", labelled like "Roll 10, 3 and 6, total 9". */
+  /**
+   * A row in "Recent rolls", labelled like "Roll 10, 3 and 6, total 9", and then, when the roll
+   * decides something, the outcome ("Roll 1, 3 and 4, total 7, natural"). The outcome is left to
+   * the app; the row is matched on the dice and total alone.
+   */
   recentRoll(seq: number, left: number, right: number, total: number): Locator {
-    return this.screen.getByLabel(`Roll ${seq}, ${left} and ${right}, total ${total}`, { exact: true });
+    return this.screen.getByRole('button', {
+      name: new RegExp(`^Roll ${seq}, ${left} and ${right}, total ${total}(, .+)?$`),
+    });
   }
 
   /** Enter one roll: the left die, its face, then the right die and its face. */

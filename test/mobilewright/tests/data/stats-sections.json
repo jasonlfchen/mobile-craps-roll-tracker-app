@@ -38,7 +38,7 @@
       ]
     },
     {
-      "title": "Box Numbers",
+      "title": "Bet Groups",
       "empty": [
         { "by": "label", "value": "Across, tossed 0,", "exact": false }
       ],
@@ -54,6 +54,15 @@
       "withRolls": [
         { "by": "label", "value": "Hard way 6, tossed 1,", "exact": false },
         { "by": "label", "value": "Aces, tossed 1,", "exact": false }
+      ]
+    },
+    {
+      "title": "Dice Influence",
+      "empty": [
+        { "by": "text", "value": "This session has 0.", "exact": false }
+      ],
+      "withRolls": [
+        { "by": "text", "value": "This session has 10.", "exact": false }
       ]
     }
   ]

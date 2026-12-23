@@ -24,14 +24,14 @@ test.describe('Stats screen sections', () => {
     'collapses and expands all sections',
     { tag: '@smoke', annotation: { type: 'priority', description: 'P1' } },
     async ({ screen }) => {
-      // Collapsing and expanding all five sections takes longer than the default 30 s test timeout.
+      // Collapsing and expanding all six sections takes longer than the default 30 s test timeout.
       test.setTimeout(120_000);
       const sessions = new SessionsScreen(screen);
       const roll = await sessions.startPresetSession(presetSession.name, presetSession.preset);
       const stats = await roll.goToStatsTab();
       const phase: Phase = 'empty';
 
-      await test.step('Collapse all five sections, top to bottom', async () => {
+      await test.step('Collapse all six sections, top to bottom', async () => {
         await stats.collapseSectionsTopToBottom(sections, async (section) => {
           for (const m of section[phase]) {
             await expect(stats.marker(m)).toBeHidden();
@@ -39,7 +39,7 @@ test.describe('Stats screen sections', () => {
         });
       });
 
-      await test.step('Expand all five sections, bottom to top', async () => {
+      await test.step('Expand all six sections, bottom to top', async () => {
         await stats.expandSectionsBottomToTop(sections, async (section) => {
           await expect(stats.marker(section[phase][0])).toBeVisible();
         });
@@ -66,7 +66,7 @@ test.describe('Stats screen sections', () => {
 
       const stats = await roll.goToStatsTab();
 
-      await test.step('Collapse all five sections, top to bottom', async () => {
+      await test.step('Collapse all six sections, top to bottom', async () => {
         await stats.collapseSectionsTopToBottom(sections, async (section) => {
           for (const m of section[phase]) {
             await expect(stats.marker(m)).toBeHidden();
@@ -74,7 +74,7 @@ test.describe('Stats screen sections', () => {
         });
       });
 
-      await test.step('Expand all five sections, bottom to top', async () => {
+      await test.step('Expand all six sections, bottom to top', async () => {
         await stats.expandSectionsBottomToTop(sections, async (section) => {
           await expect(stats.marker(section[phase][0])).toBeVisible();
         });
