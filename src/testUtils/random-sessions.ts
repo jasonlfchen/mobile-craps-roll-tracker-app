@@ -1,4 +1,5 @@
 import { mulberry32 } from '@/domain/bets/random';
+import type { SimRoll } from '@/domain/bets/simulate';
 import type { Face } from '@/domain/dice';
 import type { RollInput } from '@/domain/coach/findings';
 
@@ -32,6 +33,15 @@ export function toRollInputs(rolls: readonly FacedRoll[]): RollInput[] {
     hardWay: leftDie === rightDie ? leftDie + rightDie : null,
     leftDie,
     rightDie,
+  }));
+}
+
+/** The simulator's input for the same rolls: total, faces and whether they were a double. */
+export function toSimRolls(rolls: readonly FacedRoll[]): SimRoll[] {
+  return rolls.map(({ leftDie, rightDie }) => ({
+    total: leftDie + rightDie,
+    faces: [leftDie, rightDie],
+    double: leftDie === rightDie,
   }));
 }
 
