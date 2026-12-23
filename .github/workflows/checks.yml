@@ -27,10 +27,20 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+          cache-dependency-path: |
+            package-lock.json
+            test/mobilewright/package-lock.json
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm ci --prefix test/mobilewright
 
+      # The UI tests are a separate package with their own tsconfig and TypeScript, so they are
+      # checked on their own; the root tsconfig leaves them out.
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: |
+          npx tsc --noEmit
+          cd test/mobilewright && npx tsc --noEmit -p .
       - name: Lint
         run: npx expo lint
       - name: Format
