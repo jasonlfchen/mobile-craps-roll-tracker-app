@@ -19,15 +19,62 @@ npx expo lint               # lint
 npx tsc --noEmit            # typecheck
 npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
+npm test                    # the Jest suite: unit, property and statistical tests
+npm run format:check        # Prettier check (npm run format to fix)
+RUN_EVAL=1 EVAL_DRY=1 npm run eval  # model eval wiring only, no API calls
 ```
 
-Run lint and typecheck before declaring any task done.
+Before declaring any task done, meet the Definition of done under Testing.
 
 ## Navigation & Routing
 
 - Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
 - Docs: https://docs.expo.dev/router/introduction.md
+
+## Testing
+
+Four layers, each with its own place and command. There is no CI: run the checks yourself.
+
+### Definition of done
+
+Before calling a task done, all four must pass:
+`npx tsc --noEmit`, `npx expo lint`, `npm run format:check` and `npm test` (the whole Jest suite, about 10 s).
+Report a failure with its output; never weaken or skip a test to get it green.
+
+### 1. Unit tests (Jest, `npm test`)
+
+- Put tests next to the code: `foo.ts` → `foo.test.ts`, components → `foo.test.tsx`. The `jest-expo` preset and the `@/` alias are set in `package.json`.
+- Name each test after the rule it checks ("a Place 4 at or above the auto-buy threshold is judged as a Buy"), not after the function.
+- Domain logic (`src/domain/`) is pure and gets exact expected values. Work them out by hand or take them from `docs/craps-payouts.md` and `docs/bet-minimums.md`, never from the code under test. Use `toBeCloseTo` only where floating point demands it.
+- Craps logic reads totals and outcomes from a `TableRules` object (`src/domain/bets/rules.ts`). Test the standard rules and at least one other set (such as crapless), and never hard-code totals in the code under test.
+- Components: render with `renderElement` / `renderHook` and find nodes with `byLabel` from `src/testUtils`. Native modules are mocked in `src/__mocks__/`; add a mock there instead of in a test.
+- Model calls (recap, chat, strategy ideas) are tested with fake clients and no network: check request shape, prompt caching, repair turns, refusals and parsing.
+- Domain code never imports from `src/screens/` or `src/app/`, in tests either. Put a test that needs both on the screen side.
+
+### 2. Seeded random tests
+
+- All randomness is seeded: use `mulberry32` (`src/domain/bets/random.ts`) and never `Math.random` in a test. Generate sessions with `randomFacedRolls`, `toRollInputs` and `toSimRolls` from `src/testUtils/random-sessions.ts`, or with the dice fixtures in `src/domain/coach/edge/__fixtures__/`.
+- **Property tests** go in `*.property.test.ts`. They check rules that must hold for every session (caps, ordering, round trips, roll-order independence, one half never seeing the other) over many seeds with `forSeeds`, which names the failing seed. Vary size, table minimum, dice bias and with/without faces from the seed.
+- **Check that the branch under test is reached.** When a property is about a rare branch (a held-up bet, a log with no 7), count how often the random sessions reach it and assert the count is above zero. If random data can't reach it, say so in a comment and name the example test that covers it.
+- **Don't recompute the expected value with the function under test.** Assert `Math.floor(n / 2)`, not `splitPoint(n)`. When rule-level cases are rare in random sessions, also test the rule function directly on generated inputs, edge values included.
+- **Mutation check:** after writing a property, break the code it guards on purpose (flip a sort, drop a condition, shift a slice) and confirm a test fails with its seed. Revert at once.
+- **Statistical tests** (false-alarm rates, detection rates) use fixed seeds and loose fixed bounds, such as "fair dice flag at most 3 of 30 sessions". They are not exact checks.
+- **Keep them fast.** Build expensive results once per seed and share them across tests. Tune seed counts so the whole suite stays around 10 s, and comment the count when you cut it.
+
+### 3. Model eval (`test/eval/`, `npm run eval`)
+
+- It is not part of `npm test` and does nothing without `RUN_EVAL=1` (the recap eval) or `RUN_IDEAS_EVAL=1` (the strategy ideas eval). Read `test/eval/README.md` first.
+- `RUN_EVAL=1 EVAL_DRY=1 npm run eval` (or `RUN_IDEAS_EVAL=1 EVAL_DRY=1 ...`) makes no API calls and checks the wiring only. Run it after changing a prompt, payload or the eval.
+- **A live run spends money.** Never start one, and never raise `EVAL_BUDGET_USD`, without the user's explicit OK for that run. Give the worst-case cost first. Keep API keys in the shell, not in files.
+- Fixed checks (`test/eval/lib/eval-gates.ts`) run before the judge. When you change the judge rubric, re-run calibration against human scores (`RUN_CALIBRATION=...`, see the README) before you trust new scores.
+- The library in `test/eval/lib/` has its own unit tests, which run in `npm test`.
+
+### 4. End-to-end UI tests (`test/mobilewright/`)
+
+- A separate package with its own `AGENTS.md` and README: follow those inside that folder.
+- Android emulator only. It refuses to run without `ANDROID_AVD_NAME`, and it clears the app's data on that emulator. Run it only when the user asks, or after a UI flow changes and an emulator is set up.
+- It needs the dev build installed and Metro running. Never restart someone else's Metro on 8081: start your own on another port and stop only that one.
 
 ## Building with EAS
 
