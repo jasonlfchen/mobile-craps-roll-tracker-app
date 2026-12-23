@@ -58,7 +58,9 @@ function budgeted(client: Anthropic, budget: Budget): ChatClient {
       messages: {
         async create(body) {
           budget.require(
-            callUsdAtMost(IDEAS_MODEL, JSON.stringify([body.system, body.tools, body.messages]), body.max_tokens),
+            callUsdAtMost(IDEAS_MODEL, JSON.stringify([body.system, body.tools, body.messages]), body.max_tokens, {
+              cached: true,
+            }),
           );
           const response = await client.beta.messages.create(body);
           budget.record(costUsd(IDEAS_MODEL, response.usage as Usage));
@@ -192,7 +194,7 @@ describeEval('strategy ideas eval', () => {
       // An ideas call and a repair turn, then one judge call, per run. Judge retries are covered by the
       // per-call check.
       const worstPerRun = (f: IdeasFixture) =>
-        2 * callUsdAtMost(IDEAS_MODEL, requestText(f.payloadText), IDEAS_MAX_TOKENS) +
+        2 * callUsdAtMost(IDEAS_MODEL, requestText(f.payloadText), IDEAS_MAX_TOKENS, { cached: true }) +
         callUsdAtMost(
           JUDGE_MODEL,
           buildIdeasJudgePrompt(f.payloadText, [{ name: '', bets: '', rationale: MAX_IDEAS_TEXT }]),

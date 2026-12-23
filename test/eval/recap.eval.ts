@@ -10,7 +10,9 @@ import Anthropic from '@anthropic-ai/sdk';
 import { mkdirSync, writeFileSync } from 'fs';
 import path from 'path';
 
+import { cachedSystem } from '@/domain/coach/cache';
 import { RECAP_EFFORT, RECAP_MAX_TOKENS, RECAP_MODEL, RECAP_THINKING } from '@/domain/coach/config';
+
 import { runGates, type GateFailure } from './lib/eval-gates';
 import { buildJudgePrompt, parseJudgeReply, type JudgeReply } from './lib/eval-judge';
 import { Budget, BudgetExceeded, callUsdAtMost, costUsd, MAX_NARRATION_CHARS, type Usage } from './lib/eval-cost';
@@ -57,13 +59,15 @@ type Run = {
 };
 
 async function generate(client: Anthropic, fixture: EvalFixture, budget: Budget): Promise<string> {
-  budget.require(callUsdAtMost(RECAP_MODEL, fixture.systemPrompt + fixture.findingsMessage, RECAP_MAX_TOKENS));
+  budget.require(
+    callUsdAtMost(RECAP_MODEL, fixture.systemPrompt + fixture.findingsMessage, RECAP_MAX_TOKENS, { cached: true }),
+  );
   // The same call the route makes: same model, settings, system prompt and findings message.
   const response = await client.messages.create({
     model: RECAP_MODEL,
     max_tokens: RECAP_MAX_TOKENS,
     thinking: RECAP_THINKING,
-    system: fixture.systemPrompt,
+    system: cachedSystem(fixture.systemPrompt),
     messages: [{ role: 'user', content: fixture.findingsMessage }],
     output_config: { effort: RECAP_EFFORT },
   });
@@ -118,7 +122,7 @@ describeEval('dice coach recap eval', () => {
     const budget = new Budget(BUDGET_USD);
     if (!DRY) {
       const worstPerRun = (f: EvalFixture) =>
-        callUsdAtMost(RECAP_MODEL, f.systemPrompt + f.findingsMessage, RECAP_MAX_TOKENS) +
+        callUsdAtMost(RECAP_MODEL, f.systemPrompt + f.findingsMessage, RECAP_MAX_TOKENS, { cached: true }) +
         callUsdAtMost(
           JUDGE_MODEL,
           buildJudgePrompt(f.findingsMessage, 'x'.repeat(MAX_NARRATION_CHARS)),
