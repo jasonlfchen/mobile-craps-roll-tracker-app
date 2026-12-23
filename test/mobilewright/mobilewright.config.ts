@@ -12,6 +12,11 @@ if (!avdName) {
 // Read the package id from the root app.json so it stays in one place.
 const appJson = JSON.parse(readFileSync(resolve(__dirname, '../../app.json'), 'utf8'));
 
+// CI's emulator draws in software, so the debug app takes several seconds to show its first screen.
+// Locally the defaults stand.
+const ci = !!process.env.CI;
+const CI_WAIT_MS = 20_000;
+
 export default defineConfig({
   testDir: './tests',
   platform: 'android',
@@ -20,4 +25,11 @@ export default defineConfig({
   deviceId: avdName,
   bundleId: appJson.expo.android.package,
   reporter: [['html', { open: 'never' }]],
+  ...(ci && {
+    timeout: 90_000,
+    expect: { timeout: CI_WAIT_MS },
+    use: { actionTimeout: CI_WAIT_MS },
+    // The screen's accessibility tree in the report, since CI failures can't be looked at live.
+    viewTree: 'on-failure' as const,
+  }),
 });
