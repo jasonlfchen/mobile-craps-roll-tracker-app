@@ -31,5 +31,9 @@ export default defineConfig({
     use: { actionTimeout: CI_WAIT_MS },
     // The screen's accessibility tree in the report, since CI failures can't be looked at live.
     viewTree: 'on-failure' as const,
+    // While the slow emulator is busy (seeding the sample sessions), the device's UI dump can come
+    // back empty, and mobilecli 1.1.0 throws on it ("reading 'map'"). One retry absorbs that; the
+    // report still marks such a test as flaky.
+    retries: 1,
   }),
 });
