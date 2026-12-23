@@ -45,6 +45,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # Saves and restores Gradle's dependencies, wrapper and local build cache between runs. It
+      # writes the cache only from main, so nightly and push runs share one entry.
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Enable KVM
@@ -58,10 +60,12 @@ jobs:
           npm ci
           npm ci --prefix test/mobilewright
 
+      # Native code is built for the emulator's x86_64 only, not all four ABIs, and --build-cache
+      # reuses Gradle task outputs that setup-gradle restored. The generated android/ isn't edited.
       - name: Build the debug app
         run: |
           npx expo prebuild --platform android --no-install
-          cd android && ./gradlew assembleDebug
+          cd android && ./gradlew assembleDebug --build-cache -PreactNativeArchitectures=x86_64
 
       # Started in its own step so it keeps running in the background for the emulator step.
       - name: Start Metro on 8081
