@@ -10,6 +10,7 @@
   },
   "scripts": {
     "test": "mobilewright test",
-    "test:android": "bash scripts/boot-emulator.sh && mobilewright test"
+    "test:android": "bash scripts/boot-emulator.sh && mobilewright test",
+    "test:ios": "bash scripts/boot-simulator.sh && MOBILEWRIGHT_PLATFORM=ios mobilewright test"
   }
 }

@@ -16,7 +16,8 @@ export class NewSessionScreen extends BaseScreen {
     super(screen);
     this.title = screen.getByText('New session', { exact: true });
     this.sessionNameLabel = screen.getByText('Session name', { exact: true });
-    this.sessionNameInput = screen.getByLabel('Session name', { exact: true });
+    // By role, not label: on iOS the "Session name" caption carries the same label as the field.
+    this.sessionNameInput = screen.getByRole('textfield', { name: 'Session name' });
     this.startSessionButton = screen.getByRole('button', { name: 'Start session' });
     this.presetsControl = screen.getByLabel('Dice preset', { exact: true });
   }
