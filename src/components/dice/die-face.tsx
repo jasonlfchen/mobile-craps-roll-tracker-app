@@ -71,7 +71,11 @@ export function DieFace({
 
   if (!onPress) {
     return (
-      <View accessible accessibilityLabel={accessibilityLabel ?? (face ? `Face ${face}` : 'No face')}>
+      // The image role makes iOS report it (a role-less element is "Other", which UI tests can't see).
+      <View
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={accessibilityLabel ?? (face ? `Face ${face}` : 'No face')}>
         {body}
       </View>
     );

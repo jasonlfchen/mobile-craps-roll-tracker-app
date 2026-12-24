@@ -18,17 +18,22 @@ type StatTileProps = {
 /** A labelled metric with tabular numerals, matching the reference "Heart Rate" tiles. */
 export function StatTile({ label, value, unit, footer, accent = colors.text, info }: StatTileProps) {
   return (
-    <View
-      style={styles.tile}
-      accessibilityRole="summary"
-      accessibilityLabel={`${label} ${value}${unit ? ` ${unit}` : ''}`}>
+    <View style={styles.tile}>
       {info ? <InfoButton label={label} info={info} style={styles.infoButton} /> : null}
-      <Text style={styles.label}>{label}</Text>
-      <View style={styles.valueRow}>
-        <Text selectable style={[styles.value, { color: accent }]}>
-          {value}
-        </Text>
-        {unit ? <Text style={styles.unit}>{unit}</Text> : null}
+      {/* One accessible element for the label and value, on iOS as well as Android. It leaves out
+          the info button and footer, which an accessible parent would hide from VoiceOver. */}
+      <View
+        style={styles.reading}
+        accessible
+        accessibilityRole="text"
+        accessibilityLabel={`${label} ${value}${unit ? ` ${unit}` : ''}`}>
+        <Text style={styles.label}>{label}</Text>
+        <View style={styles.valueRow}>
+          <Text selectable style={[styles.value, { color: accent }]}>
+            {value}
+          </Text>
+          {unit ? <Text style={styles.unit}>{unit}</Text> : null}
+        </View>
       </View>
       {footer ? <View style={styles.footer}>{footer}</View> : null}
     </View>
@@ -43,6 +48,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderCurve: 'continuous',
     padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  reading: {
     gap: spacing.sm,
   },
   label: {
