@@ -1,6 +1,6 @@
 # Craps Roll Tracker: UI tests
 
-End-to-end UI tests for the Craps Roll Tracker app, written with [Mobilewright](https://mobilewright.dev/docs/) (Playwright-based) and TypeScript. The tests run on an Android emulator that you choose.
+End-to-end UI tests for the Craps Roll Tracker app, written with [Mobilewright](https://mobilewright.dev/docs/) (Playwright-based) and TypeScript. The tests run on an Android emulator or an iOS simulator that you choose.
 
 ## Prerequisites
 
@@ -11,8 +11,29 @@ End-to-end UI tests for the Craps Roll Tracker app, written with [Mobilewright](
 | Android SDK | Current | Needs the `emulator` and `adb` tools. Found through `ANDROID_HOME`, or at `~/Library/Android/Sdk` or `~/Android/Sdk`. |
 | Android emulator (AVD) | API 35 | Any AVD you create in Android Studio. Pixel 9 images work well. |
 | JDK | 17 | Needed to build the app with `npx expo run:android`. |
+| Xcode (iOS only) | 27+ | With its license accepted and an iOS simulator runtime installed. |
 
 Use an emulator that you don't use for manual testing. The tests clear the app's data on the emulator you select.
+
+### iOS simulator setup
+
+1. Create a simulator just for the tests (Xcode › Window › Devices and Simulators, or `xcrun simctl create`) and find its UDID with `xcrun simctl list devices`.
+2. Export it, and the UDID of the simulator you use by hand, in `~/.zshrc`:
+
+   ```sh
+   export IOS_SIMULATOR_NAME="<UDID of the test simulator>"
+   export IOS_MANUAL_NAME="<UDID of your manual-testing simulator>"
+   ```
+
+   The tests only ever touch `IOS_SIMULATOR_NAME`, and refuse to run if it equals `IOS_MANUAL_NAME`.
+3. Boot it and install the app. From this folder run `bash scripts/boot-simulator.sh`, then from the repository root:
+
+   ```sh
+   npx expo run:ios --no-bundler --device "$IOS_SIMULATOR_NAME"
+   ```
+
+   Metro must be running on port 8081 (`npm start` at the repository root).
+4. Run `npm run test:ios` from this folder.
 
 ## Environment setup
 
@@ -61,6 +82,7 @@ All commands run from `test/mobilewright/`.
 | --- | --- |
 | `npm run test:android` | Boots `ANDROID_AVD_NAME` in a clean state if it isn't running (`scripts/boot-emulator.sh`), then runs every spec. The emulator stays up afterwards. This is the normal way to run the tests. |
 | `npm run test:android -- --grep @smoke` | The same, for tests tagged `@smoke`. Arguments after `--` go to `mobilewright test`. |
+| `npm run test:ios` | Boots `IOS_SIMULATOR_NAME` if it isn't running and clears the app's data (`scripts/boot-simulator.sh`), then runs every spec on it. |
 | `npm test` | Runs every spec on an emulator that is already online. It doesn't start one or clear the app's data. |
 | `npx mobilewright test tests/basic-user-flow.spec.ts` | A single spec file. |
 | `npx mobilewright test --grep-invert @critical` | Every test without the `@critical` tag. |
@@ -109,7 +131,7 @@ test/mobilewright/
     └── data/
 ```
 
-- **`scripts/`**: `boot-emulator.sh`, which runs before `mobilewright test` in `npm run test:android`. It boots the emulator named in `ANDROID_AVD_NAME` in a clean state and clears the app's data. It doesn't run tests.
+- **`scripts/`**: `boot-emulator.sh`, which runs before `mobilewright test` in `npm run test:android`. It boots the emulator named in `ANDROID_AVD_NAME` in a clean state and clears the app's data. `boot-simulator.sh` does the same for the iOS simulator in `IOS_SIMULATOR_NAME`, for `npm run test:ios`. Neither runs tests. `ci-run.sh` is the CI entry point.
 - **`specs/`**: test plans in Markdown. Each plan lists scenarios with priority, tags, steps and assertions. Generated tests follow these plans.
 - **`src/fixtures/`**: the shared `test` and `expect` used by every spec. Import them from here, not from `@mobilewright/test`.
 - **`src/pageobjects/`**: screen classes. `base.screen.ts` holds the shared base class and tab helper. Each app screen has its own `*.screen.ts` class that holds its locators and actions.
@@ -120,8 +142,8 @@ test/mobilewright/
 Root files in this folder:
 
 - **`AGENTS.md`**: rules for AI agents working in this folder. Covers the locator priority, screen class conventions, and the plan and test generation modes.
-- **`mobilewright.config.ts`**: selects the emulator named in `ANDROID_AVD_NAME`, reads the app's package id from the root `app.json`, and sets the HTML reporter.
-- **`package.json`** and **`package-lock.json`**: dependencies, plus the `test` and `test:android` scripts. Use `npm ci` for a reproducible install.
+- **`mobilewright.config.ts`**: selects the emulator named in `ANDROID_AVD_NAME`, or with `MOBILEWRIGHT_PLATFORM=ios` the simulator in `IOS_SIMULATOR_NAME`, reads the app's ids from the root `app.json`, and sets the HTML reporter.
+- **`package.json`** and **`package-lock.json`**: dependencies, plus the `test`, `test:android` and `test:ios` scripts. Use `npm ci` for a reproducible install.
 - **`tsconfig.json`**: TypeScript settings for the spec files, source folder and config.
 
 Generated and ignored by git: `node_modules/`, `mobilewright-report/` and `test-results/`.
@@ -132,4 +154,6 @@ Generated and ignored by git: `node_modules/`, `mobilewright-report/` and `test-
 - The emulator's adb serial can change while it restarts (`emulator-5554` and `emulator-5556` take turns). The script waits for the serial to hold still before the tests start.
 - Mobilewright's `mobilecli` daemon caches device serials. If it's still running from before an emulator restart, tests can fail with `adb: device 'emulator-5556' not found`. Stop it with `pkill -f mobilecli` and rerun. It restarts on demand.
 - The Stats sections spec (`tests/stats.spec.ts`) collapses and expands all six sections in one pass and takes about a minute. Its tests set a longer timeout, because the default 30 s is too short for that many device round trips.
+- On iOS, rows scrolled off the top of the screen drop out of the accessibility tree, rows below it stay in, and lists scroll under the translucent tab bar. `scrollTo` in `base.screen.ts` handles both platforms: it steers with short, slow swipes and treats the tab bar's top edge as the bottom of the screen.
+- On iOS, an element with a label needs `accessible` and a role (not `summary`) to appear in the tree as one element. Android doesn't need either.
 - Some locators use `.first()` or `.last()` because the same label appears in more than one place, such as the Sessions quick actions and the tab bar. These could break if the layout changes.

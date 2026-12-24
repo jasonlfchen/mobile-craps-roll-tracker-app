@@ -15,6 +15,7 @@ this folder.
 ```bash
 npm install     # install mobilewright (this folder only)
 npm run test:android   # scripts/boot-emulator.sh (boot and clear app data) && mobilewright test
+npm run test:ios       # scripts/boot-simulator.sh (boot and clear app data) && mobilewright test on iOS
 npm test        # runs `mobilewright test` on the emulator in ANDROID_AVD_NAME (no boot or reset)
 npx mobilewright test --grep @smoke          # filter by tag (regex, Playwright matching)
 npx mobilewright test --grep-invert @critical
@@ -22,16 +23,18 @@ npx mobilewright test --grep-invert @critical
 
 - HTML reports go to `mobilewright-report/` (gitignored).
 - The app must be installed on the target before tests run. From the repo root, run
-  `npx expo run:android` (or `eas build --profile development`).
+  `npx expo run:android -d "$ANDROID_AVD_NAME"` or `npx expo run:ios --no-bundler --device "$IOS_SIMULATOR_NAME"`.
 
 ## Targets
 
-- Platform is set in `mobilewright.config.ts` (currently `android`).
+- Android by default. `MOBILEWRIGHT_PLATFORM=ios` (set by `npm run test:ios`) targets iOS; `src/platform.ts` reads it for the config and fixtures.
 - The emulator under test is the AVD named in the `ANDROID_AVD_NAME` environment variable. Each developer sets it per machine (see README). The config refuses to run without it.
 - Only test on the emulator in `ANDROID_AVD_NAME`. Never run, clear or wipe any other emulator. On the owner's machine that means `Medium_Phone_API_35` is for manual testing.
+- The iOS simulator under test is the one whose UDID is in `IOS_SIMULATOR_NAME`. Never boot, install on, clear or erase any other simulator. `IOS_MANUAL_NAME` holds the UDID of the owner's manual-testing simulator: the config and `scripts/boot-simulator.sh` refuse to run if the two match.
 - `npm run test:android` is the way to run the tests. `scripts/boot-emulator.sh` boots the emulator if it isn't running and clears the app's data; the script then runs `mobilewright test`. Other npm scripts can chain the boot script the same way.
 - The `preflight` auto fixture in `src/fixtures/base.ts` checks that the app is installed and Metro is running before each test. Keep it in the base fixture; don't move these checks back into the scripts.
 - "Clean state" means clearing the app's data (`pm clear`). Never fully wipe or cold-boot a device (e.g. `emulator -avd <name> -wipe-data`) without the user's explicit permission, even in auto mode.
+- On iOS, "clean state" empties the app's data container and recreates the standard folders (`tmp`, `Library/Caches`, ...). Without them the debug app can't save its JS bundle and opens on a red error screen. The `app` fixture does this after every `app.clearData()`. Never `xcrun simctl erase` a simulator.
 - If `npm test` is run directly, the emulator must already be online. Mobilewright never boots one.
 - Bundle/package IDs come from the root `app.json`:
   - Android: `com.anonymous.crapsrolltracker`
