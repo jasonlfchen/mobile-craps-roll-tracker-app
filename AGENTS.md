@@ -74,7 +74,7 @@ Report a failure with its output; never weaken or skip a test to get it green.
 
 ### 4. End-to-end UI tests (`test/mobilewright/`)
 
-- A separate package with its own `AGENTS.md` and README: follow those inside that folder. In CI, `.github/workflows/ui-tests.yml` builds the debug app and runs `test/mobilewright/scripts/ci-run.sh` on a fresh emulator.
+- A separate package with its own `AGENTS.md` and README: follow those inside that folder. In CI, `.github/workflows/ui-tests.yml` builds the debug app and runs `test/mobilewright/scripts/ci-run-android.sh` on a fresh emulator.
 - Android emulator (`npm run test:android`, needs `ANDROID_AVD_NAME`) or iOS simulator (`npm run test:ios`, needs `IOS_SIMULATOR_NAME`; never touch the one in `IOS_MANUAL_NAME`). It clears the app's data on that device. CI runs Android only. Run it only when the user asks, or after a UI flow changes and an emulator is set up.
 - It needs the dev build installed and Metro running. Never restart someone else's Metro on 8081: start your own on another port and stop only that one.
 
