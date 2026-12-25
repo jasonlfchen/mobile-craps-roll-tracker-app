@@ -11,6 +11,7 @@ A mobile and web app for logging dice rolls and reviewing the results. You set u
 - **Statistical tests**: check detection and false-alarm rates, such as how often fair dice get flagged for dice influence, on fixed seeds within loose fixed bounds.
 - **Model evals**: score the Dice Coach recap and strategy ideas from a real model, with fixed checks first and then a judge calibrated against human scores. They run only by hand, since a live run costs money; a dry run checks the wiring for free.
 - **End-to-end UI tests (Mobilewright)**: drive the real app through its main flows on an Android emulator and an iOS simulator. See [UI tests (Mobilewright)](#ui-tests-mobilewright).
+- **UI comparison suite (WebdriverIO + Appium)**: some of the same scenarios written with WebdriverIO, to compare the two frameworks. Run by hand, not in CI. See [`test/wdio/README.md`](test/wdio/README.md).
 - **CI**: every push and pull request runs type checking, lint, the format check and the Jest suite. The UI tests run nightly and on UI changes to main, on Android and then on iOS.
 
 `npm test` runs the unit, property and statistical tests in about 10 seconds.
@@ -182,6 +183,7 @@ docs/           Reference tables: bet minimums and craps payouts (docs/local/ is
 test/
   eval/         Scored eval for the Dice Coach recap (run with npm run eval), its gates, judge, calibration and spend cap
   mobilewright/ Mobilewright UI tests (own package): specs, page objects, test data
+  wdio/         WebdriverIO + Appium comparison suite (own package), run by hand
 ```
 
 Tests sit beside the code they cover (`*.test.ts` and `*.test.tsx`).

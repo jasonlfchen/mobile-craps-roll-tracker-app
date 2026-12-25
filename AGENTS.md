@@ -77,6 +77,7 @@ Report a failure with its output; never weaken or skip a test to get it green.
 - A separate package with its own `AGENTS.md` and README: follow those inside that folder. In CI, `.github/workflows/ui-tests.yml` builds the debug app and runs `test/mobilewright/scripts/ci-run-android.sh` on a fresh emulator, then `ci-run-ios.sh` on a fresh simulator.
 - Android emulator (`npm run test:android`, needs `ANDROID_AVD_NAME`) or iOS simulator (`npm run test:ios`, needs `IOS_SIMULATOR_NAME`; never touch the one in `IOS_MANUAL_NAME`). It clears the app's data on that device. Run it only when the user asks, or after a UI flow changes and an emulator is set up.
 - It needs the dev build installed and Metro running. Never restart someone else's Metro on 8081: start your own on another port and stop only that one.
+- `test/wdio/` is an optional comparison suite: some of the same scenarios in WebdriverIO and Appium, on the same devices. It is not in CI or the Definition of done; follow its own `AGENTS.md`. Never run it at the same time as the Mobilewright suite.
 
 ## Building with EAS
 
