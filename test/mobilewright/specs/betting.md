@@ -4,7 +4,7 @@
 **Date:** 2026-12-24
 
 ## Overview
-The Betting tab replays the active session's rolls with a chosen table minimum, starting bankroll and strategy, and shows where the bankroll ends. Each session keeps its own setup. These scenarios check the empty states, the setup controls and their validation, results worked out by hand for a three-roll session, a sample session that busts, and that the setup belongs to the session. Every scenario runs unchanged on Android and iOS, except the strategy choice, which needs an app change before it can run on iOS (Scenario 2.3).
+The Betting tab replays the active session's rolls with a chosen table minimum, starting bankroll and strategy, and shows where the bankroll ends. Each session keeps its own setup. These scenarios check the empty states, the setup controls and their validation, results worked out by hand for a three-roll session, a sample session that busts, and that the setup belongs to the session. Every scenario runs unchanged on Android and iOS.
 
 ## Preconditions
 - App installed on the Android emulator (`ANDROID_AVD_NAME`) or the iOS simulator (`IOS_SIMULATOR_NAME`), Metro running on port 8081.
@@ -68,19 +68,19 @@ The Betting tab replays the active session's rolls with a chosen table minimum, 
   - Use `getByRole('textfield', { name: … })` for the fields; on iOS a caption can share a field's label.
   - The strategy descriptions keep their "$15 table" example amounts after the minimum changes. They are fixed example text in the catalog, not live values; do not assert them.
 
-### Scenario 2.3 — Choosing a strategy changes the result (needs an app change on iOS)
+### Scenario 2.3 — Choosing a strategy changes the result
 - **Priority:** P1
 - **Tags:** @regression
-- **Preconditions:** Clean data; three-roll session; on the Betting tab; the app change below is in place.
+- **Preconditions:** Clean data; three-roll session; on the Betting tab.
 - **Steps:**
   1. Tap "Table minimum $25", fill "Starting bankroll in dollars" with "1000" and submit.
-  2. Select the strategy "Field only" — expected: "Field only" is checked and "Pass line with max odds" is not.
+  2. Tap the strategy "Field only" (`getByRole('button', { name: 'Field only' })`) — expected: "Field only" is selected and "Pass line with max odds" is not.
   3. Scroll to the result — expected: "Ending bankroll $1,025", "Net +$25", "Lowest point $1,000", "Rolls bet 3 of 3", "Total wagered $75".
 - **Assertions:**
   - A $25 Field bet on each roll wins on 3, loses on 6 and wins on 9: +$25 net from $75 wagered.
-  - Exactly one strategy is checked.
+  - Exactly one strategy is selected.
 - **Edge cases considered:**
-  - **Needs app change (approval).** The seven strategy rows have `accessibilityRole="radio"`. Android lists them as RadioButton with a checked state, but iOS reports them as `Other` (value "radio button, checked"), which Mobilewright's tree leaves out, so they cannot be found or tapped on iOS. A fix could be a role iOS exposes (with the selected state kept), or a testID that Mobilewright can find. Do not write this scenario as Android-only.
+  - The seven strategy rows are buttons with a selected state, like the table minimum chips (changed in `d8f71a3`; they used to be radio buttons, which iOS hid from the tree). Both platforms list all seven as Buttons and mark the chosen one selected (seen on both after the change).
   - Values seen on Android during planning, with the same setup.
 
 ### Scenario 2.4 — An invalid bankroll shows an error and is not saved

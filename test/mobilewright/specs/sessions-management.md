@@ -45,7 +45,7 @@ The Sessions tab lists every session. One tap selects a session and shows it in 
 - **Assertions:**
   - A double tap both selects the session and opens it on the Roll tab.
 - **Edge cases considered:**
-  - **iOS risk, check first when generating.** The app spots a double tap in JavaScript: two taps on the same row within 300 ms (`use-double-tap.ts`). On the iOS simulator, mobilecli's double tap selected the row but did not open Roll, twice in a row; on Android it worked. If `locator.doubleTap()` fails the same way on iOS, this scenario needs an app change (approval) instead of an Android-only test. For example, make the row's "Open roll screen" accessibility action reachable, or detect the double tap natively.
+  - **The app works on iOS; watch the test tool's timing.** The app spots a double tap in JavaScript: two taps on the same row within 300 ms (`use-double-tap.ts`). A double tap by hand on the iOS simulator opens Roll (confirmed by the user). During planning, mobilecli's double tap only selected the row on iOS, twice, while it worked on Android, so its two taps likely landed more than 300 ms apart. Use `locator.doubleTap()`. If it misses on iOS, the cause is the tool's timing, not the app; report it rather than writing the test as Android-only.
   - The tab bar on iOS starts at y=769; a row partly under it gets the tap on the tab bar instead. Scroll the row clear first.
 
 ### Scenario 1.3 — Switching sessions changes the Roll and Stats tabs
@@ -123,6 +123,19 @@ The Sessions tab lists every session. One tap selects a session and shows it in 
   - Use `getByRole('textfield', { name: 'Session name' })`: on iOS the caption "Session name" shares the label.
   - The form scrolls; Start session is below the fold on both platforms.
   - The header shows top/front for each die (`roll.tsx`), so custom dice read "Left 3/2 · Right 4/5" like the preset's "Left 4/5 · Right 4/5".
+
+### Scenario 2.2 — Double tapping New opens one form
+- **Priority:** P1
+- **Tags:** @regression
+- **Preconditions:** Clean data; on the Sessions tab.
+- **Steps:**
+  1. Double tap **New** (`getByRole('button', { name: 'New' })` then `doubleTap()`) — expected: the "New session" form opens.
+  2. Close the form once (Android: the system Back; iOS: swipe the sheet down from its header) — expected: the Sessions tab shows, with **New** visible and no "New session" form.
+- **Assertions:**
+  - A second tap while the form is opening does not stack a second form.
+- **Edge cases considered:**
+  - Regression test for the bug fixed in `29a1462` (`dangerouslySingular` on the new-session screen in `src/app/_layout.tsx`). Before the fix, one Back left a second form showing (seen on Android); after it, one Back or swipe returns to Sessions on both platforms.
+  - The empty-state "New session" buttons use the same route, so the fix covers them too, but they cannot be found by the test tools (see 3.1).
 
 ### Scenario 3.1 — With no session, the Roll, Stats, Betting and Dice Coach tabs explain what to do
 - **Priority:** P2
