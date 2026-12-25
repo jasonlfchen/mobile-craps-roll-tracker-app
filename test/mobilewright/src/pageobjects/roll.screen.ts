@@ -9,6 +9,16 @@ export class RollScreen extends BaseScreen {
   readonly dieHint: Locator;
   readonly leftDieNotSet: Locator;
   readonly rightDieNotSet: Locator;
+  /** The button under the keypad. It reads "Cancel" while a roll is half entered or being edited. */
+  readonly undoButton: Locator;
+  readonly cancelButton: Locator;
+  readonly deleteRollButton: Locator;
+  readonly doneEditingButton: Locator;
+  readonly noRollsText: Locator;
+  readonly emptyListHint: Locator;
+  readonly rightDieHint: Locator;
+  readonly editHint: Locator;
+  readonly comeOutText: Locator;
 
   constructor(screen: Screen) {
     super(screen);
@@ -16,6 +26,91 @@ export class RollScreen extends BaseScreen {
     this.dieHint = screen.getByText('Tap the left die, then the right die.', { exact: true });
     this.leftDieNotSet = screen.getByLabel('Left die not set', { exact: true });
     this.rightDieNotSet = screen.getByLabel('Right die not set', { exact: true });
+    this.undoButton = screen.getByRole('button', { name: 'Undo' });
+    this.cancelButton = screen.getByRole('button', { name: 'Cancel' });
+    this.deleteRollButton = screen.getByRole('button', { name: 'Delete roll' });
+    this.doneEditingButton = screen.getByRole('button', { name: 'Done editing' });
+    this.noRollsText = screen.getByText('No rolls yet', { exact: true });
+    this.emptyListHint = screen.getByText('Each roll you enter appears here, newest first.', { exact: true });
+    this.rightDieHint = screen.getByText('Now tap the right die.', { exact: true });
+    this.editHint = screen.getByText('Tap both dice to replace this roll.', { exact: true });
+    this.comeOutText = screen.getByText('Come-out', { exact: true });
+  }
+
+  /** The header's "Roll N": the number the next roll is saved under. */
+  nextRollHeading(n: number): Locator {
+    return this.screen.getByText(`Roll ${n}`, { exact: true });
+  }
+
+  /** The header's "Editing N" while a roll is being edited. */
+  editingHeading(n: number): Locator {
+    return this.screen.getByText(`Editing ${n}`, { exact: true });
+  }
+
+  /** The edit bar's "Editing roll N". */
+  editBar(n: number): Locator {
+    return this.screen.getByText(`Editing roll ${n}`, { exact: true });
+  }
+
+  /** Table state under the header, such as "Point: 4". */
+  tableState(text: string): Locator {
+    return this.screen.getByText(text, { exact: true });
+  }
+
+  /** One die in the header, labelled "Left die 2" or "Left die not set". */
+  headerDie(side: 'Left' | 'Right', face: number): Locator {
+    return this.screen.getByLabel(`${side} die ${face}`, { exact: true });
+  }
+
+  /** A row in "Recent rolls" by its whole label, such as "Roll 1, 1 and 2, total 3, craps". */
+  rollRow(label: string): Locator {
+    return this.screen.getByRole('button', { name: label });
+  }
+
+  /** Keypad button for one face. Selected while it is the half-entered left die. */
+  keypadFace(value: number): Locator {
+    return this.dieFace(value);
+  }
+
+  /**
+   * Logs one roll from the keypad and waits for its row. The keypad is disabled while a save runs,
+   * so a tap before the row appears could be dropped.
+   */
+  async logRoll(left: number, right: number, rowLabel: string): Promise<void> {
+    await this.dieFace(left).tap();
+    await this.dieFace(right).tap();
+    await this.rollRow(rowLabel).waitFor({ state: 'visible' });
+  }
+
+  /** Taps a "Recent rolls" row, scrolling it clear of the tab bar first. Tapping a row starts editing it. */
+  async tapRow(label: string): Promise<void> {
+    const row = this.rollRow(label);
+    await this.scrollTo(row);
+    await row.tap();
+  }
+
+  /** Scrolls a row into view, for checking it. */
+  async showRow(label: string): Promise<Locator> {
+    const row = this.rollRow(label);
+    await this.scrollTo(row);
+    return row;
+  }
+
+  /** Scrolls back to the header and keypad. */
+  async scrollToTop(): Promise<void> {
+    await this.scrollTo(this.undoButton.or(this.cancelButton));
+  }
+
+  /** Static text in an open dialog, such as its title. */
+  dialogText(text: string): Locator {
+    return this.screen.getByText(text, { exact: true });
+  }
+
+  /** Taps Delete roll and returns the confirmation dialog, still open. The wait starts before the tap. */
+  async openDeleteDialog() {
+    const dialog = this.screen.waitForEvent('dialog');
+    await this.deleteRollButton.tap();
+    return dialog;
   }
 
   /** Session name shown in the Roll header. */

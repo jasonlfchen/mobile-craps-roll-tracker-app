@@ -17,5 +17,23 @@
     "bsr": "3.00",
     "runningSrrLabel": "Running SRR chart. Latest SRR 5.00 after 10 rolls, below the probable 6.00.",
     "tossed": { "2": 1, "3": 0, "4": 1, "5": 1, "6": 1, "7": 2, "8": 1, "9": 1, "10": 1, "11": 0, "12": 1 }
+  },
+  "corrections": {
+    "rolls": [
+      { "left": 1, "right": 2, "label": "Roll 1, 1 and 2, total 3, craps" },
+      { "left": 2, "right": 2, "label": "Roll 2, 2 and 2, total 4, point set" },
+      { "left": 3, "right": 3, "label": "Roll 3, 3 and 3, total 6" }
+    ],
+    "afterEditRoll2": {
+      "left": 6,
+      "right": 6,
+      "roll2": "Roll 2, 6 and 6, total 12, craps",
+      "roll3": "Roll 3, 3 and 3, total 6, point set"
+    },
+    "afterDeleteRoll3": { "point": "Point: 4", "dialogTitle": "Delete roll?", "dialogMessage": "Roll 3 (3-3) will be removed." },
+    "afterDeleteRoll2": {
+      "roll2": "Roll 2, 3 and 3, total 6, point set",
+      "next": { "left": 4, "right": 5, "label": "Roll 3, 4 and 5, total 9" }
+    }
   }
 }

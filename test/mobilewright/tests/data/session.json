@@ -7,5 +7,9 @@
   "presetSession": {
     "name": "Preset Test",
     "preset": "Hardways 4/5 4/5"
+  },
+  "fixSession": {
+    "name": "Fix Test",
+    "preset": "Hardways 4/5 4/5"
   }
 }
