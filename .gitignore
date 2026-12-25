@@ -44,6 +44,8 @@ example
 # generated native folders
 /ios
 /android
+# the built iOS app the UI-test CI job caches (test/mobilewright/scripts/ci-run-ios.sh)
+/ios-app-cache/
 
 # Eval results (scored recap runs)
 test/eval/results/

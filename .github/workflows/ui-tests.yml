@@ -149,9 +149,35 @@ jobs:
           cat metro.log >&2
           exit 1
 
-      # Creates and boots a simulator, builds and installs the debug app, and runs every spec.
+      # The debug app holds no JavaScript (Metro serves it), so it only changes with the native inputs:
+      # Expo's fingerprint of them, plus the Xcode version. Computed before ios/ is generated.
+      - name: Fingerprint the native app
+        id: fingerprint
+        run: |
+          hash="$(npx fingerprint fingerprint:generate --platform ios | jq -r .hash)"
+          xcode="$(xcodebuild -version | head -1 | tr ' ' '-')"
+          echo "key=ios-app-$xcode-$hash" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the built app
+        id: app-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ios-app-cache
+          key: ${{ steps.fingerprint.outputs.key }}
+
+      # Creates and boots a simulator, installs the cached app or builds it, and runs every spec.
       - name: Build the app and run the specs on the simulator
+        env:
+          IOS_APP_DIR: ${{ github.workspace }}/ios-app-cache
         run: bash test/mobilewright/scripts/ci-run-ios.sh
+
+      # Saved from main only, like Gradle's cache, and even when specs fail: the build itself worked.
+      - name: Save the built app
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.app-cache.outputs.cache-hit != 'true' && hashFiles('ios-app-cache/**') != '' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ios-app-cache
+          key: ${{ steps.fingerprint.outputs.key }}
 
       - name: Upload the report
         if: always()

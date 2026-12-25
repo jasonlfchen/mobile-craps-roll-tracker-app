@@ -6,6 +6,11 @@
 #
 # Set IOS_SIMULATOR_NAME to an existing simulator's UDID to skip creating one (used to try this
 # script on a developer machine).
+#
+# Set IOS_APP_DIR to cache the build: if it holds a built crapsrolltracker.app (restored by the
+# workflow, keyed on the native fingerprint), that app is installed and the ~30-minute prebuild,
+# pods and Xcode build are skipped. Otherwise the app is built and copied there for the workflow
+# to save.
 set -euo pipefail
 
 PKG_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -32,9 +37,33 @@ echo "Simulator under test: $IOS_SIMULATOR_NAME"
 
 xcrun simctl bootstatus "$IOS_SIMULATOR_NAME" -b > /dev/null
 
-# Builds, installs and opens the app on the simulator. --no-bundler: Metro is already running.
 cd "$REPO_ROOT"
-npx expo run:ios --no-bundler --device "$IOS_SIMULATOR_NAME"
+CACHED_APP="${IOS_APP_DIR:+$IOS_APP_DIR/crapsrolltracker.app}"
+if [ -n "$CACHED_APP" ] && [ -d "$CACHED_APP" ]; then
+  echo "Using the cached app: $CACHED_APP"
+  xcrun simctl install "$IOS_SIMULATOR_NAME" "$CACHED_APP"
+  # The link expo run:ios opens: the dev client loads the app from Metro and remembers it, so the
+  # tests' launches reach Metro too.
+  xcrun simctl openurl "$IOS_SIMULATOR_NAME" \
+    "$BUNDLE_ID://?__expo_url=http%3A%2F%2Flocalhost%3A8081&__expo_disable_fab=1&__expo_disable_auto_launch=1&__expo_disable_onboarding=1"
+else
+  echo "Building the app (no cached app)"
+  # Builds, installs and opens the app on the simulator. --no-bundler: Metro is already running.
+  npx expo run:ios --no-bundler --device "$IOS_SIMULATOR_NAME"
+  if [ -n "$CACHED_APP" ]; then
+    # The newest debug simulator build of this app, for the workflow to cache.
+    # shellcheck disable=SC2012 # ls -t sorts by age; DerivedData paths have no odd characters.
+    BUILT_APP="$(ls -dt "$HOME"/Library/Developer/Xcode/DerivedData/crapsrolltracker-*/Build/Products/Debug-iphonesimulator/crapsrolltracker.app 2> /dev/null | head -1)"
+    if [ -z "$BUILT_APP" ]; then
+      echo "Built app not found in DerivedData; nothing to cache." >&2
+      exit 1
+    fi
+    mkdir -p "$IOS_APP_DIR"
+    rm -rf "$CACHED_APP"
+    cp -R "$BUILT_APP" "$CACHED_APP"
+    echo "Copied $BUILT_APP to $CACHED_APP for the cache"
+  fi
+fi
 
 # Opening the app makes Metro bundle it for iOS, which takes longer than a test waits on a cold
 # runner. Wait for that first bundle, then close the app; the tests launch it themselves.
