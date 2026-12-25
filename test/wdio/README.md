@@ -1,0 +1,39 @@
+# UI tests (WebdriverIO + Appium)
+
+A comparison suite for [`../mobilewright`](../mobilewright/README.md): some of the same numbered
+scenarios, written with [WebdriverIO 10](https://webdriver.io) and Appium 3, on the same Android
+emulator and iOS simulator. Mobilewright is the main UI suite; this one is not run in CI. Rules for
+agents are in [AGENTS.md](AGENTS.md).
+
+## Setup
+
+1. Set the test devices in your shell, as for Mobilewright:
+   - `ANDROID_AVD_NAME`: the Android emulator (AVD name) to test on.
+   - `IOS_SIMULATOR_NAME`: the UDID of the iOS simulator to test on.
+   - `IOS_MANUAL_NAME` (optional): the UDID of a simulator you test on by hand. The config refuses to
+     run if it equals `IOS_SIMULATOR_NAME`.
+2. Install the packages here: `npm install`. Appium and its drivers (UiAutomator2 8.x, XCUITest 12.x,
+   the Appium 3 majors) come from `package.json`.
+3. Install the app on the device and start Metro, from the repo root:
+   `npx expo run:android -d "$ANDROID_AVD_NAME"` or
+   `npx expo run:ios --no-bundler --device "$IOS_SIMULATOR_NAME"`, then `npm start`.
+
+## Running
+
+| Command | What it does |
+| --- | --- |
+| `npm run wdio:android` | All specs on the Android emulator |
+| `npm run wdio:ios` | All specs on the iOS simulator |
+| `npm run wdio:android -- --spec test/specs/basic-user-flow.e2e.ts` | One spec |
+| `npm run wdio:android -- --jasmineOpts.grep=@smoke` | Tests tagged `@smoke` |
+| `npm run typecheck` | Type-check the specs, page objects and config |
+
+Each test clears the app's data first. Appium starts and stops with the run. Its log goes to `logs/`,
+and Allure results to `allure-results/`. The first iOS run on a simulator builds WebDriverAgent, which
+takes a few minutes.
+
+## Ported scenarios
+
+| Plan | Scenario | Spec |
+| --- | --- | --- |
+| `basic-user-flow.md` | 1.1 Create a session and move between Sessions, Roll and Stats | `basic-user-flow.e2e.ts` |
