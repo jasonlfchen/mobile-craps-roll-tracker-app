@@ -24,13 +24,13 @@ if [ -n "${IOS_MANUAL_NAME:-}" ] && [ "$UDID" = "$IOS_MANUAL_NAME" ]; then
   echo "IOS_SIMULATOR_NAME is the manual-testing simulator (IOS_MANUAL_NAME). Use a separate one." >&2
   exit 1
 fi
-if ! xcrun simctl list devices available | grep -Fq "($UDID)"; then
+if ! grep -Fq "($UDID)" <<< "$(xcrun simctl list devices available)"; then
   echo "No available simulator has the UDID '$UDID'." >&2
   list_simulators
   exit 1
 fi
 
-if ! xcrun simctl list devices booted | grep -Fq "($UDID)"; then
+if ! grep -Fq "($UDID)" <<< "$(xcrun simctl list devices booted)"; then
   echo "Booting simulator $UDID..."
   xcrun simctl boot "$UDID"
 fi

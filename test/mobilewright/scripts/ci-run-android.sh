@@ -20,7 +20,7 @@ echo "Launching $PACKAGE once so Metro bundles it..."
 adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1 > /dev/null
 for _ in $(seq 1 60); do
   if adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 &&
-    adb shell cat /sdcard/ui.xml | grep -q 'text="Sessions"'; then
+    grep -q 'text="Sessions"' <<< "$(adb shell cat /sdcard/ui.xml)"; then
     echo "App is up."
     break
   fi

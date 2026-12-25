@@ -34,7 +34,7 @@ if [ -z "${ANDROID_AVD_NAME:-}" ]; then
   list_avds
   exit 1
 fi
-if ! "$EMULATOR" -list-avds | grep -Fxq "$ANDROID_AVD_NAME"; then
+if ! grep -Fxq "$ANDROID_AVD_NAME" <<< "$("$EMULATOR" -list-avds)"; then
   echo "No emulator named '$ANDROID_AVD_NAME' exists." >&2
   list_avds
   exit 1
