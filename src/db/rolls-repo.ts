@@ -78,9 +78,22 @@ export async function updateRoll(db: SQLiteDatabase, sessionId: number, rollId: 
   });
 }
 
+/**
+ * Removes one roll and moves every later roll in the session down by one, so roll numbers stay 1..N
+ * and the next roll is N + 1, matching the Roll tab's "Roll N" header.
+ */
 export async function deleteRoll(db: SQLiteDatabase, sessionId: number, rollId: number): Promise<void> {
   await db.withTransactionAsync(async () => {
+    const deleted = await db.getFirstAsync<{ seq: number }>('SELECT seq FROM rolls WHERE id = ? AND session_id = ?', [
+      rollId,
+      sessionId,
+    ]);
+    if (!deleted) return;
     await db.runAsync('DELETE FROM rolls WHERE id = ?', [rollId]);
+    // Two steps, because UNIQUE (session_id, seq) can trip partway through a single seq = seq - 1:
+    // first park the later rolls on negative numbers, then flip them back.
+    await db.runAsync('UPDATE rolls SET seq = -(seq - 1) WHERE session_id = ? AND seq > ?', [sessionId, deleted.seq]);
+    await db.runAsync('UPDATE rolls SET seq = -seq WHERE session_id = ? AND seq < 0', [sessionId]);
     await touchSession(db, sessionId);
   });
 }

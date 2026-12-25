@@ -80,13 +80,14 @@ On the Roll screen a user fixes mistakes in four ways: Undo the last roll, Cance
 - **Tags:** @regression
 - **Preconditions:** New "Fix Test" session; log 1+2, 2+2, 3+3 (count 3).
 - **Steps:**
-  1. Tap the row "Roll 2, 2 and 2, total 4, point set", tap **Delete roll**, and accept the dialog — expected: the count is 2, rows "Roll 3, 3 and 3, total 6, point set" and "Roll 1, 1 and 2, total 3, craps" are listed, and the header reads "Roll 3".
-  2. Log 4+5 — expected: the new row is numbered with the number the header showed in step 1.
+  1. Tap the row "Roll 2, 2 and 2, total 4, point set", tap **Delete roll**, and accept the dialog — expected: the count is 2, the old roll 3 is renumbered "Roll 2, 3 and 3, total 6, point set", "Roll 1, 1 and 2, total 3, craps" is listed, and the header reads "Roll 3".
+  2. Log 4+5 — expected: the new row is "Roll 3, 4 and 5, total 9", the count is 3 and the header reads "Roll 4".
 - **Assertions:**
+  - Rolls after a deleted one move down by one, so the numbers run 1..N with no gap.
   - The number in the header ("Roll N") is the number the next roll is saved with.
 - **Edge cases considered:**
-  - **Known app bug, so this scenario fails today.** The header shows the roll count plus one ("Roll 3"), but a new roll is saved after the highest stored number (`rolls-repo.ts`: `MAX(seq) + 1`), so it is listed as "Roll 4", and the header then shows "Roll 4" again. Seen on Android during planning. The fix (renumber after a delete, or show `MAX(seq) + 1`) is an app decision; the test asserts only that the two agree.
-  - Deleting the newest roll (Scenario 1.4) does not hit the bug.
+  - Regression test for a bug where a delete left a gap: the header showed "Roll 3" but the next roll was saved as "Roll 4". Deleting a roll now renumbers the later ones (`deleteRoll` in `src/db/rolls-repo.ts`), and migration 4 closed gaps already saved.
+  - The old roll 3 keeps its own table state: after the delete it is the roll that sets the point (6), because the 4 that set the point is gone.
 
 ### Scenario 1.6 — Done editing and Cancel leave edit mode without changing the roll
 - **Priority:** P2

@@ -75,7 +75,7 @@ describe('betting setup storage', () => {
     await migrateDatabase(old);
 
     const version = await old.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
-    expect(version?.user_version).toBe(3);
+    expect(version?.user_version).toBe(4);
     const sessions = await listSessions(old);
     expect(sessions.map((s) => s.name)).toEqual(['Old session']);
     const [only] = sessions;

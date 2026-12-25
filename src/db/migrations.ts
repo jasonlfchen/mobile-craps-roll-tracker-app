@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 export const DATABASE_NAME = 'craps-roll-tracker.db';
 
-const LATEST_VERSION = 3;
+const LATEST_VERSION = 4;
 
 /**
  * Runs on the provider's connection before any screen renders.
@@ -60,6 +60,20 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
   // so its Betting tab still shows a strategy instead of an empty screen.
   if (version < 3) {
     await db.execAsync("UPDATE sessions SET strategy_id = 'power-press-inside' WHERE strategy_id = 'martingale-pass';");
+  }
+
+  // Version 4: deleting a roll now renumbers the later ones. Rolls deleted before that left gaps, so the
+  // Roll tab's header (roll count + 1) disagreed with the number the next roll was saved under. Renumber
+  // every session's rolls 1..N in their order, parking them on negative numbers first because of
+  // UNIQUE (session_id, seq).
+  if (version < 4) {
+    await db.execAsync(`
+      CREATE TEMP TABLE roll_order AS
+        SELECT id, ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY seq) AS n FROM rolls;
+      UPDATE rolls SET seq = -(SELECT n FROM roll_order WHERE roll_order.id = rolls.id);
+      UPDATE rolls SET seq = -seq WHERE seq < 0;
+      DROP TABLE roll_order;
+    `);
   }
 
   await db.execAsync(`PRAGMA user_version = ${LATEST_VERSION};`);
