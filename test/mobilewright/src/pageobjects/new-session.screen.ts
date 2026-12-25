@@ -50,23 +50,27 @@ export class NewSessionScreen extends BaseScreen {
   /**
    * Starting a session dismisses this modal and lands on the Roll tab.
    *
-   * On iOS about one tap in 15 to 30 on this button is lost (seen with the button enabled and not moving,
-   * likely the end of the scroll that brought it into view), and the form stays open. So if the form
-   * is still open with the button enabled, tap once more. That can't create a second session: while
-   * a save runs the button reads "Saving…" and is disabled, and a successful save closes the form.
-   * The final wait makes a lost tap fail here rather than later on the Roll screen.
+   * On iOS about one tap in 15 to 30 on this button is lost and the form stays open, likely a tap that
+   * lands while the scroll that brought the button into view is still settling. Once on CI, the
+   * second tap was lost too. So each tap waits for the button to stop moving, and while the form is
+   * still open with the button enabled, it taps again, up to three times. That can't create a second
+   * session: while a save runs the button reads "Saving…" and is disabled, and a successful save
+   * closes the form. The final wait makes lost taps fail here rather than later on the Roll screen.
    */
   async startSession(): Promise<RollScreen> {
     await this.startSessionButton.scrollIntoViewIfNeeded();
-    await this.startSessionButton.tap();
-    try {
-      await this.title.waitFor({ state: 'hidden', timeout: 3_000 });
-    } catch {
-      if (await this.startSessionButton.isEnabled().catch(() => false)) {
-        await this.startSessionButton.tap();
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      if (attempt > 1 && !(await this.startSessionButton.isEnabled().catch(() => false))) break;
+      await this.waitUntilStill(this.startSessionButton);
+      await this.startSessionButton.tap();
+      try {
+        await this.title.waitFor({ state: 'hidden', timeout: 3_000 });
+        return new RollScreen(this.screen);
+      } catch {
+        // Still open: the tap was lost, or the save is slow. The next pass checks which.
       }
-      await this.title.waitFor({ state: 'hidden' });
     }
+    await this.title.waitFor({ state: 'hidden' });
     return new RollScreen(this.screen);
   }
 

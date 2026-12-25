@@ -56,7 +56,7 @@ export abstract class BaseScreen {
    * Waits until `locator` stops moving. An iOS list keeps coasting after a swipe for longer than
    * Mobilewright's short settle time, so a tap right away can land on the row that slid into place.
    */
-  private async waitUntilStill(locator: Locator): Promise<void> {
+  protected async waitUntilStill(locator: Locator): Promise<void> {
     let last = (await locator.boundingBox()).y;
     for (let i = 0; i < 10; i++) {
       await new Promise((resolve) => setTimeout(resolve, 300));
