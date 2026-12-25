@@ -174,8 +174,11 @@ describe('EdgeFinderCard', () => {
     expect(all).toContain('Held up');
     expect(all).toContain("1 more failed the app's checks and are not shown.");
     expect(
-      renderer.container.queryAll((n) => n.props.accessibilityLabel === 'Point-on Place 6 and 8: Held up, most profit')
-        .length,
+      renderer.container.queryAll(
+        (n) =>
+          typeof n.props.accessibilityLabel === 'string' &&
+          n.props.accessibilityLabel.startsWith('Point-on Place 6 and 8: Held up, most profit. '),
+      ).length,
     ).toBeGreaterThan(0);
   });
 

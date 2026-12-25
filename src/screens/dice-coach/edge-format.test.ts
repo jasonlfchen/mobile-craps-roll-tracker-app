@@ -13,6 +13,7 @@ import {
   shownRows,
   signedDollars,
   signedPct,
+  spokenLabel,
   SHOWN_BETS,
 } from './edge-format';
 
@@ -117,5 +118,25 @@ describe('press lines', () => {
     expect(flatComparisonLine(row(240, 95))).toBe('Flat on the held-out half: +$95, so pressing added $145');
     expect(flatComparisonLine(row(-180, -100))).toBe('Flat on the held-out half: -$100, so pressing cost $80');
     expect(flatComparisonLine(row(50, 50))).toBe('Flat on the held-out half: +$50, so pressing made no difference');
+  });
+});
+
+describe('spokenLabel', () => {
+  test('ends each line with a full stop and joins them with a space', () => {
+    expect(spokenLabel(['Hard 8, full press ×1', 'Bets: Hard 8 ($25)'])).toBe(
+      'Hard 8, full press ×1. Bets: Hard 8 ($25).',
+    );
+  });
+
+  test('leaves a line that already ends a sentence as it is', () => {
+    expect(spokenLabel(['Place 6: Held up', 'Your rolls showed fewer 7s.', 'Really?', 'Wow!'])).toBe(
+      'Place 6: Held up. Your rolls showed fewer 7s. Really? Wow!',
+    );
+  });
+
+  test('leaves out missing and empty lines', () => {
+    expect(spokenLabel(['Place 6: Matched chance', undefined, '', 'House edge on fair dice 1.52%'])).toBe(
+      'Place 6: Matched chance. House edge on fair dice 1.52%.',
+    );
   });
 });

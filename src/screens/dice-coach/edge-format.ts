@@ -13,6 +13,17 @@ export const VERDICT_LABELS: Record<EdgeVerdict, string> = {
   'insufficient-rolls': 'Not enough rolls',
 };
 
+/**
+ * A row's lines read as one accessibility label, so VoiceOver and UI tests get the whole row and not
+ * only its title. Each line ends with a full stop unless it already ends a sentence; empty lines are left out.
+ */
+export function spokenLabel(lines: readonly (string | undefined)[]): string {
+  return lines
+    .filter((line): line is string => !!line)
+    .map((line) => (/[.!?]$/.test(line) ? line : `${line}.`))
+    .join(' ');
+}
+
 /** A signed percent with one decimal, such as +4.2% or -11.1%. */
 export function signedPct(value: number): string {
   const rounded = Math.round(value * 1000) / 10;

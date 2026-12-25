@@ -4,7 +4,7 @@
 **Date:** 2026-12-24
 
 ## Overview
-The Dice Coach tab has two cards. Session recap lists the findings worth a look and has a Get recap button that asks a model for a write-up. Edge finder plays bets on the first half of the rolls and checks them on the second half, compares the rolls with fair dice, and has a Find strategy ideas button that asks a model for ideas. These scenarios check what the app works out by itself, for a short session and a sample session, and that the two model buttons are in the right state. They never press a model button. Every scenario runs unchanged on Android and iOS; the per-bet rows need an app change first (Scenario 2.2).
+The Dice Coach tab has two cards. Session recap lists the findings worth a look and has a Get recap button that asks a model for a write-up. Edge finder plays bets on the first half of the rolls and checks them on the second half, compares the rolls with fair dice, and has a Find strategy ideas button that asks a model for ideas. These scenarios check what the app works out by itself, for a short session and a sample session, and that the two model buttons are in the right state. They never press a model button. Every scenario runs unchanged on Android and iOS.
 
 ## Preconditions
 - App installed on the Android emulator (`ANDROID_AVD_NAME`) or the iOS simulator (`IOS_SIMULATOR_NAME`), Metro running on port 8081.
@@ -54,21 +54,23 @@ The Dice Coach tab has two cards. Session recap lists the findings worth a look 
   - Both model buttons are enabled for a session of 360+ rolls.
 - **Edge cases considered:**
   - The section headers read in capitals on both platforms (seen on both), so match them as shown.
-  - The recap findings and the Edge finder sentence were seen on Android and iOS during planning; the BETWEEN 7S lines on iOS, from fresh sample data. They change if the sample data changes; keep them in `tests/data/` next to the other sample figures.
+  - All these values were seen on Android and iOS, from fresh sample data. They change if the sample data changes; keep them in `tests/data/` next to the other sample figures.
   - The card is long; scroll with `scrollTo` and keep each line clear of the iOS tab bar.
 
-### Scenario 2.2 — The per-bet rows show each bet against fair dice (needs an app change on iOS)
+### Scenario 2.2 — The per-bet rows show each bet against fair dice, and each press style
 - **Priority:** P2
 - **Tags:** @regression
-- **Preconditions:** As 2.1; the app change below is in place.
+- **Preconditions:** As 2.1.
 - **Steps:**
-  1. Under YOUR ROLLS VS FAIR DICE, read the first row — expected: an element labelled "Hop easy 10 (point on): Matched chance" with the line "House edge on fair dice 11.11% · Your first half +43.8% · Held-out half -35.3%".
-  2. Under PRESSING ON YOUR ROLLS, read the first bet — expected: a row with its bet name, a "Bets: …" line, an "On $2,000: first half ends … · held-out half …" line and a "Flat on the held-out half: …" line.
+  1. Under YOUR ROLLS VS FAIR DICE, read the first row — expected: a text element labelled "Hop easy 10 (point on): Matched chance. House edge on fair dice 11.11% · Your first half +43.8% · Held-out half -35.3%."
+  2. Under PRESSING ON YOUR ROLLS, read the first row — expected: a text element labelled "Place 10, regress, then full press ×1. Bets: Place 10 ($50, regress to $25, then full press ×1, point on). On $2,000: first half ends $2,872 (+$872) · held-out half ends $1,897 (-$103). Flat on the held-out half: +$33, so pressing cost $136."
 - **Assertions:**
-  - Each fair-dice row names the bet and its verdict, and shows the house edge with both halves' results.
+  - Each fair-dice row reads the bet, its verdict, the house edge and both halves' results as one element.
+  - Each press row reads the bet and style, its bets, the replay on both halves and the flat comparison as one element.
 - **Edge cases considered:**
-  - **Needs app change (approval).** On Android each row is a labelled group ("Hop easy 10 (point on): Matched chance") and its text lines are listed. On iOS the rows are groups with no role, reported as `Other`, which Mobilewright's tree leaves out, so neither the label nor the lines can be found. The fix that worked for the stat tiles (`accessible` plus `accessibilityRole="text"`) would likely work here. Do not write this scenario as Android-only.
-  - The first row's July values were seen on Android only.
+  - Each row is one `accessible` element with `accessibilityRole="text"`. Its label joins the row's lines, ending each with a full stop. Find it with `getByLabel` on the whole label. The visible lines are also listed on Android, but not on iOS, so assert only the label.
+  - Before this change the rows were groups with no role, which iOS left out of the tree. They also read only their titles to screen readers.
+  - Values seen on Android and iOS from fresh sample data. Keep them in `tests/data/`.
 
 ## Not covered (and why)
 - **Pressing Get recap or Find strategy ideas:** both call the model API, which costs money, and CI has no API key. The request, caching, refusal and parsing paths are unit-tested with fake clients.

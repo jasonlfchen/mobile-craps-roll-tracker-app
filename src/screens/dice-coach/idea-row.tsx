@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { EdgeVerdict, HalfResult } from '@/domain/coach/edge/edge-table';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 
-import { resultLine, VERDICT_LABELS } from './edge-format';
+import { resultLine, spokenLabel, VERDICT_LABELS } from './edge-format';
 
 type IdeaRowProps = {
   title: string;
@@ -35,8 +35,16 @@ export function IdeaRow({
 }: IdeaRowProps) {
   const held = verdict === 'held-up';
   const label = VERDICT_LABELS[verdict];
+  const numbers = resultLine(fairHouseEdge, firstHalf, heldOut);
+  const accessibilityLabel = spokenLabel([
+    `${title}: ${label}${mostProfit ? ', most profit' : ''}`,
+    bets ? `Bets: ${bets}` : undefined,
+    rationale,
+    replay,
+    numbers,
+  ]);
   return (
-    <View style={styles.row} accessible accessibilityLabel={`${title}: ${label}${mostProfit ? ', most profit' : ''}`}>
+    <View style={styles.row} accessible accessibilityRole="text" accessibilityLabel={accessibilityLabel}>
       <View style={styles.header}>
         <Text style={styles.title}>{title}</Text>
         <View style={styles.badges}>
@@ -47,7 +55,7 @@ export function IdeaRow({
       {bets ? <Text style={styles.bets}>{`Bets: ${bets}`}</Text> : null}
       {rationale ? <Text style={styles.rationale}>{rationale}</Text> : null}
       {replay ? <Text style={styles.replay}>{replay}</Text> : null}
-      <Text style={styles.numbers}>{resultLine(fairHouseEdge, firstHalf, heldOut)}</Text>
+      <Text style={styles.numbers}>{numbers}</Text>
     </View>
   );
 }
