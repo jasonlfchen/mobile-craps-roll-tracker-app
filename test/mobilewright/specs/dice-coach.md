@@ -38,7 +38,7 @@ The Dice Coach tab has two cards. Session recap lists the findings worth a look 
   - Both cards say how many rolls they need and how many the session has.
   - Get recap cannot be pressed below 36 rolls, and Find strategy ideas is not offered below 360.
 - **Edge cases considered:**
-  - **Known app bug, scroll position:** Dice Coach keeps its scroll offset when the active session changes. After viewing a long session scrolled down, a short session showed a blank screen on Android until scrolled back up. Starting from clean data avoids it here; a test that switches sessions should scroll to the top first.
+  - Dice Coach starts at the top when the active session changes (the scroll view is keyed by session). Before that fix, a short session opened after scrolling down a long one showed a blank screen.
 
 ### Scenario 2.1 — A sample session shows its findings and the Edge finder summary
 - **Priority:** P1

@@ -98,7 +98,12 @@ export default function DiceCoachScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+      {/* Keyed by session so a new session starts at the top. Kept scrolled down from a long session, a
+          short one sat above the visible area and looked blank. */}
+      <ScrollView
+        key={activeSessionId}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}>
         <Text style={styles.title}>Dice Coach</Text>
         <Text style={styles.subtitle}>{session.data?.name ?? ''}</Text>
 
