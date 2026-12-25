@@ -1,6 +1,8 @@
-# The Mobilewright suite on an Android emulator: nightly, on UI changes to main, and on demand.
-# It builds the debug app on the runner (android/ is generated here and never committed), starts
-# Metro on 8081 as the tests' preflight expects, and runs every spec. No secrets, no API calls.
+# The Mobilewright suite on an Android emulator, then on an iOS simulator: nightly, on UI changes to
+# main, and on demand. Each job builds the debug app on its runner (android/ and ios/ are generated
+# there and never committed), starts Metro on 8081 as the tests' preflight expects, and runs every
+# spec. The iOS job runs whether Android passed or failed, so one run reports both platforms.
+# No secrets, no API calls.
 name: ui-tests
 
 on:
@@ -103,7 +105,57 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: mobilewright-report
+          name: mobilewright-report-android
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            test/mobilewright/mobilewright-report/
+            test/mobilewright/test-results/
+            metro.log
+
+  ios:
+    # After Android, whatever its result (but not when the run is cancelled).
+    needs: android
+    if: ${{ !cancelled() }}
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      CI: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            test/mobilewright/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm ci --prefix test/mobilewright
+
+      - name: Start Metro on 8081
+        run: |
+          nohup npx expo start --port 8081 > metro.log 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -sf http://localhost:8081/status && exit 0
+            sleep 2
+          done
+          echo "Metro did not start" >&2
+          cat metro.log >&2
+          exit 1
+
+      # Creates and boots a simulator, builds and installs the debug app, and runs every spec.
+      - name: Build the app and run the specs on the simulator
+        run: bash test/mobilewright/scripts/ci-run-ios.sh
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mobilewright-report-ios
           retention-days: 7
           if-no-files-found: ignore
           path: |

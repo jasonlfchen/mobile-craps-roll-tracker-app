@@ -131,7 +131,7 @@ test/mobilewright/
     └── data/
 ```
 
-- **`scripts/`**: `boot-emulator.sh`, which runs before `mobilewright test` in `npm run test:android`. It boots the emulator named in `ANDROID_AVD_NAME` in a clean state and clears the app's data. `boot-simulator.sh` does the same for the iOS simulator in `IOS_SIMULATOR_NAME`, for `npm run test:ios`. Neither runs tests. `ci-run-android.sh` is the CI entry point.
+- **`scripts/`**: `boot-emulator.sh`, which runs before `mobilewright test` in `npm run test:android`. It boots the emulator named in `ANDROID_AVD_NAME` in a clean state and clears the app's data. `boot-simulator.sh` does the same for the iOS simulator in `IOS_SIMULATOR_NAME`, for `npm run test:ios`. Neither runs tests. `ci-run-android.sh` and `ci-run-ios.sh` are the CI entry points for the Android and iOS jobs in `.github/workflows/ui-tests.yml`.
 - **`specs/`**: test plans in Markdown. Each plan lists scenarios with priority, tags, steps and assertions. Generated tests follow these plans.
 - **`src/fixtures/`**: the shared `test` and `expect` used by every spec. Import them from here, not from `@mobilewright/test`.
 - **`src/pageobjects/`**: screen classes. `base.screen.ts` holds the shared base class and tab helper. Each app screen has its own `*.screen.ts` class that holds its locators and actions.

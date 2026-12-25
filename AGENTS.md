@@ -36,7 +36,7 @@ Before declaring any task done, meet the Definition of done under Testing.
 
 Four layers, each with its own place and command.
 
-CI (`.github/workflows/`) runs the Definition of done and the eval dry runs on every push and pull request. It runs the Mobilewright suite nightly, on UI changes to main, and on demand. CI never runs the live eval. A green CI does not replace running the checks yourself before you commit.
+CI (`.github/workflows/`) runs the Definition of done and the eval dry runs on every push and pull request. It runs the Mobilewright suite nightly, on UI changes to main, and on demand: on an Android emulator, then on an iOS simulator (even if Android fails). CI never runs the live eval. A green CI does not replace running the checks yourself before you commit.
 
 ### Definition of done
 
@@ -74,8 +74,8 @@ Report a failure with its output; never weaken or skip a test to get it green.
 
 ### 4. End-to-end UI tests (`test/mobilewright/`)
 
-- A separate package with its own `AGENTS.md` and README: follow those inside that folder. In CI, `.github/workflows/ui-tests.yml` builds the debug app and runs `test/mobilewright/scripts/ci-run-android.sh` on a fresh emulator.
-- Android emulator (`npm run test:android`, needs `ANDROID_AVD_NAME`) or iOS simulator (`npm run test:ios`, needs `IOS_SIMULATOR_NAME`; never touch the one in `IOS_MANUAL_NAME`). It clears the app's data on that device. CI runs Android only. Run it only when the user asks, or after a UI flow changes and an emulator is set up.
+- A separate package with its own `AGENTS.md` and README: follow those inside that folder. In CI, `.github/workflows/ui-tests.yml` builds the debug app and runs `test/mobilewright/scripts/ci-run-android.sh` on a fresh emulator, then `ci-run-ios.sh` on a fresh simulator.
+- Android emulator (`npm run test:android`, needs `ANDROID_AVD_NAME`) or iOS simulator (`npm run test:ios`, needs `IOS_SIMULATOR_NAME`; never touch the one in `IOS_MANUAL_NAME`). It clears the app's data on that device. Run it only when the user asks, or after a UI flow changes and an emulator is set up.
 - It needs the dev build installed and Metro running. Never restart someone else's Metro on 8081: start your own on another port and stop only that one.
 
 ## Building with EAS
