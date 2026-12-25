@@ -1,6 +1,7 @@
 import { act } from 'react';
 import type { Root } from 'test-renderer';
 
+import { CATALOG } from '@/domain/bets/catalog';
 import { parseBettingSetup, type BettingSetup } from '@/domain/bets/setup';
 import { byLabel, renderElement } from '@/testUtils';
 
@@ -84,9 +85,21 @@ describe('SetupForm', () => {
   test('lists the seven catalog strategies and saves the one tapped', async () => {
     const { onSave, render } = setup();
     const renderer = await render();
-    const radios = renderer.container.queryAll((n) => n.props.accessibilityRole === 'radio');
-    expect(radios).toHaveLength(7);
+    for (const strategy of CATALOG) expect(pressable(renderer, strategy.name).props.accessibilityRole).toBe('button');
     await press(renderer, 'Field only');
     expect(onSave).toHaveBeenCalledWith({ tableMinimum: 15, bankroll: 500, strategyId: 'field-only' });
+  });
+
+  test('exactly one strategy is selected, and tapping another selects it', async () => {
+    const { render } = setup();
+    const renderer = await render();
+    const selectedNames = () =>
+      CATALOG.filter((strategy) => pressable(renderer, strategy.name).props.accessibilityState?.selected).map(
+        (strategy) => strategy.name,
+      );
+    expect(CATALOG).toHaveLength(7);
+    expect(selectedNames()).toEqual(['Pass line with max odds']);
+    await press(renderer, 'Field only');
+    expect(selectedNames()).toEqual(['Field only']);
   });
 });

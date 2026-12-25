@@ -107,9 +107,11 @@ export function SetupForm({ setup, onSave, strategies = CATALOG }: SetupFormProp
         return (
           <Pressable
             key={strategy.id}
-            accessibilityRole="radio"
+            // A button with a selected state, like the table minimum chips. A "radio" role reaches iOS as a
+            // generic element, which UI test tools cannot find.
+            accessibilityRole="button"
             accessibilityLabel={strategy.name}
-            accessibilityState={{ checked: selected }}
+            accessibilityState={{ selected }}
             onPress={() => {
               const next = { ...draft, strategyId: strategy.id };
               setDraft(next);
