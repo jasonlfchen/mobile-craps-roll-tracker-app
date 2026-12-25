@@ -52,12 +52,21 @@ export class NewSessionScreen extends BaseScreen {
   }
 
   /**
-   * Scrolls the form back to its top, where the name and notes fields are. Two slow downward drags from
-   * the middle of the screen: enough for the form's height, and slow so it doesn't fling.
+   * Scrolls the form back to its top, where the name and notes fields are.
+   * - iOS: swipes down only while the "Session name" caption is off screen. The form is a sheet, and a
+   *   downward drag once the form is at its top drags the sheet down and closes it (seen on a taller
+   *   iPhone 17, where two fixed swipes overshot).
+   * - Android: two slow downward drags, all the way to the top (extra drag only overscrolls). Stopping
+   *   as soon as the caption shows isn't enough there: the keyboard then pushes the caption off screen,
+   *   and Android drops off-screen nodes, so fillSessionName can't tap it.
    */
   async scrollToTop(): Promise<void> {
-    for (let i = 0; i < 2; i++) {
-      await this.screen.swipe('down', { distance: 500, duration: 600 });
+    if (isIos) {
+      await this.sessionNameLabel.scrollIntoViewIfNeeded({ direction: 'down', maxSwipes: 4 });
+    } else {
+      for (let i = 0; i < 2; i++) {
+        await this.screen.swipe('down', { distance: 500, duration: 600 });
+      }
     }
     await this.sessionNameLabel.waitFor({ state: 'visible' });
     // A tap while the form still coasts lands beside the field and doesn't focus it.
@@ -75,7 +84,16 @@ export class NewSessionScreen extends BaseScreen {
    */
   async close(): Promise<void> {
     if (isIos) {
-      await this.screen.swipe('down', { startY: 95, distance: 550, duration: 120 });
+      // A quick drag sometimes doesn't dismiss the sheet (about 1 run in 3 on the iPhone 16), so drag
+      // again while the form is still up.
+      for (let i = 0; i < 3; i++) {
+        await this.screen.swipe('down', { startY: 95, distance: 550, duration: 120 });
+        const hidden = await this.sessionNameInput
+          .waitFor({ state: 'hidden', timeout: 2000 })
+          .then(() => true)
+          .catch(() => false);
+        if (hidden) return;
+      }
     } else {
       await this.screen.goBack();
     }

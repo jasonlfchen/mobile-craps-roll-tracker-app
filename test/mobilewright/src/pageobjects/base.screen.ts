@@ -54,19 +54,23 @@ export abstract class BaseScreen {
     }
     // Always steer as well: Mobilewright counts the whole screen as visible, but on iOS the list runs
     // under the translucent tab bar, so a row it accepts can sit behind the bar and a tap hits a tab.
-    // The tab bar's top edge is the bottom of the visible content.
+    // The tab bar's top edge is the bottom of the visible content. At the top, keep clear of the status
+    // bar: on iOS a tap there scrolls the page to the top instead of reaching the element (seen on an
+    // iPhone 17, whose Dynamic Island covers more). A tenth of the visible height clears it on the test
+    // devices (iPhone 16 and 17, Pixel 9).
     const bottom = (await this.tab('Sessions').boundingBox()).y;
+    const top = bottom / 10;
     const startY = bottom / 2;
     const maxStep = bottom / 3;
     for (let i = 0; i < 25; i++) {
       const box = await locator.boundingBox({ timeout: 500 }).catch(() => null);
-      if (box && box.y >= 0 && box.y + box.height <= bottom) {
+      if (box && box.y >= top && box.y + box.height <= bottom) {
         await this.waitUntilStill(locator);
         return;
       }
       // 'down' moves the content down, revealing what is above.
       const below = box != null && box.y + box.height > bottom;
-      const offBy = box == null ? maxStep : below ? box.y + box.height - bottom : -box.y;
+      const offBy = box == null ? maxStep : below ? box.y + box.height - bottom : top - box.y;
       const distance = Math.max(80, Math.min(maxStep, offBy + 40));
       // Slow, so the page stops where the finger lifts instead of coasting on.
       await this.screen.swipe(below ? 'up' : 'down', { startY, distance, duration: 900 });

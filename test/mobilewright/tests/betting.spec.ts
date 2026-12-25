@@ -14,6 +14,10 @@ const { seedAlert, julyBust } = sampleData;
 const july = findSample(sampleData.sessions, 'BoneTracker July');
 
 test.describe('Betting', () => {
+  // These tests create a session, log rolls, edit fields and switch tabs: up to 1.3 minutes on a local
+  // simulator, and longer on a CI runner, past CI's 90-second default.
+  test.describe.configure({ timeout: 180_000 });
+
   test.beforeEach(async ({ app, device }) => {
     await app.clearData();
     await device.launchApp(app.bundleId);
