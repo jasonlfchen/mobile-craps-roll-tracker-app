@@ -55,6 +55,10 @@
         "tiles": ["Ending bankroll $1,025", "Net +$25", "Lowest point $1,000", "Rolls bet 3 of 3", "Total wagered $75"]
       },
       "table15Bankroll750": { "endingBankroll": "Ending bankroll $735" }
+    },
+    "diceCoach": {
+      "recapMinimum": "3 of 36 rolls so far. The recap starts at 36 rolls.",
+      "edgeMinimum": "The Edge finder needs 360 rolls: half to find a pattern, half to check it. This session has 3."
     }
   }
 }

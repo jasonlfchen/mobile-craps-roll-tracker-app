@@ -15,5 +15,24 @@
     "message": "Busted on roll 387. Play stopped there. That roll cost $25 more than was left.",
     "tiles": ["Ending bankroll $0", "Net -$525", "Lowest point $0", "Rolls bet 387 of 738", "Total wagered $6,180"],
     "chart": "Bankroll chart, Pass line with max odds. Starts at $500. Busted on roll 387. Lowest point $0."
+  },
+  "julyCoach": {
+    "_comment": "Dice Coach on July, from fresh sample data, seen on Android and iOS. Section headers are shown in capitals.",
+    "recapFindings": [
+      "Worth a look in 738 rolls:",
+      "9 ran above: 106 rolls, 82.0 expected",
+      "SRR 6.83 against a probable 6 (above)",
+      "BSR 4.58 against a probable 4 (above)"
+    ],
+    "edgeSummary": "Each bet was played at a $25 table on your first 369 rolls, then checked on the other 369. No bet beat the house on the held-out rolls, which is what fair dice give.",
+    "sections": ["YOUR ROLLS VS FAIR DICE", "BETWEEN 7S", "PRESSING ON YOUR ROLLS", "STRATEGY IDEAS"],
+    "between7s": [
+      "6 or 8 before the 7: 63.9% of stretches (fair dice: 62.5%), 1.61 per stretch (fair: 1.67)",
+      "9 before the 7: 55.6% of stretches (fair dice: 40%), 0.98 per stretch (fair: 0.67)",
+      "5 or 9 before the 7: 69.4% of stretches (fair dice: 57.1%), 1.90 per stretch (fair: 1.33)"
+    ],
+    "pressingNote": "Each bet shows its best press style on your first half, checked on the held-out half. Pressing changes how much you bet, not the house edge.",
+    "firstFairDiceRow": "Hop easy 10 (point on): Matched chance. House edge on fair dice 11.11% · Your first half +43.8% · Held-out half -35.3%.",
+    "firstPressRow": "Place 10, regress, then full press ×1. Bets: Place 10 ($50, regress to $25, then full press ×1, point on). On $2,000: first half ends $2,872 (+$872) · held-out half ends $1,897 (-$103). Flat on the held-out half: +$33, so pressing cost $136."
   }
 }

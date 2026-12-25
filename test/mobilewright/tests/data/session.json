@@ -43,5 +43,14 @@
     "noRollsNote": "No rolls yet. Roll some dice on the Roll tab to see where the bankroll ends.",
     "resultNote": "Starts at a come-out roll. Payouts round down to whole dollars. A bet still open after the last roll is not counted. This replays the rolls you recorded; it does not predict future rolls.",
     "noSessionMessage": "Betting runs on a session's rolls. Start a session first."
+  },
+  "coachSession": {
+    "name": "Coach Test",
+    "preset": "Hardways 4/5 4/5"
+  },
+  "diceCoach": {
+    "noSessionMessage": "The recap appears once you have a session with rolls.",
+    "recapPrivacy": "Recaps are written by a model. Only the findings are sent, never your rolls.",
+    "disclaimer": "Results describe past rolls and cannot promise future ones. Ideas are written by a model and tested by the app. Gambling can cost more than you plan to spend: set a limit before you play."
   }
 }
