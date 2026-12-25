@@ -1,5 +1,7 @@
 import type { Locator, Screen } from 'mobilewright';
 
+export type TabName = 'Sessions' | 'Roll' | 'Stats' | 'Betting' | 'Dice Coach';
+
 export abstract class BaseScreen {
   protected readonly screen: Screen;
 
@@ -11,8 +13,28 @@ export abstract class BaseScreen {
    * Bottom tab bar item. The Sessions quick actions share the tab names ("Roll", "Stats"), so
    * the tab is the last element with that label: the tab bar sits below the screen content.
    */
-  protected tab(name: 'Sessions' | 'Roll' | 'Stats'): Locator {
+  protected tab(name: TabName): Locator {
     return this.screen.getByLabel(name, { exact: true }).last();
+  }
+
+  /** Taps a tab in the bottom bar, from any screen. */
+  async goToTab(name: TabName): Promise<void> {
+    await this.tab(name).tap();
+  }
+
+  /** Whether a tab is the selected one. */
+  async isTabSelected(name: TabName): Promise<boolean> {
+    return this.tab(name).isSelected();
+  }
+
+  /** Text on a screen's "No session selected" empty state, such as its message. */
+  emptyStateText(text: string): Locator {
+    return this.screen.getByText(text, { exact: true });
+  }
+
+  /** The round "New session" button on a tab's empty state. */
+  get emptyStateNewSession(): Locator {
+    return this.screen.getByRole('button', { name: 'New session' });
   }
 
   /**

@@ -37,6 +37,11 @@ export class RollScreen extends BaseScreen {
     this.comeOutText = screen.getByText('Come-out', { exact: true });
   }
 
+  /** The dice line under the session name, such as "Left 4/5 · Right 4/5" (top/front of each die). */
+  diceHeader(text: string): Locator {
+    return this.screen.getByText(text, { exact: true });
+  }
+
   /** The header's "Roll N": the number the next roll is saved under. */
   nextRollHeading(n: number): Locator {
     return this.screen.getByText(`Roll ${n}`, { exact: true });

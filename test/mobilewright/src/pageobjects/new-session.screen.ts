@@ -1,5 +1,6 @@
 import type { Locator, Screen } from 'mobilewright';
 
+import { isIos } from '../platform';
 import { BaseScreen } from './base.screen';
 import { RollScreen } from './roll.screen';
 
@@ -11,6 +12,14 @@ export class NewSessionScreen extends BaseScreen {
   readonly sessionNameInput: Locator;
   readonly startSessionButton: Locator;
   readonly presetsControl: Locator;
+  /**
+   * On iOS the notes field's label also carries its placeholder ("Session notes Optional"), and as a
+   * multi-line field it has the text role, not textfield. So match its label, not exactly.
+   */
+  readonly notesInput: Locator;
+  readonly customPresetText: Locator;
+  /** Shown under each die until both its faces are chosen. */
+  readonly chooseFacesHint: Locator;
 
   constructor(screen: Screen) {
     super(screen);
@@ -20,6 +29,56 @@ export class NewSessionScreen extends BaseScreen {
     this.sessionNameInput = screen.getByRole('textfield', { name: 'Session name' });
     this.startSessionButton = screen.getByRole('button', { name: 'Start session' });
     this.presetsControl = screen.getByLabel('Dice preset', { exact: true });
+    this.notesInput = screen.getByLabel('Session notes', { exact: false });
+    this.customPresetText = screen.getByText('Custom (set dice below)', { exact: true });
+    this.chooseFacesHint = screen.getByText('Choose a top face, then a front face.', { exact: true });
+  }
+
+  /** A face button in the dice pickers, such as "Left die front face 3". */
+  faceButton(side: DieSide, kind: 'top' | 'front', value: number): Locator {
+    return this.face(side, kind, value);
+  }
+
+  /** The hint under a die once both are set, such as "Left face 1 · Right face 6". */
+  derivedFacesHint(left: number, right: number): Locator {
+    return this.screen.getByText(`Left face ${left} · Right face ${right}`, { exact: true });
+  }
+
+  async fillNotes(notes: string): Promise<void> {
+    await this.notesInput.tap();
+    await this.notesInput.fill(notes);
+    // Close the keyboard by tapping the field's own caption, which is on screen with the field.
+    await this.screen.getByText('Notes', { exact: true }).tap();
+  }
+
+  /**
+   * Scrolls the form back to its top, where the name and notes fields are. Two slow downward drags from
+   * the middle of the screen: enough for the form's height, and slow so it doesn't fling.
+   */
+  async scrollToTop(): Promise<void> {
+    for (let i = 0; i < 2; i++) {
+      await this.screen.swipe('down', { distance: 500, duration: 600 });
+    }
+    await this.sessionNameLabel.waitFor({ state: 'visible' });
+    // A tap while the form still coasts lands beside the field and doesn't focus it.
+    await this.waitUntilStill(this.sessionNameInput);
+  }
+
+  /** Brings Start session into view, to check whether it is enabled. */
+  async showStartSession(): Promise<void> {
+    await this.startSessionButton.scrollIntoViewIfNeeded();
+  }
+
+  /**
+   * Closes the form without saving: Back on Android. On iOS the form is a sheet with no close button,
+   * so drag it down from its header.
+   */
+  async close(): Promise<void> {
+    if (isIos) {
+      await this.screen.swipe('down', { startY: 95, distance: 550, duration: 120 });
+    } else {
+      await this.screen.goBack();
+    }
   }
 
   async fillSessionName(name: string): Promise<void> {

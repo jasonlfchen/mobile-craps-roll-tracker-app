@@ -11,5 +11,23 @@
   "fixSession": {
     "name": "Fix Test",
     "preset": "Hardways 4/5 4/5"
-  }
+  },
+  "soloSession": {
+    "name": "Solo",
+    "preset": "Hardways 4/5 4/5"
+  },
+  "formSession": {
+    "name": "Form Test",
+    "notes": "Felt is fast",
+    "leftDie": { "top": 3, "front": 2 },
+    "rightDie": { "top": 4, "front": 5 },
+    "derivedFaces": { "left": 1, "right": 6 },
+    "diceHeader": "Left 3/2 · Right 4/5"
+  },
+  "deleteDialog": {
+    "title": "Delete session?",
+    "withRolls": "\"BoneTracker September 2025 (44 hardways)\" and its 1313 rolls will be removed.",
+    "empty": "\"Solo\" will be removed."
+  },
+  "presetDiceHeader": "Left 4/5 · Right 4/5"
 }

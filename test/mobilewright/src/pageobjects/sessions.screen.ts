@@ -12,6 +12,9 @@ export class SessionsScreen extends BaseScreen {
   readonly noActiveSessionText: Locator;
   /** Dev builds only. Shown above the session list. */
   readonly loadSampleSessionsButton: Locator;
+  readonly createOneText: Locator;
+  readonly noSessionsText: Locator;
+  readonly noSessionsHint: Locator;
 
   constructor(screen: Screen) {
     super(screen);
@@ -20,6 +23,66 @@ export class SessionsScreen extends BaseScreen {
     this.statsButton = screen.getByRole('button', { name: 'Stats' });
     this.noActiveSessionText = screen.getByText('No active session', { exact: true });
     this.loadSampleSessionsButton = screen.getByRole('button', { name: 'Load sample sessions (dev only)' });
+    this.createOneText = screen.getByText('Create one to begin rolling', { exact: true });
+    this.noSessionsText = screen.getByText('No sessions yet', { exact: true });
+    this.noSessionsHint = screen.getByText('Start a session to set your dice set and log rolls.', { exact: true });
+  }
+
+  /**
+   * A figure in the hero card ("675", "7.26"). The card is at the top and comes first in the tree,
+   * and the rows below show counts only inside longer text, so take the first exact match.
+   */
+  heroFigure(text: string): Locator {
+    return this.screen.getByText(text, { exact: true }).first();
+  }
+
+  /** A session row by its label, without scrolling. */
+  row(name: string, rollCount: number): Locator {
+    return this.screen.getByRole('button', { name: `${name}, ${rollCount} rolls` });
+  }
+
+  /** The Delete button behind a row. On iOS it is in the tree only after the row is swiped. */
+  deleteButton(name: string): Locator {
+    return this.screen.getByRole('button', { name: `Delete ${name}` });
+  }
+
+  /** Swipes a row to the left to show its Delete button. */
+  async revealDelete(name: string, rollCount: number): Promise<void> {
+    const row = await this.sessionRow(name, rollCount);
+    await row.swipe({ direction: 'left' });
+    await this.deleteButton(name).waitFor({ state: 'visible' });
+  }
+
+  /** Taps a revealed Delete button and returns the confirmation dialog, still open. The wait starts before the tap. */
+  async openDeleteDialog(name: string) {
+    const dialog = this.screen.waitForEvent('dialog');
+    await this.deleteButton(name).tap();
+    return dialog;
+  }
+
+  /** Static text in an open dialog, such as its title. */
+  dialogText(text: string): Locator {
+    return this.screen.getByText(text, { exact: true });
+  }
+
+  /**
+   * Double taps a row, which selects the session and opens it on the Roll tab. The app counts two taps
+   * on a row within 300 ms as a double tap. locator.doubleTap() sends its taps about 7 ms apart, which
+   * iOS takes as one press, so tap twice about 120 ms apart at the row's centre instead.
+   */
+  async openSession(name: string, rollCount: number): Promise<RollScreen> {
+    await this.doubleTapAt(await this.sessionRow(name, rollCount));
+    return new RollScreen(this.screen);
+  }
+
+  /** Two taps at the element's centre, about 120 ms apart, as a person double taps. */
+  private async doubleTapAt(locator: Locator): Promise<void> {
+    const box = await locator.boundingBox();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await this.screen.tap(x, y);
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    await this.screen.tap(x, y);
   }
 
   /**
@@ -55,6 +118,23 @@ export class SessionsScreen extends BaseScreen {
   /** Name of the active session in the hero card. The session row below repeats the name, so take the first match. */
   activeSessionName(name: string): Locator {
     return this.screen.getByText(name, { exact: true }).first();
+  }
+
+  /** Scrolls back up to the hero card and quick actions. */
+  async scrollToTop(): Promise<void> {
+    await this.scrollTo(this.newButton);
+  }
+
+  /** Taps the round "New session" button on a tab's empty state. */
+  async openNewSessionFromEmptyState(): Promise<NewSessionScreen> {
+    await this.emptyStateNewSession.tap();
+    return new NewSessionScreen(this.screen);
+  }
+
+  /** Double taps New, with the same timing as a person. The app should still open one form. */
+  async doubleTapNew(): Promise<NewSessionScreen> {
+    await this.doubleTapAt(this.newButton);
+    return new NewSessionScreen(this.screen);
   }
 
   async goToNewSession(): Promise<NewSessionScreen> {
