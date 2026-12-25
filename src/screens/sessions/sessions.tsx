@@ -77,12 +77,14 @@ export default function SessionsScreen() {
       <View style={styles.actions}>
         <RoundAction
           label="New"
+          style={styles.action}
           tone="lavender"
           icon={<SymbolView name="plus" tintColor={colors.textOnAccent} size={24} />}
           onPress={() => router.push('/new-session')}
         />
         <RoundAction
           label="Roll"
+          style={styles.action}
           tone="peach"
           icon={<SymbolView name="die.face.5.fill" tintColor={colors.textOnAccent} size={26} />}
           disabled={activeSessionId == null}
@@ -90,6 +92,7 @@ export default function SessionsScreen() {
         />
         <RoundAction
           label="Stats"
+          style={styles.action}
           tone="sky"
           icon={<SymbolView name="chart.bar.fill" tintColor={colors.textOnAccent} size={24} />}
           disabled={activeSessionId == null}
@@ -302,6 +305,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     marginTop: spacing.xl,
   },
+  /** The three quick actions share the row equally. */
+  action: { flex: 1 },
   separator: {
     height: spacing.sm,
   },

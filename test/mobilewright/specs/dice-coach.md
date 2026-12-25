@@ -23,7 +23,7 @@ The Dice Coach tab has two cards. Session recap lists the findings worth a look 
 - **Assertions:**
   - Neither card is shown without a session.
 - **Edge cases considered:**
-  - The round "New session" button under the message is not testable (app bug, see `sessions-management.md` 3.1).
+  - The "New session" button under the message is checked in `sessions-management.md` 3.1.
 
 ### Scenario 1.2 — A short session explains the recap and Edge finder minimums
 - **Priority:** P1

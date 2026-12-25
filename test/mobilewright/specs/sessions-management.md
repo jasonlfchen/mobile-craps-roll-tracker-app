@@ -135,21 +135,23 @@ The Sessions tab lists every session. One tap selects a session and shows it in 
   - A second tap while the form is opening does not stack a second form.
 - **Edge cases considered:**
   - Regression test for the bug fixed in `29a1462` (`dangerouslySingular` on the new-session screen in `src/app/_layout.tsx`). Before the fix, one Back left a second form showing (seen on Android); after it, one Back or swipe returns to Sessions on both platforms.
-  - The empty-state "New session" buttons use the same route, so the fix covers them too, but they cannot be found by the test tools (see 3.1).
+  - The empty-state "New session" buttons use the same route, so the fix covers them too.
 
 ### Scenario 3.1 — With no session, the Roll, Stats, Betting and Dice Coach tabs explain what to do
 - **Priority:** P2
 - **Tags:** @regression
 - **Preconditions:** Clean data; no sessions.
 - **Steps:**
-  1. Tap the **Roll** tab — expected: "No session selected" and "Create a session, then start rolling."
-  2. Tap the **Stats** tab — expected: "No session selected" and "Stats appear once you have a session with rolls."
-  3. Tap the **Betting** tab — expected: "No session selected" and "Betting runs on a session's rolls. Start a session first."
-  4. Tap the **Dice Coach** tab — expected: "No session selected" and "The recap appears once you have a session with rolls."
+  1. Tap the **Roll** tab — expected: "No session selected", "Create a session, then start rolling." and a **New session** button.
+  2. Tap the **Stats** tab — expected: "No session selected", "Stats appear once you have a session with rolls." and a **New session** button.
+  3. Tap the **Betting** tab — expected: "No session selected", "Betting runs on a session's rolls. Start a session first." and a **New session** button.
+  4. Tap the **Dice Coach** tab — expected: "No session selected", "The recap appears once you have a session with rolls." and a **New session** button.
+  5. Tap **New session** (`getByRole('button', { name: 'New session' })`) — expected: the "New session" form opens. Close it (Android: Back; iOS: swipe the sheet down) — expected: the Dice Coach tab shows again.
 - **Assertions:**
-  - Each tab shows its own explanation instead of an empty or broken screen.
+  - Each tab shows its own explanation and a way to start a session, instead of an empty or broken screen.
 - **Edge cases considered:**
-  - **The "New session" button on these screens is not testable today (app bug).** The code renders a round "New session" button under the message (Roll, Betting and Dice Coach), but its caption is clipped and the button is missing from the accessibility tree on both Android and iOS; only a blank circle shows. The likely cause is `RoundAction`'s `flex: 1` inside the empty state's column. Tapping it to reach the New session form needs that layout fixed first (app change, approval).
+  - Regression test for the bug where the empty-state button was 0 pt tall (`RoundAction` had `flex: 1` in a column with no set height). The circle still drew and could be tapped, but the "New session" caption was hidden and the button was missing from the accessibility tree on both platforms. Fixed by moving `flex: 1` to the rows that share space (Sessions quick actions, Undo). Seen on both platforms after the fix.
+  - The circle has no plus icon on Android (SF Symbols don't draw there); find the button by its label.
 
 ## Not covered (and why)
 - **Data surviving an app restart:** left out at the user's request.

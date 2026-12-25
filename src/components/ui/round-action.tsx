@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors, spacing } from '@/theme/tokens';
 
@@ -20,10 +20,20 @@ type RoundActionProps = {
   onPress: () => void;
   disabled?: boolean;
   accessibilityHint?: string;
+  /** Layout from the parent, such as `flex: 1` to share a row. Without it the button takes its own size. */
+  style?: StyleProp<ViewStyle>;
 };
 
 /** Circular icon button with a caption underneath, as in the reference "Top Up / Swap" row. */
-export function RoundAction({ label, icon, tone = 'neutral', onPress, disabled, accessibilityHint }: RoundActionProps) {
+export function RoundAction({
+  label,
+  icon,
+  tone = 'neutral',
+  onPress,
+  disabled,
+  accessibilityHint,
+  style,
+}: RoundActionProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -32,7 +42,7 @@ export function RoundAction({ label, icon, tone = 'neutral', onPress, disabled, 
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.wrapper, pressed && styles.pressed, disabled && styles.disabled]}>
+      style={({ pressed }) => [styles.wrapper, style, pressed && styles.pressed, disabled && styles.disabled]}>
       <View style={[styles.circle, { backgroundColor: TONE_BACKGROUND[tone] }]}>{icon}</View>
       <Text style={styles.label}>{label}</Text>
     </Pressable>
@@ -43,7 +53,6 @@ const styles = StyleSheet.create({
   wrapper: {
     alignItems: 'center',
     gap: spacing.sm,
-    flex: 1,
   },
   circle: {
     width: 64,

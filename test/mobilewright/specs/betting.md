@@ -24,7 +24,7 @@ The Betting tab replays the active session's rolls with a chosen table minimum, 
 - **Assertions:**
   - No setup form or result is shown without a session.
 - **Edge cases considered:**
-  - The round "New session" button under the message is clipped and missing from the accessibility tree on both platforms (app bug, see `sessions-management.md` 3.1), so it is not tapped here.
+  - The "New session" button under the message is checked in `sessions-management.md` 3.1.
 
 ### Scenario 1.2 — A session with no rolls shows the setup and a note instead of a result
 - **Priority:** P2

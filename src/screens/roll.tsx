@@ -196,6 +196,7 @@ export default function RollScreen() {
             <View style={styles.controls}>
               <RoundAction
                 label={pendingLeft != null || editingId != null ? 'Cancel' : 'Undo'}
+                style={styles.undo}
                 tone="neutral"
                 icon={<SymbolView name="arrow.uturn.backward" tintColor={colors.text} size={22} />}
                 onPress={undo}
@@ -334,6 +335,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
   },
+  /** Undo spans the row, so the whole strip under the keypad takes the tap. */
+  undo: { flex: 1 },
   count: {
     color: colors.textMuted,
     fontSize: 15,
