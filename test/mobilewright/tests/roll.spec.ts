@@ -9,10 +9,6 @@ const { fixSession } = sessionData;
 const data = rollData.corrections;
 const [roll1, roll2, roll3] = data.rolls;
 
-async function logRolls(roll: RollScreen, count: number): Promise<void> {
-  for (const r of data.rolls.slice(0, count)) await roll.logRoll(r.left, r.right, r.label);
-}
-
 test.describe('Roll corrections', () => {
   let roll: RollScreen;
 
@@ -34,7 +30,7 @@ test.describe('Roll corrections', () => {
       });
 
       await test.step('Log two rolls', async () => {
-        await logRolls(roll, 2);
+        await roll.logRolls(data.rolls.slice(0, 2));
         await expect(roll.nextRollHeading(3)).toBeVisible();
         await expect(roll.tableState('Point: 4')).toBeVisible();
         await expect(roll.rollRow(roll1.label)).toBeVisible();
@@ -61,7 +57,7 @@ test.describe('Roll corrections', () => {
     '1.2 Cancel clears a roll that has only its left die',
     { tag: ['@regression'], annotation: { type: 'priority', description: 'P1' } },
     async () => {
-      await logRolls(roll, 1);
+      await roll.logRolls(data.rolls.slice(0, 1));
 
       await test.step('Tap only the left die', async () => {
         await roll.keypadFace(2).tap();
@@ -87,7 +83,7 @@ test.describe('Roll corrections', () => {
     '1.3 Editing an earlier roll replaces its dice and replays the outcomes after it',
     { tag: ['@regression'], annotation: { type: 'priority', description: 'P1' } },
     async () => {
-      await logRolls(roll, 3);
+      await roll.logRolls(data.rolls.slice(0, 3));
 
       await test.step('Tap roll 2 to edit it', async () => {
         await roll.tapRow(roll2.label);
@@ -124,7 +120,7 @@ test.describe('Roll corrections', () => {
     '1.4 Delete roll asks to confirm; Cancel keeps it, Delete removes it',
     { tag: ['@regression'], annotation: { type: 'priority', description: 'P1' } },
     async () => {
-      await logRolls(roll, 3);
+      await roll.logRolls(data.rolls.slice(0, 3));
       const { dialogTitle, dialogMessage, point } = data.afterDeleteRoll3;
 
       await test.step('Cancel keeps the roll', async () => {
@@ -155,7 +151,7 @@ test.describe('Roll corrections', () => {
     '1.5 After deleting a middle roll, the next roll gets the number the header shows',
     { tag: ['@regression'], annotation: { type: 'priority', description: 'P1' } },
     async () => {
-      await logRolls(roll, 3);
+      await roll.logRolls(data.rolls.slice(0, 3));
       const { roll2: renumbered, next } = data.afterDeleteRoll2;
 
       await test.step('Delete roll 2; roll 3 moves down to 2', async () => {
@@ -180,7 +176,7 @@ test.describe('Roll corrections', () => {
     '1.6 Done editing and Cancel leave edit mode without changing the roll',
     { tag: ['@regression'], annotation: { type: 'priority', description: 'P2' } },
     async () => {
-      await logRolls(roll, 2);
+      await roll.logRolls(data.rolls.slice(0, 2));
 
       await test.step('Done editing leaves edit mode', async () => {
         await roll.tapRow(roll1.label);

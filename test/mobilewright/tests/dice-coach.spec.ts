@@ -1,6 +1,7 @@
 import { test, expect } from '../src/fixtures/base';
 import type { DiceCoachScreen } from '../src/pageobjects/dice-coach.screen';
 import { SessionsScreen } from '../src/pageobjects/sessions.screen';
+import { findSample } from '../src/utils/sample-sessions';
 import sampleData from './data/bonetracker-sessions.json';
 import rollData from './data/rolls.json';
 import sessionData from './data/session.json';
@@ -9,7 +10,7 @@ import sessionData from './data/session.json';
 const { coachSession, diceCoach: text } = sessionData;
 const { rolls: threeRolls, diceCoach: short } = rollData.threeRolls;
 const { seedAlert, julyCoach } = sampleData;
-const july = sampleData.sessions.find((s) => s.name === 'BoneTracker July 2025')!;
+const july = findSample(sampleData.sessions, 'BoneTracker July');
 
 test.describe('Dice Coach', () => {
   test.beforeEach(async ({ app, device }) => {
@@ -33,8 +34,11 @@ test.describe('Dice Coach', () => {
     '1.2 A short session explains the recap and Edge finder minimums',
     { tag: ['@smoke'], annotation: { type: 'priority', description: 'P1' } },
     async ({ screen }) => {
-      const roll = await new SessionsScreen(screen).startPresetSession(coachSession.name, coachSession.preset);
-      for (const r of threeRolls) await roll.logRoll(r.left, r.right, r.label);
+      const roll = await new SessionsScreen(screen).startSessionWithRolls(
+        coachSession.name,
+        coachSession.preset,
+        threeRolls,
+      );
       const coach = await roll.goToDiceCoachTab();
 
       await test.step('Title and session', async () => {

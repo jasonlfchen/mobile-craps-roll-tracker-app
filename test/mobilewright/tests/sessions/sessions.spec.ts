@@ -1,21 +1,17 @@
 import { test, expect } from '../../src/fixtures/base';
 import { isIos } from '../../src/platform';
 import { SessionsScreen } from '../../src/pageobjects/sessions.screen';
+import { findSample } from '../../src/utils/sample-sessions';
 import sampleData from '../data/bonetracker-sessions.json';
 import sessionData from '../data/session.json';
 
 // Plan: specs/sessions-management.md, scenarios 1.x and 3.1. The New session form (2.x) is in new-session.spec.ts.
 const { seedAlert, sessions: samples } = sampleData;
 const { soloSession, deleteDialog, presetDiceHeader } = sessionData;
-const sample = (name: string) => {
-  const found = samples.find((s) => s.name.startsWith(name));
-  if (!found) throw new Error(`no sample session "${name}"`);
-  return found;
-};
-const july = sample('BoneTracker July');
-const august = sample('BoneTracker August');
-const september = sample('BoneTracker September');
-const october = sample('BoneTracker October');
+const july = findSample(samples, 'BoneTracker July');
+const august = findSample(samples, 'BoneTracker August');
+const september = findSample(samples, 'BoneTracker September');
+const october = findSample(samples, 'BoneTracker October');
 
 test.describe('Sessions management', () => {
   test.beforeEach(async ({ app, device }) => {

@@ -1,6 +1,8 @@
 import { test, expect } from '../src/fixtures/base';
+import { expectResultTiles, expectSetup } from '../src/assertions/betting.assertions';
 import type { BettingScreen } from '../src/pageobjects/betting.screen';
 import { SessionsScreen } from '../src/pageobjects/sessions.screen';
+import { findSample } from '../src/utils/sample-sessions';
 import sampleData from './data/bonetracker-sessions.json';
 import rollData from './data/rolls.json';
 import sessionData from './data/session.json';
@@ -9,28 +11,7 @@ import sessionData from './data/session.json';
 const { betSession, bettingSetup: setup } = sessionData;
 const { rolls: threeRolls, betting: results } = rollData.threeRolls;
 const { seedAlert, julyBust } = sampleData;
-const july = sampleData.sessions.find((s) => s.name === 'BoneTracker July 2025')!;
-
-/** Creates "Bet Test" and logs the three rolls, waiting for each to be saved. */
-async function startThreeRollSession(screen: SessionsScreen) {
-  const roll = await screen.startPresetSession(betSession.name, betSession.preset);
-  for (const r of threeRolls) await roll.logRoll(r.left, r.right, r.label);
-  return roll;
-}
-
-async function expectTiles(betting: BettingScreen, tiles: readonly string[]) {
-  for (const tile of tiles) {
-    await expect(await betting.show(betting.tile(tile))).toBeVisible();
-  }
-}
-
-/** The setup form shows this table minimum and bankroll. */
-async function expectSetup(betting: BettingScreen, tableMinimum: number, bankroll: string) {
-  await betting.scrollToTop();
-  await expect(betting.tableMinimumChip(tableMinimum)).toBeSelected();
-  await expect(betting.tableMinimumInput).toHaveValue(String(tableMinimum));
-  await expect(betting.bankrollInput).toHaveValue(bankroll);
-}
+const july = findSample(sampleData.sessions, 'BoneTracker July');
 
 test.describe('Betting', () => {
   test.beforeEach(async ({ app, device }) => {
@@ -70,7 +51,11 @@ test.describe('Betting', () => {
     let betting: BettingScreen;
 
     test.beforeEach(async ({ screen }) => {
-      const roll = await startThreeRollSession(new SessionsScreen(screen));
+      const roll = await new SessionsScreen(screen).startSessionWithRolls(
+        betSession.name,
+        betSession.preset,
+        threeRolls,
+      );
       betting = await roll.goToBettingTab();
     });
 
@@ -79,7 +64,7 @@ test.describe('Betting', () => {
       { tag: ['@smoke'], annotation: { type: 'priority', description: 'P1' } },
       async () => {
         await expect(betting.strategy(setup.defaults.strategy)).toBeSelected();
-        await expectTiles(betting, results.default.tiles);
+        await expectResultTiles(betting, results.default.tiles);
         await expect(await betting.show(betting.text(setup.resultNote))).toBeVisible();
         await expect(await betting.show(betting.chart(results.default.chart))).toBeVisible();
       },
@@ -101,7 +86,7 @@ test.describe('Betting', () => {
         });
 
         await test.step('The result follows', async () => {
-          await expectTiles(betting, results.table25Bankroll1000.tiles);
+          await expectResultTiles(betting, results.table25Bankroll1000.tiles);
         });
 
         await test.step('The setup is kept after leaving the tab', async () => {
@@ -127,7 +112,7 @@ test.describe('Betting', () => {
         });
 
         await test.step('The result follows', async () => {
-          await expectTiles(betting, results.table25Bankroll1000Field.tiles);
+          await expectResultTiles(betting, results.table25Bankroll1000Field.tiles);
         });
       },
     );
@@ -165,7 +150,7 @@ test.describe('Betting', () => {
       const betting = await sessions.goToBettingTab();
       await expect(await betting.show(betting.sessionName(july.name))).toBeVisible();
       await expect(await betting.show(betting.text(julyBust.message))).toBeVisible();
-      await expectTiles(betting, julyBust.tiles);
+      await expectResultTiles(betting, julyBust.tiles);
       await expect(await betting.show(betting.chart(julyBust.chart))).toBeVisible();
     },
   );
@@ -176,7 +161,12 @@ test.describe('Betting', () => {
     async ({ screen }) => {
       test.setTimeout(240_000);
       const { tableMinimum, bankroll } = setup.changed;
-      let sessions = await (await startThreeRollSession(new SessionsScreen(screen))).goToSessionsTab();
+      const roll = await new SessionsScreen(screen).startSessionWithRolls(
+        betSession.name,
+        betSession.preset,
+        threeRolls,
+      );
+      let sessions = await roll.goToSessionsTab();
       expect(await sessions.loadSampleSessions()).toBe(seedAlert.added);
 
       await test.step('Change Bet Test to $25 and $1,000', async () => {

@@ -45,7 +45,8 @@ npx mobilewright test --grep-invert @critical
 - All paths described are relative to this folder
 - `src/pageobjects/` — Screen classes (one file per screen)
 - `src/fixtures/` — Custom fixtures extending base test
-- `src/utils/` — Pure helpers, no test logic
+- `src/utils/` — Pure helpers, no test logic (`*.ts`, such as `sample-sessions.ts`)
+- `src/assertions/` — Assertion helpers (`<screen>.assertions.ts`). The one place outside `tests/` that may call `expect()`.
 - `tests/` — One spec per screen, named after the app's screen file in the repo-root `src/screens/` (`new-session.spec.ts`, `roll.spec.ts`, `stats.spec.ts`, `sessions/sessions.spec.ts`)
 - `tests/data/` — JSON test data. Name each file for what it holds (`session.json`, `rolls.json`), not for the spec or screen that uses it, so specs can share it.
 - `specs/` — Planner output (Markdown plans)
@@ -58,6 +59,7 @@ npx mobilewright test --grep-invert @critical
 - Use `test.step` for readability when a flow has more than 3 actions
 - File names: kebab-case (`add-new-session.spec.ts`)
 - Each test must be independent and reset any state it changes.
+- No function declarations in `tests/**/*.spec.ts`: no `function` statements and no named arrow functions such as `const x = () => …`. Helpers go under `src/**`: actions in the screen class, `expect()` helpers in `src/assertions/`, pure helpers in `src/utils/`. The only functions allowed in a spec are the inline callbacks passed to `test`, `test.step`, hooks, or a screen method.
 - Do not change app source from this folder. The only exception is adding a `testID` to one element after the user approves (see Locator priority).
 
 ## Locator priority (STRICT — do not deviate)
@@ -75,7 +77,7 @@ npx mobilewright test --grep-invert @critical
 - Declare locators as `readonly` fields and assign them in the constructor (e.g. `readonly sessionNameInput: Locator;`, with `Locator` imported from `mobilewright`)
 - Action methods return `Promise<void>` OR the next screen
 - No `expect()` calls inside screen classes — assertions belong in tests
-- No business logic in tests — put it in screen classes or helpers
+- No business logic in tests — put actions in screen classes, assertion helpers in `src/assertions/` and pure helpers in `src/utils/`
 
 ## Docs
 
@@ -169,4 +171,4 @@ Your job is to take a plan scenario from `specs/*.md` and produce a runnable mob
 
 - Ask a clarifying question before generating code
 - Prefer a smaller, focused change over a big refactor
-- Generation may create the spec and screen class for the scenario being generated. Ask before creating any other missing file.
+- Generation may create the spec, the screen class and the screen's `src/assertions/<screen>.assertions.ts` for the scenario being generated. Ask before creating any other missing file.

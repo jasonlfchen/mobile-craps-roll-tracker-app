@@ -89,6 +89,11 @@ export class RollScreen extends BaseScreen {
     await this.rollRow(rowLabel).waitFor({ state: 'visible' });
   }
 
+  /** Logs rolls in order, waiting for each row (see logRoll). */
+  async logRolls(rolls: readonly { left: number; right: number; label: string }[]): Promise<void> {
+    for (const r of rolls) await this.logRoll(r.left, r.right, r.label);
+  }
+
   /** Taps a "Recent rolls" row, scrolling it clear of the tab bar first. Tapping a row starts editing it. */
   async tapRow(label: string): Promise<void> {
     const row = this.rollRow(label);
