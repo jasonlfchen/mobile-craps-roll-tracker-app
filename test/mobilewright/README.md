@@ -31,7 +31,8 @@ Use an emulator that you don't use for manual testing. The tests clear the app's
    an iPhone 17 on the runner's newest runtime (see "Creating a simulator: …" in its log; iOS 26.5 as of
    December 2026). Install that runtime (`xcodebuild -downloadPlatform iOS -buildVersion 26.5`),
    create the device, and export its UDID as `IOS_CI_SIMULATOR_NAME`. To run on it, point the tests at
-   it for one command: `IOS_SIMULATOR_NAME="$IOS_CI_SIMULATOR_NAME" npm run test:ios`.
+   it with `npm run test:ios:ci-sim`. Install the app on it first, as for the test simulator:
+   `npx expo run:ios --no-bundler --device "$IOS_CI_SIMULATOR_NAME"` from the repository root.
 3. Boot it and install the app. From this folder run `bash scripts/boot-simulator.sh`, then from the repository root:
 
    ```sh
@@ -89,6 +90,7 @@ All commands run from `test/mobilewright/`.
 | `npm run test:android` | Boots `ANDROID_AVD_NAME` in a clean state if it isn't running (`scripts/boot-emulator.sh`), then runs every spec. The emulator stays up afterwards. This is the normal way to run the tests. |
 | `npm run test:android -- --grep @smoke` | The same, for tests tagged `@smoke`. Arguments after `--` go to `mobilewright test`. |
 | `npm run test:ios` | Boots `IOS_SIMULATOR_NAME` if it isn't running and clears the app's data (`scripts/boot-simulator.sh`), then runs every spec on it. |
+| `npm run test:ios:ci-sim` | Same as `test:ios`, on the CI-like simulator in `IOS_CI_SIMULATOR_NAME` (iPhone 17 on CI's iOS). Pass a spec or `--grep` after `--`, e.g. `npm run test:ios:ci-sim -- tests/betting.spec.ts`. |
 | `npm test` | Runs every spec on an emulator that is already online. It doesn't start one or clear the app's data. |
 | `npx mobilewright test tests/basic-user-flow.spec.ts` | A single spec file. |
 | `npx mobilewright test --grep-invert @critical` | Every test without the `@critical` tag. |
