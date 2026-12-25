@@ -1,6 +1,7 @@
 import type { Locator, Screen } from 'mobilewright';
 
 import { BaseScreen } from './base.screen';
+import { BettingScreen } from './betting.screen';
 import { SessionsScreen } from './sessions.screen';
 import { StatsScreen } from './stats.screen';
 
@@ -145,6 +146,11 @@ export class RollScreen extends BaseScreen {
   async goToSessionsTab(): Promise<SessionsScreen> {
     await this.tab('Sessions').tap();
     return new SessionsScreen(this.screen);
+  }
+
+  async goToBettingTab(): Promise<BettingScreen> {
+    await this.tab('Betting').tap();
+    return new BettingScreen(this.screen);
   }
 
   async goToStatsTab(): Promise<StatsScreen> {

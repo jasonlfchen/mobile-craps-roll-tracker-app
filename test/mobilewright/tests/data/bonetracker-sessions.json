@@ -9,5 +9,11 @@
     { "name": "BoneTracker August 2025 (44 hardways)", "rollCount": 1479, "srr": "6.72", "bsr": "4.65", "sevens": "220", "lastRoll": "Roll 1479, 4 and 3, total 7, seven out" },
     { "name": "BoneTracker September 2025 (44 hardways)", "rollCount": 1313, "srr": "6.31", "bsr": "4.25", "sevens": "208" },
     { "name": "BoneTracker October 2025 (44 hardways)", "rollCount": 675, "srr": "7.26", "bsr": "4.87", "sevens": "93" }
-  ]
+  ],
+  "julyBust": {
+    "_comment": "Default betting setup ($15, $500, Pass line with max odds) on July. Net counts the whole losing roll, so it is $25 below the $0 ending bankroll; the message explains it.",
+    "message": "Busted on roll 387. Play stopped there. That roll cost $25 more than was left.",
+    "tiles": ["Ending bankroll $0", "Net -$525", "Lowest point $0", "Rolls bet 387 of 738", "Total wagered $6,180"],
+    "chart": "Bankroll chart, Pass line with max odds. Starts at $500. Busted on roll 387. Lowest point $0."
+  }
 }

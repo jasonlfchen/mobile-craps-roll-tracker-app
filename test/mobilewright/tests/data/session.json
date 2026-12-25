@@ -29,5 +29,19 @@
     "withRolls": "\"BoneTracker September 2025 (44 hardways)\" and its 1313 rolls will be removed.",
     "empty": "\"Solo\" will be removed."
   },
-  "presetDiceHeader": "Left 4/5 · Right 4/5"
+  "presetDiceHeader": "Left 4/5 · Right 4/5",
+  "betSession": {
+    "name": "Bet Test",
+    "preset": "Hardways 4/5 4/5"
+  },
+  "bettingSetup": {
+    "defaults": { "tableMinimum": 15, "bankroll": "500", "strategy": "Pass line with max odds" },
+    "changed": { "tableMinimum": 25, "bankroll": "1000", "strategy": "Field only" },
+    "fixedBankroll": "750",
+    "invalidBankroll": "0",
+    "bankrollError": "Bankroll must be a whole dollar amount from 1 to 1,000,000",
+    "noRollsNote": "No rolls yet. Roll some dice on the Roll tab to see where the bankroll ends.",
+    "resultNote": "Starts at a come-out roll. Payouts round down to whole dollars. A bet still open after the last roll is not counted. This replays the rolls you recorded; it does not predict future rolls.",
+    "noSessionMessage": "Betting runs on a session's rolls. Start a session first."
+  }
 }

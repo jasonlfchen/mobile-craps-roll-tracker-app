@@ -35,5 +35,26 @@
       "roll2": "Roll 2, 3 and 3, total 6, point set",
       "next": { "left": 4, "right": 5, "label": "Roll 3, 4 and 5, total 9" }
     }
+  },
+  "threeRolls": {
+    "_comment": "1+2, 3+3, 4+5 (totals 3, 6, 9). Betting results worked out by hand in specs/betting.md: the come-out 3 loses Pass, the 6 sets the point, the 9 does nothing, and the open bet is not counted. Field on each roll: wins on 3, loses on 6, wins on 9.",
+    "rolls": [
+      { "left": 1, "right": 2, "label": "Roll 1, 1 and 2, total 3, craps" },
+      { "left": 3, "right": 3, "label": "Roll 2, 3 and 3, total 6, point set" },
+      { "left": 4, "right": 5, "label": "Roll 3, 4 and 5, total 9" }
+    ],
+    "betting": {
+      "default": {
+        "tiles": ["Ending bankroll $485", "Net -$15", "Lowest point $485", "Rolls bet 3 of 3", "Total wagered $15"],
+        "chart": "Bankroll chart, Pass line with max odds. Starts at $500. Ends at $485 after 3 rolls. Lowest point $485."
+      },
+      "table25Bankroll1000": {
+        "tiles": ["Ending bankroll $975", "Net -$25", "Lowest point $975", "Rolls bet 3 of 3", "Total wagered $25"]
+      },
+      "table25Bankroll1000Field": {
+        "tiles": ["Ending bankroll $1,025", "Net +$25", "Lowest point $1,000", "Rolls bet 3 of 3", "Total wagered $75"]
+      },
+      "table15Bankroll750": { "endingBankroll": "Ending bankroll $735" }
+    }
   }
 }
