@@ -1,0 +1,4 @@
+.wdio/session/
+node_modules/
+allure-results/
+logs/

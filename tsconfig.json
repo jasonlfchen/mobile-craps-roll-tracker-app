@@ -18,5 +18,5 @@
     ".expo/types/**/*.ts",
     "expo-env.d.ts"
   ],
-  "exclude": ["node_modules", "test/mobilewright"]
+  "exclude": ["node_modules", "test/mobilewright", "test/wdio"]
 }

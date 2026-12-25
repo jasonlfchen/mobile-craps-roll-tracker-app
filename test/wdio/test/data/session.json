@@ -1,0 +1,7 @@
+{
+  "session": {
+    "name": "Explore Test",
+    "leftDie": { "top": 1, "front": 2 },
+    "rightDie": { "top": 1, "front": 2 }
+  }
+}
