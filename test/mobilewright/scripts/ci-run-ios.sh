@@ -42,10 +42,10 @@ CACHED_APP="${IOS_APP_DIR:+$IOS_APP_DIR/crapsrolltracker.app}"
 if [ -n "$CACHED_APP" ] && [ -d "$CACHED_APP" ]; then
   echo "Using the cached app: $CACHED_APP"
   xcrun simctl install "$IOS_SIMULATOR_NAME" "$CACHED_APP"
-  # The link expo run:ios opens: the dev client loads the app from Metro and remembers it, so the
-  # tests' launches reach Metro too.
-  xcrun simctl openurl "$IOS_SIMULATOR_NAME" \
-    "$BUNDLE_ID://?__expo_url=http%3A%2F%2Flocalhost%3A8081&__expo_disable_fab=1&__expo_disable_auto_launch=1&__expo_disable_onboarding=1"
+  # Launching is enough: the debug app loads its bundle from the Metro on localhost:8081 by itself.
+  # Don't open the dev-client link with simctl openurl: on a fresh simulator that stops at an
+  # "Open in …?" prompt, which then blocks every launch the tests make.
+  xcrun simctl launch "$IOS_SIMULATOR_NAME" "$BUNDLE_ID" > /dev/null
 else
   echo "Building the app (no cached app)"
   # Builds, installs and opens the app on the simulator. --no-bundler: Metro is already running.
