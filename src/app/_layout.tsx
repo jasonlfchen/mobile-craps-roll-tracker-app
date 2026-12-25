@@ -29,6 +29,8 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" />
               <Stack.Screen
                 name="new-session"
+                // Reuse the open form instead of pushing a second one when New is tapped twice quickly.
+                dangerouslySingular
                 options={{
                   presentation: 'modal',
                   headerShown: true,
