@@ -26,6 +26,12 @@ Use an emulator that you don't use for manual testing. The tests clear the app's
    ```
 
    The tests only ever touch `IOS_SIMULATOR_NAME`, and refuse to run if it equals `IOS_MANUAL_NAME`.
+
+   Optional: a simulator that mirrors CI's iOS device, for failures that only happen in CI. CI creates
+   an iPhone 17 on the runner's newest runtime (see "Creating a simulator: …" in its log; iOS 26.5 as of
+   December 2026). Install that runtime (`xcodebuild -downloadPlatform iOS -buildVersion 26.5`),
+   create the device, and export its UDID as `IOS_CI_SIMULATOR_NAME`. To run on it, point the tests at
+   it for one command: `IOS_SIMULATOR_NAME="$IOS_CI_SIMULATOR_NAME" npm run test:ios`.
 3. Boot it and install the app. From this folder run `bash scripts/boot-simulator.sh`, then from the repository root:
 
    ```sh
