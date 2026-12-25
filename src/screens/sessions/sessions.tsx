@@ -12,7 +12,6 @@ import { SectionHeader } from '@/components/ui/section-header';
 import { SurfaceCard } from '@/components/ui/surface-card';
 import { notifyDbChanged } from '@/db/change-events';
 import { deleteSession, type SessionSummary } from '@/db/sessions-repo';
-import { useDoubleTap } from '@/hooks/use-double-tap';
 import { useSession, useSessionRolls } from '@/hooks/use-session';
 import { useSessionAnalysis } from '@/hooks/use-session-analysis';
 import { deleteSessionMessage } from '@/domain/session-delete';
@@ -47,8 +46,6 @@ export default function SessionsScreen() {
     selectSession(id);
     router.navigate('/roll');
   };
-
-  const handleTap = useDoubleTap(previewSession, openSession);
 
   const confirmDelete = (session: SessionSummary) => {
     Alert.alert('Delete session?', deleteSessionMessage(session.name, session.rollCount), [
@@ -130,7 +127,7 @@ export default function SessionsScreen() {
           <SwipeableSessionRow
             session={item}
             active={item.id === activeSessionId}
-            onPress={() => handleTap(item.id)}
+            onPress={() => previewSession(item.id)}
             onOpen={() => openSession(item.id)}
             onDelete={() => confirmDelete(item)}
           />

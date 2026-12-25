@@ -7,6 +7,14 @@
  */
 export default {
   View: jest.requireActual('react-native').View,
+  // react-native-gesture-handler wraps its detector with this at import time; a plain component is enough.
+  createAnimatedComponent: <T>(component: T): T => component,
 };
 
 export const useAnimatedStyle = (fn: () => object) => fn();
+
+/** react-native-gesture-handler composes worklet event handlers with this. Tests drive the JS handlers only. */
+export const useComposedEventHandler = () => undefined;
+
+/** Gesture Handler checks config values for shared values; tests pass plain values. */
+export const isSharedValue = () => false;

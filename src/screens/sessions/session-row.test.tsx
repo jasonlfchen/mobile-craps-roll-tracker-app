@@ -1,4 +1,6 @@
 import { act } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 import type { SessionSummary } from '@/db/sessions-repo';
 import { colors } from '@/theme/tokens';
@@ -36,10 +38,16 @@ describe('sessionRowStyle', () => {
 });
 
 describe('SessionRow', () => {
-  function render(active: boolean, onOpen = jest.fn()) {
-    return renderElement(<SessionRow session={SESSION} active={active} onPress={() => {}} onOpen={onOpen} />).then(
-      (renderer) => ({ renderer, onOpen }),
+  async function render(active: boolean) {
+    const onPress = jest.fn();
+    const onOpen = jest.fn();
+    // The app's root layout wraps everything in GestureHandlerRootView; the row's gestures need it.
+    const renderer = await renderElement(
+      <GestureHandlerRootView>
+        <SessionRow session={SESSION} active={active} onPress={onPress} onOpen={onOpen} />
+      </GestureHandlerRootView>,
     );
+    return { renderer, onPress, onOpen };
   }
 
   test('is a button labelled with the name and roll count, and reports the selected state', async () => {
@@ -49,10 +57,33 @@ describe('SessionRow', () => {
     expect(row.props.accessibilityState).toEqual({ selected: true });
   });
 
-  test('offers an "Open roll screen" accessibility action that calls onOpen', async () => {
-    const { renderer, onOpen } = await render(false);
+  test('a single tap selects the session and does not open it', async () => {
+    const { onPress, onOpen } = await render(false);
+    await act(async () => {
+      fireGestureHandler(getByGestureTestId('session-row-tap'));
+    });
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  test('a double tap opens the roll screen', async () => {
+    const { onOpen } = await render(false);
+    await act(async () => {
+      fireGestureHandler(getByGestureTestId('session-row-double-tap'));
+    });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  test("a screen reader's activate selects the session, and its open action opens the roll screen", async () => {
+    const { renderer, onPress, onOpen } = await render(false);
     const row = byLabel(renderer, 'Table 4, 12 rolls');
-    expect(row.props.accessibilityActions).toEqual([{ name: 'open', label: 'Open roll screen' }]);
+    expect(row.props.accessibilityActions).toEqual([{ name: 'activate' }, { name: 'open', label: 'Open roll screen' }]);
+
+    await act(async () => {
+      row.props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } });
+    });
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
 
     await act(async () => {
       row.props.onAccessibilityAction({ nativeEvent: { actionName: 'open' } });
