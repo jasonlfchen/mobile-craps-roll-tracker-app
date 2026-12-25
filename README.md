@@ -4,6 +4,17 @@
 
 A mobile and web app for logging dice rolls and reviewing the results. You set up a session with a dice set (the top and front face of each die), log every roll, and the app works out where each die landed relative to that set and shows running stats.
 
+## Testing
+
+- **Unit tests (Jest)**: sit next to the code they test. The craps logic is checked against exact values worked out by hand from the payout and minimum tables, under both standard and crapless rules; screens, hooks and model calls are tested with mocks and fake clients, with no network.
+- **Property tests**: check rules that must hold for every session, such as caps, ordering, round trips and roll-order independence, over many seeded random sessions. A failure names the seed that caused it.
+- **Statistical tests**: check detection and false-alarm rates, such as how often fair dice get flagged for dice influence, on fixed seeds within loose fixed bounds.
+- **Model evals**: score the Dice Coach recap and strategy ideas from a real model, with fixed checks first and then a judge calibrated against human scores. They run only by hand, since a live run costs money; a dry run checks the wiring for free.
+- **End-to-end UI tests (Mobilewright)**: drive the real app through its main flows on an Android emulator and an iOS simulator. See [UI tests (Mobilewright)](#ui-tests-mobilewright).
+- **CI**: every push and pull request runs type checking, lint, the format check and the Jest suite. The UI tests run nightly and on UI changes to main, on Android and then on iOS.
+
+`npm test` runs the unit, property and statistical tests in about 10 seconds.
+
 ## Features
 
 - **Sessions**: create a session with a name, notes and a dice set. Set the dice by hand, or pick one of ten common setups from the Presets dropdown (Hardways, 3V, 2V, Crossed, Straight and Parallel 6s, All 7). The picker rejects impossible die orientations (same face twice, or opposite faces).
