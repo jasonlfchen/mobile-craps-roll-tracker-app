@@ -1,0 +1,17 @@
+diff --git a/node_modules/@mobilewright/driver-mobilecli/dist/driver.js b/node_modules/@mobilewright/driver-mobilecli/dist/driver.js
+index 7bffb40..2c00487 100644
+--- a/node_modules/@mobilewright/driver-mobilecli/dist/driver.js
++++ b/node_modules/@mobilewright/driver-mobilecli/dist/driver.js
+@@ -263,9 +263,9 @@ export class MobilecliDriver {
+         await this.call('device.io.tap', { x: Math.round(x), y: Math.round(y) });
+     }
+     async doubleTap(x, y) {
+-        const point = { x: Math.round(x), y: Math.round(y) };
+-        await this.call('device.io.tap', point);
+-        await this.call('device.io.tap', point);
++        // Patched (test/mobilewright/patches): one native double tap. Two device.io.tap calls arrive
++        // ~0.5 s apart on iOS (XCTest waits for the app to idle), too slow for any double-tap recognizer.
++        await this.call('device.io.doubletap', { x: Math.round(x), y: Math.round(y) });
+     }
+     async longPress(x, y, duration) {
+         await this.call('device.io.longpress', {

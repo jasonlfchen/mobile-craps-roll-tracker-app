@@ -83,6 +83,7 @@ npx mobilewright test --grep-invert @critical
 
 - Mobilewright: https://mobilewright.dev/docs/ and https://github.com/mobile-next/mobilewright
 - Check these instead of relying on memory for API details.
+- Mobilewright 1.3.0 is patched with patch-package (`patches/`, applied on `npm install`/`npm ci`): `locator.doubleTap()` sends mobilecli's native `device.io.doubletap` instead of two separate taps, which arrive about 0.5 s apart on iOS. Keep `mobilewright` pinned to the patched version. Drop the patch once a Mobilewright release does this itself.
 
 ## Test Planning
 

@@ -1,5 +1,4 @@
 import { test, expect } from '../../src/fixtures/base';
-import { isIos } from '../../src/platform';
 import { SessionsScreen } from '../../src/pageobjects/sessions.screen';
 import { findSample } from '../../src/utils/sample-sessions';
 import sampleData from '../data/bonetracker-sessions.json';
@@ -57,10 +56,6 @@ test.describe('Sessions management', () => {
       '1.2 Double tap opens the session on the Roll tab',
       { tag: ['@regression'], annotation: { type: 'priority', description: 'P1' } },
       async () => {
-        // Pending a decision (see specs/sessions-management.md 1.2): on iOS the test tool's two taps don't
-        // reach the app within its 300 ms double-tap window, so the row is selected but Roll doesn't open.
-        // A double tap by hand works on iOS. Reported as fixme, not skipped silently.
-        test.fixme(isIos, "iOS: the tool's two taps arrive too far apart for the app's 300 ms double tap");
         const roll = await sessions.openSession(august.name, august.rollCount);
         await expect(roll.sessionName(august.name)).toBeVisible();
         await expect(roll.diceHeader(presetDiceHeader)).toBeVisible();

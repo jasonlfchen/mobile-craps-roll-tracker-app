@@ -45,8 +45,10 @@ The Sessions tab lists every session. One tap selects a session and shows it in 
 - **Assertions:**
   - A double tap both selects the session and opens it on the Roll tab.
 - **Edge cases considered:**
-  - **Generated test is `fixme` on iOS (decision pending).** Two taps 120 ms apart (`SessionsScreen.openSession`) select the row but don't open Roll on the iOS simulator; the driver returns from each tap in under 10 ms, so the taps are queued and land too far apart for the 300 ms window. Passes on Android.
-  - **The app works on iOS; watch the test tool's timing.** The app spots a double tap in JavaScript: two taps on the same row within 300 ms (`use-double-tap.ts`). A double tap by hand on the iOS simulator opens Roll (confirmed by the user). During planning, mobilecli's double tap only selected the row on iOS, twice, while it worked on Android, so its two taps likely landed more than 300 ms apart. Use `locator.doubleTap()`. If it misses on iOS, the cause is the tool's timing, not the app; report it rather than writing the test as Android-only.
+  - **Fixed: passes on iOS and Android.** The row now recognises a native double tap (react-native-gesture-handler, `5198e45`), and `locator.doubleTap()` sends mobilecli's native `device.io.doubletap` through the patch in `patches/`. Why this was needed, measured on the test simulator, with temporary logging that was later removed (2026-12-25):
+    - Two separate taps (`device.io.tap`, which unpatched Mobilewright's `doubleTap` and the old `SessionsScreen.openSession` used) reached the app 476 ms apart by touch time: XCTest waits for the app to go idle between taps. So they could never land within the old 300 ms window. Android has no such wait.
+    - After a tap that switches session, the second `onPress` ran 768 ms after the first by `Date.now()`, about 290 ms later than the touches. A busy JS thread (select, stats) can push a real double tap past 300 ms too.
+    - mobilecli's native `device.io.doubletap` delivers only one press: one press-in, one press-out, one `onPress`, on a session row and on a plain keypad face alike. Its second touch never reaches React Native's touch system, so switching the test to it doesn't help on its own.
   - The tab bar on iOS starts at y=769; a row partly under it gets the tap on the tab bar instead. Scroll the row clear first.
 
 ### Scenario 1.3 — Switching sessions changes the Roll and Stats tabs
@@ -135,6 +137,7 @@ The Sessions tab lists every session. One tap selects a session and shows it in 
 - **Assertions:**
   - A second tap while the form is opening does not stack a second form.
 - **Edge cases considered:**
+  - **Checked to catch the bug on both platforms (2026-12-25):** with `dangerouslySingular` removed from `src/app/_layout.tsx`, the test failed on Android and on iOS (a second form stayed open after closing one). It sends two separate taps (`SessionsScreen.doubleTapNew`), not `locator.doubleTap()`: a native double tap reaches a React Native `Pressable` as one press on iOS, so it couldn't reproduce two pushes.
   - Regression test for the bug fixed in `29a1462` (`dangerouslySingular` on the new-session screen in `src/app/_layout.tsx`). Before the fix, one Back left a second form showing (seen on Android); after it, one Back or swipe returns to Sessions on both platforms.
   - The empty-state "New session" buttons use the same route, so the fix covers them too.
 

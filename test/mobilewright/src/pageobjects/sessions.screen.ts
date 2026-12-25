@@ -68,17 +68,20 @@ export class SessionsScreen extends BaseScreen {
   }
 
   /**
-   * Double taps a row, which selects the session and opens it on the Roll tab. The app counts two taps
-   * on a row within 300 ms as a double tap. locator.doubleTap() sends its taps about 7 ms apart, which
-   * iOS takes as one press, so tap twice about 120 ms apart at the row's centre instead.
+   * Double taps a row, which selects the session and opens it on the Roll tab. The row recognises a
+   * native double tap; locator.doubleTap() sends one through the patched driver (see patches/).
    */
   async openSession(name: string, rollCount: number): Promise<RollScreen> {
-    await this.doubleTapAt(await this.sessionRow(name, rollCount));
+    const row = await this.sessionRow(name, rollCount);
+    await row.doubleTap();
     return new RollScreen(this.screen);
   }
 
-  /** Two taps at the element's centre, about 120 ms apart, as a person double taps. */
-  private async doubleTapAt(locator: Locator): Promise<void> {
+  /**
+   * Two separate taps at the element's centre. Unlike a native double tap, which a React Native
+   * Pressable receives as one press on iOS, these reach the app as two presses (about 0.5 s apart on iOS).
+   */
+  private async tapTwice(locator: Locator): Promise<void> {
     const box = await locator.boundingBox();
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
@@ -133,9 +136,9 @@ export class SessionsScreen extends BaseScreen {
     return new NewSessionScreen(this.screen);
   }
 
-  /** Double taps New, with the same timing as a person. The app should still open one form. */
+  /** Taps New twice in quick succession: two presses, as a fast double tap gives. The app should open one form. */
   async doubleTapNew(): Promise<NewSessionScreen> {
-    await this.doubleTapAt(this.newButton);
+    await this.tapTwice(this.newButton);
     return new NewSessionScreen(this.screen);
   }
 
@@ -144,7 +147,6 @@ export class SessionsScreen extends BaseScreen {
     return new NewSessionScreen(this.screen);
   }
 
-  /** Creates a session with the given name and dice preset, and lands on the Roll tab. */
   /** Starts a preset session, then logs these rolls on the Roll tab. */
   async startSessionWithRolls(
     name: string,
@@ -156,6 +158,7 @@ export class SessionsScreen extends BaseScreen {
     return roll;
   }
 
+  /** Creates a session with the given name and dice preset, and lands on the Roll tab. */
   async startPresetSession(name: string, preset: string): Promise<RollScreen> {
     const newSession = await this.goToNewSession();
     await newSession.fillSessionName(name);
