@@ -47,7 +47,9 @@ const CI_WAIT_MS = 20_000;
 export default defineConfig({
   testDir: './tests',
   ...(isIos ? iosDevice() : androidDevice()),
-  reporter: [['html', { open: 'never' }]],
+  // In CI, also print each test as it finishes: the HTML report only appears at the end, so a run
+  // that hits the job's time limit otherwise shows nothing after "Running N tests".
+  reporter: ci ? [['list'], ['html', { open: 'never' }]] : [['html', { open: 'never' }]],
   ...(ci && {
     timeout: 90_000,
     expect: { timeout: CI_WAIT_MS },

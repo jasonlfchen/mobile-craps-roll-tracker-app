@@ -118,7 +118,9 @@ jobs:
     needs: android
     if: ${{ !cancelled() }}
     runs-on: macos-latest
-    timeout-minutes: 60
+    # The uncached pods install and Xcode build take about 32 minutes, and the specs about 20 to 30
+    # on the runner, so 60 cut a run off mid-suite.
+    timeout-minutes: 90
     env:
       CI: 1
     steps:
