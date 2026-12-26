@@ -21,6 +21,8 @@ test.describe('Dev seed: BoneTracker sample sessions', () => {
         expect(await sessions.loadSampleSessions()).toBe(seedAlert.added);
 
         await sessions.selectSession(sample.name, sample.rollCount);
+        // A row low in the list (July is last) scrolls the hero card off screen, so go back up.
+        await sessions.scrollToTop();
         await expect(sessions.activeSessionName(sample.name)).toBeVisible();
 
         const stats = await sessions.goToStats();

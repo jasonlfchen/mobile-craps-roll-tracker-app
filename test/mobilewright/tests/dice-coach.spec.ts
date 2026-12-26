@@ -71,6 +71,8 @@ test.describe('Dice Coach', () => {
       const sessions = new SessionsScreen(screen);
       expect(await sessions.loadSampleSessions()).toBe(seedAlert.added);
       await sessions.selectSession(july.name, july.rollCount);
+      // July is the last row: the list scrolls past the hero card to reach it, so go back up.
+      await sessions.scrollToTop();
       await expect(sessions.activeSessionName(july.name)).toBeVisible();
       coach = await sessions.goToDiceCoachTab();
       await expect(coach.sessionName(july.name)).toBeVisible();

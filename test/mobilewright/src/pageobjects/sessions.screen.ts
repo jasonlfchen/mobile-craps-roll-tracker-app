@@ -125,9 +125,19 @@ export class SessionsScreen extends BaseScreen {
     return this.screen.getByText(name, { exact: true }).first();
   }
 
-  /** Scrolls back up to the hero card and quick actions. */
+  /**
+   * Scrolls back up to the hero card and quick actions. Coming up from the bottom of the list, the New
+   * button shows before the hero card above it, so keep pulling down until the page stops moving.
+   */
   async scrollToTop(): Promise<void> {
     await this.scrollTo(this.newButton);
+    const bottom = (await this.tab('Sessions').boundingBox()).y;
+    for (let i = 0; i < 5; i++) {
+      const before = (await this.newButton.boundingBox()).y;
+      await this.screen.swipe('down', { startY: bottom / 2, distance: bottom / 3, duration: 900 });
+      await this.waitUntilStill(this.newButton);
+      if ((await this.newButton.boundingBox()).y === before) return;
+    }
   }
 
   /** Taps the round "New session" button on a tab's empty state. */

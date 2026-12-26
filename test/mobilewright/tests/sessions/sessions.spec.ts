@@ -80,6 +80,8 @@ test.describe('Sessions management', () => {
 
         await test.step('Select July', async () => {
           await sessions.selectSession(july.name, july.rollCount);
+          // July is the last row: the list scrolls past the hero card to reach it, so go back up.
+          await sessions.scrollToTop();
           await expect(sessions.activeSessionName(july.name)).toBeVisible();
           for (const figure of [String(july.rollCount), july.srr, july.bsr, july.sevens]) {
             await expect(sessions.heroFigure(figure)).toBeVisible();
