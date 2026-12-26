@@ -1,0 +1,3 @@
+# Paths left out of Expo's native fingerprint (the iOS app cache key in ui-tests.yml).
+# .gitignore doesn't change the native app; without this, editing it forces a full iOS rebuild in CI.
+.gitignore
