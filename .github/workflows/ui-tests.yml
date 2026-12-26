@@ -190,3 +190,4 @@ jobs:
             test/mobilewright/mobilewright-report/
             test/mobilewright/test-results/
             metro.log
+            ios-launch/

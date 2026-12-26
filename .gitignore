@@ -51,3 +51,6 @@ example
 test/eval/results/
 # Judge calibration working files (sheet, key, human scores, report)
 test/eval/calibration/
+
+# Launch screenshots and app log from test/mobilewright/scripts/ci-run-ios.sh
+ios-launch/

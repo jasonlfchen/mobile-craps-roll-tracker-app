@@ -66,18 +66,37 @@ else
 fi
 
 # Opening the app makes Metro bundle it for iOS, which takes longer than a test waits on a cold
-# runner. Wait for that first bundle, then close the app; the tests launch it themselves.
-echo "Waiting for Metro to bundle the app for iOS..."
+# runner (about 40 s). Wait for that first bundle, then close the app; the tests launch it themselves.
+# A launch right after the simulator boots sometimes never requests the bundle (metro.log stays
+# empty), so relaunch when no bundle arrives. Relaunching mid-bundle is harmless: Metro reuses the
+# work in progress. Each failed attempt leaves a screenshot in ios-launch/ (uploaded by the job).
+# A non-terminal Metro log has no "Bundling" progress lines, only "iOS Bundled" once it is done.
+# Not test-results/: Mobilewright empties that folder when the specs start.
+RESULTS_DIR="$REPO_ROOT/ios-launch"
+mkdir -p "$RESULTS_DIR"
 bundled=0
-for _ in $(seq 1 90); do
-  if grep -q "iOS Bundled" "$METRO_LOG" 2> /dev/null; then
-    bundled=1
-    break
+for attempt in 1 2 3; do
+  if [ "$attempt" -gt 1 ]; then
+    xcrun simctl launch "$IOS_SIMULATOR_NAME" "$BUNDLE_ID" > /dev/null || true
   fi
-  sleep 2
+  echo "Waiting for Metro to bundle the app for iOS (attempt $attempt of 3)..."
+  for _ in $(seq 1 60); do
+    if grep -q "iOS Bundled" "$METRO_LOG" 2> /dev/null; then
+      bundled=1
+      break
+    fi
+    sleep 2
+  done
+  if [ "$bundled" = 1 ]; then break; fi
+  echo "No iOS bundle after 2 minutes; saving ios-launch-$attempt.png and relaunching the app."
+  xcrun simctl io "$IOS_SIMULATOR_NAME" screenshot "$RESULTS_DIR/ios-launch-$attempt.png" > /dev/null 2>&1 || true
+  xcrun simctl terminate "$IOS_SIMULATOR_NAME" "$BUNDLE_ID" > /dev/null 2>&1 || true
 done
 if [ "$bundled" != 1 ]; then
-  echo "Metro did not bundle the app for iOS within 3 minutes. See metro.log." >&2
+  xcrun simctl spawn "$IOS_SIMULATOR_NAME" log show --last 10m --style compact \
+    --predicate 'process == "crapsrolltracker"' 2> /dev/null | tail -n 200 > "$RESULTS_DIR/ios-launch.log" || true
+  echo "Metro did not bundle the app for iOS after 3 launches. See metro.log and ios-launch/" >&2
+  echo "(screenshots and the app log) in the job artifact." >&2
   exit 1
 fi
 xcrun simctl terminate "$IOS_SIMULATOR_NAME" "$BUNDLE_ID" > /dev/null 2>&1 || true
