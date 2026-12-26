@@ -23,7 +23,7 @@ agents are in [AGENTS.md](AGENTS.md).
 
 | Command | What it does |
 | --- | --- |
-| `npm run test:android` | Boots `ANDROID_AVD_NAME` if it isn't running and clears the app's data (`../scripts/boot-emulator.sh`, shared with Mobilewright), stops Mobilewright's on-device agent if it is still running (`scripts/stop-mobilewright-agent.sh`), then runs all specs on it with Metro (`../scripts/with-metro.sh`: uses the Metro already on 8081, or starts one and stops it afterwards). The normal way to run the suite. |
+| `npm run test:android` | Boots `ANDROID_AVD_NAME` fresh if it isn't running and clears the app's data (`../scripts/run-android.sh`, shared with Mobilewright), stops Mobilewright's on-device agent if it is still running (`scripts/stop-mobilewright-agent.sh`), then runs all specs on it with Metro (`../scripts/with-metro.sh`: uses the Metro already on 8081, or starts one and stops it afterwards), then shuts the emulator down so the next run starts on a restarted one. The normal way to run the suite. |
 | `npm run test:ios` | The same on the simulator in `IOS_SIMULATOR_NAME` (`../scripts/boot-simulator.sh`). |
 | `npm run test:ios:ci-sim` | `test:ios` on the CI-like simulator in `IOS_CI_SIMULATOR_NAME`. |
 | `npm run wdio:android` / `npm run wdio:ios` | All specs, without the boot or Metro step. Stops before opening the app if Metro isn't running. |

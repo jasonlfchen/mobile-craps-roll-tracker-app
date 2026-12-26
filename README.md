@@ -160,7 +160,7 @@ To run them, from `test/mobilewright/`:
 
 ```bash
 npm ci                                              # install the test dependencies
-npm run test:android                                # boot the emulator in a clean state if needed, then run every spec
+npm run test:android                                # boot the emulator fresh if needed, run every spec, shut it down
 npm run test:ios                                    # boot the simulator if needed, clear the app's data, run every spec
 npm run test:ios:ci-sim                             # the same on the CI-like simulator in IOS_CI_SIMULATOR_NAME
 npm test                                            # run every spec on an emulator that is already online
@@ -186,7 +186,7 @@ To run them, from `test/wdio/`:
 
 ```bash
 npm install                                                         # install WebdriverIO, Appium 3 and its drivers
-npm run test:android                                                # boot the emulator if needed, clear the app's data, run every spec
+npm run test:android                                                # boot the emulator fresh if needed, clear the app's data, run every spec, shut it down
 npm run test:ios                                                    # the same on the iOS simulator
 npm run test:android -- --spec test/specs/basic-user-flow.e2e.ts    # run one spec file
 npm run test:android -- --jasmineOpts.grep=@smoke                   # run only tests tagged @smoke

@@ -14,7 +14,7 @@ this folder.
 
 ```bash
 npm install     # install mobilewright (this folder only)
-npm run test:android   # ../scripts/boot-emulator.sh (boot and clear app data) && mobilewright test
+npm run test:android   # ../scripts/run-android.sh: fresh boot + clear app data, mobilewright test, shut the emulator down
 npm run test:ios       # ../scripts/boot-simulator.sh (boot and clear app data) && mobilewright test on iOS
 npm test        # runs `mobilewright test` on the emulator in ANDROID_AVD_NAME (no boot or reset)
 npx mobilewright test --grep @smoke          # filter by tag (regex, Playwright matching)
@@ -32,9 +32,9 @@ npx mobilewright test --grep-invert @critical
 - Only test on the emulator in `ANDROID_AVD_NAME`. Never run, clear or wipe any other emulator. On the owner's machine that means `Medium_Phone_API_35` is for manual testing.
 - The iOS simulator under test is the one whose UDID is in `IOS_SIMULATOR_NAME`. Never boot, install on, clear or erase any other simulator. `IOS_MANUAL_NAME` holds the UDID of the owner's manual-testing simulator: the config and `../scripts/boot-simulator.sh` refuse to run if the two match.
 - `IOS_CI_SIMULATOR_NAME` holds the UDID of a simulator that mirrors CI's iOS device (an iPhone 17 on the runtime CI used, currently iOS 26.5). Use it only to troubleshoot a failure that happens in CI but not locally, with `npm run test:ios:ci-sim` (add a spec or `--grep` after `--`). CI uses the runner's newest runtime (the "Creating a simulator: …" line in its log), so check that it still matches before trusting a result from it.
-- `npm run test:android` is the way to run the tests. `../scripts/boot-emulator.sh` (shared with `test/wdio`) boots the emulator if it isn't running and clears the app's data; the script then runs `mobilewright test`. Other npm scripts can chain the boot script the same way.
+- `npm run test:android` is the way to run the tests. `../scripts/run-android.sh` (shared with `test/wdio`) runs `../scripts/boot-emulator.sh`, which boots the emulator fresh (`-no-snapshot`) if it isn't running and clears the app's data, then `mobilewright test`, then always shuts the emulator down (`../scripts/stop-emulator.sh`), so every test session starts on a restarted emulator. A long-running emulator slows down and drops taps. Plain `npx mobilewright test` leaves the emulator up, for quick reruns.
 - The `preflight` auto fixture in `src/fixtures/base.ts` checks that the app is installed and Metro is running before each test. Keep it in the base fixture; don't move these checks back into the scripts.
-- "Clean state" means clearing the app's data (`pm clear`). Never fully wipe or cold-boot a device (e.g. `emulator -avd <name> -wipe-data`) without the user's explicit permission, even in auto mode.
+- "Clean state" means clearing the app's data (`pm clear`). The scripts above cold-boot the `ANDROID_AVD_NAME` emulator (`-no-snapshot`: a fresh Android start, app and data kept) and shut it down after the tests; that is allowed. Never wipe a device (e.g. `emulator -avd <name> -wipe-data`), or cold-boot any other device, without the user's explicit permission, even in auto mode.
 - On iOS, "clean state" empties the app's data container and recreates the standard folders (`tmp`, `Library/Caches`, ...). Without them the debug app can't save its JS bundle and opens on a red error screen. The `app` fixture does this after every `app.clearData()`. Never `xcrun simctl erase` a simulator.
 - If `npm test` is run directly, the emulator must already be online. Mobilewright never boots one.
 - Bundle/package IDs come from the root `app.json`:

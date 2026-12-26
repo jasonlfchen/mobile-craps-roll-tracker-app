@@ -11,7 +11,7 @@
   },
   "scripts": {
     "test": "mobilewright test",
-    "test:android": "bash ../scripts/boot-emulator.sh && mobilewright test",
+    "test:android": "bash ../scripts/run-android.sh mobilewright test",
     "test:ios": "bash ../scripts/boot-simulator.sh && MOBILEWRIGHT_PLATFORM=ios mobilewright test",
     "test:ios:ci-sim": "IOS_SIMULATOR_NAME=\"${IOS_CI_SIMULATOR_NAME:?Set IOS_CI_SIMULATOR_NAME to the UDID of the CI-like simulator (see README)}\" npm run test:ios --",
     "postinstall": "patch-package"

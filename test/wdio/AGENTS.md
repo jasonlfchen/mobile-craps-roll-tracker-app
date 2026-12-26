@@ -18,7 +18,7 @@ rules) still applies; this file only adds rules for this folder.
 
 ```bash
 npm install                 # WebdriverIO, Appium 3 and its drivers (this folder only)
-npm run test:android        # boot + clear app data, stop Mobilewright's agent, then all specs on ANDROID_AVD_NAME (both start Metro if needed)
+npm run test:android        # fresh boot + clear app data, stop Mobilewright's agent, all specs on ANDROID_AVD_NAME, shut it down (both start Metro if needed)
 npm run test:ios            # boot + clear app data, then all specs on IOS_SIMULATOR_NAME (WDIO_PLATFORM=ios)
 npm run test:ios:ci-sim     # test:ios on the CI-like simulator in IOS_CI_SIMULATOR_NAME
 npm run wdio:android        # all specs, no boot or Metro step (both already up); wdio:ios likewise
@@ -56,9 +56,11 @@ npm run typecheck           # tsc on the specs, page objects and config
   simulator: the config refuses to run if it matches `IOS_SIMULATOR_NAME`.
 - "Clean state" means clearing the app's data: `launchClean()` in `test/utils/app.ts` (Appium's
   `mobile: clearApp`, then on iOS it recreates the app's standard folders, without which the debug app
-  opens on a red error screen). Never fully wipe or cold-boot a device (e.g. `emulator -avd <name>
-  -wipe-data`) and never `xcrun simctl erase` a simulator without the user's explicit permission, even in
-  auto mode. `noReset` in the config keeps Appium from reinstalling or resetting the app.
+  opens on a red error screen). `npm run test:android` runs through `../scripts/run-android.sh`: it
+  cold-boots the `ANDROID_AVD_NAME` emulator (`-no-snapshot`: a fresh Android start, app and data kept) and
+  shuts it down after the specs; that is allowed. Never wipe a device (e.g. `emulator -avd <name>
+  -wipe-data`), cold-boot any other device, or `xcrun simctl erase` a simulator without the user's explicit
+  permission, even in auto mode. `noReset` in the config keeps Appium from reinstalling or resetting the app.
 - Never restart someone else's Metro on 8081. If none is running, start your own and stop only that one.
 - Never run this suite and the Mobilewright suite at the same time, and never Android and iOS at the
   same time: they share the devices.

@@ -23,7 +23,7 @@
     "wdio": "wdio run ./wdio.conf.ts",
     "wdio:android": "wdio run ./wdio.conf.ts",
     "wdio:ios": "WDIO_PLATFORM=ios wdio run ./wdio.conf.ts",
-    "test:android": "bash ../scripts/boot-emulator.sh && bash scripts/stop-mobilewright-agent.sh && bash ../scripts/with-metro.sh wdio run ./wdio.conf.ts",
+    "test:android": "bash ../scripts/run-android.sh bash scripts/stop-mobilewright-agent.sh bash ../scripts/with-metro.sh wdio run ./wdio.conf.ts",
     "test:ios": "bash ../scripts/boot-simulator.sh && WDIO_PLATFORM=ios bash ../scripts/with-metro.sh wdio run ./wdio.conf.ts",
     "test:ios:ci-sim": "IOS_SIMULATOR_NAME=\"${IOS_CI_SIMULATOR_NAME:?Set IOS_CI_SIMULATOR_NAME to the UDID of the CI-like simulator (see README)}\" npm run test:ios --",
     "typecheck": "tsc -p test/tsconfig.json --noEmit"

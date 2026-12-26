@@ -87,7 +87,7 @@ All commands run from `test/mobilewright/`.
 
 | Command | What it does |
 | --- | --- |
-| `npm run test:android` | Boots `ANDROID_AVD_NAME` in a clean state if it isn't running (`../scripts/boot-emulator.sh`), then runs every spec. The emulator stays up afterwards. This is the normal way to run the tests. |
+| `npm run test:android` | Boots `ANDROID_AVD_NAME` fresh (no snapshot) in a clean state if it isn't running, runs every spec, then shuts the emulator down so the next run starts on a restarted one (`../scripts/run-android.sh`). This is the normal way to run the tests. |
 | `npm run test:android -- --grep @smoke` | The same, for tests tagged `@smoke`. Arguments after `--` go to `mobilewright test`. |
 | `npm run test:ios` | Boots `IOS_SIMULATOR_NAME` if it isn't running and clears the app's data (`../scripts/boot-simulator.sh`), then runs every spec on it. |
 | `npm run test:ios:ci-sim` | Same as `test:ios`, on the CI-like simulator in `IOS_CI_SIMULATOR_NAME` (iPhone 17 on CI's iOS). Pass a spec or `--grep` after `--`, e.g. `npm run test:ios:ci-sim -- tests/betting.spec.ts`. |
@@ -101,11 +101,13 @@ Each test also clears the app's data before it starts, so tests don't depend on 
 
 ### Adding another script
 
-The boot script only boots and clears. To run tests in another way, chain it in `package.json` the same way:
+`../scripts/run-android.sh` boots, runs the command it is given, and shuts the emulator down. To run tests in another way, wrap the command the same way:
 
 ```json
-"test:smoke": "bash ../scripts/boot-emulator.sh && mobilewright test --grep @smoke"
+"test:smoke": "bash ../scripts/run-android.sh mobilewright test --grep @smoke"
 ```
+
+Plain `npx mobilewright test` leaves the emulator running, which is handy for quick reruns.
 
 To reset the app by hand, use the serial that `adb devices` shows for your emulator:
 
@@ -139,7 +141,7 @@ test/mobilewright/
     └── data/
 ```
 
-- **`scripts/`**: `ci-run-android.sh` and `ci-run-ios.sh`, the CI entry points for the Android and iOS jobs in `.github/workflows/ui-tests.yml`. The boot scripts live one level up in `test/scripts/`, shared with the WebdriverIO suite: `boot-emulator.sh` runs before `mobilewright test` in `npm run test:android`; it boots the emulator named in `ANDROID_AVD_NAME` in a clean state and clears the app's data. `boot-simulator.sh` does the same for the iOS simulator in `IOS_SIMULATOR_NAME`, for `npm run test:ios`. Neither runs tests.
+- **`scripts/`**: `ci-run-android.sh` and `ci-run-ios.sh`, the CI entry points for the Android and iOS jobs in `.github/workflows/ui-tests.yml`. The device scripts live one level up in `test/scripts/`, shared with the WebdriverIO suite: `npm run test:android` runs `run-android.sh`, which calls `boot-emulator.sh` (boots the emulator named in `ANDROID_AVD_NAME` fresh, with `-no-snapshot`, and clears the app's data), then `mobilewright test`, then `stop-emulator.sh` (shuts that emulator down). `android-common.sh` holds the SDK lookup and AVD matching they share. `boot-simulator.sh` does the same for the iOS simulator in `IOS_SIMULATOR_NAME`, for `npm run test:ios`. Neither runs tests.
 - **`specs/`**: test plans in Markdown. Each plan lists scenarios with priority, tags, steps and assertions. Generated tests follow these plans.
 - **`src/fixtures/`**: the shared `test` and `expect` used by every spec. Import them from here, not from `@mobilewright/test`.
 - **`src/pageobjects/`**: screen classes. `base.screen.ts` holds the shared base class and tab helper. Each app screen has its own `*.screen.ts` class that holds its locators and actions.
