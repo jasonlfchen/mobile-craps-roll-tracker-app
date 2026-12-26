@@ -16,7 +16,7 @@
     "appium-uiautomator2-driver": "^8.7.3",
     "appium-xcuitest-driver": "^12.22.8",
     "expect-webdriverio": "^8.1.0",
-    "typescript": "^5.9.3",
+    "typescript": "^7.1.2",
     "wdio-wait-for": "^3.1.1"
   },
   "scripts": {
