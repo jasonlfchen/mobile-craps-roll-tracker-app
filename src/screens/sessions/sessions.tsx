@@ -6,6 +6,7 @@ import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppVersion } from '@/components/ui/app-version';
 import { EmptyState } from '@/components/ui/empty-state';
 import { RoundAction } from '@/components/ui/round-action';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -133,6 +134,7 @@ export default function SessionsScreen() {
           />
         )}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ListFooterComponent={<AppVersion />}
       />
     </SafeAreaView>
   );
