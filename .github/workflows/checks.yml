@@ -51,6 +51,12 @@ jobs:
       - name: Jest
         run: npm test -- --ci
 
+      # Fails on a high or critical advisory in the app's production dependencies, unless
+      # scripts/audit-allowlist.json lists it with the reason the app isn't affected. Dev
+      # dependencies (Jest, ESLint, the test packages) never ship, so they are left out.
+      - name: Dependency audit
+        run: node scripts/audit-gate.mjs
+
       # Dry runs check the eval wiring with canned replies. They never call the API: a live run
       # spends money and needs the user's OK, so it is never run here.
       - name: Eval dry runs
