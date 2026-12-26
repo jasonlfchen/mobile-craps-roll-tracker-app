@@ -51,7 +51,8 @@
     "format": "prettier --write \"src/**/*.{ts,tsx}\" \"test/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"test/**/*.ts\"",
     "test": "jest",
-    "eval": "jest --config test/eval/jest.config.js"
+    "eval": "jest --config test/eval/jest.config.js",
+    "release": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/release.ts"
   },
   "private": true,
   "jest": {
