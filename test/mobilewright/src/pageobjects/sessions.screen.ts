@@ -133,18 +133,26 @@ export class SessionsScreen extends BaseScreen {
   }
 
   /**
-   * Scrolls back up to the hero card and quick actions. Coming up from the bottom of the list, the New
-   * button shows before the hero card above it, so keep pulling down until the page stops moving.
+   * Scrolls back up to the hero card and quick actions: swipes down until the "Sessions" title, the
+   * first thing on the page, is on screen. It checks before each swipe, so a page already at the top is
+   * not swiped. A swipe there only bounces the list, and on Android the tap that follows can be lost
+   * (seen as a Stats quick action that did not open Stats).
+   *
+   * The tab bar's "Sessions" label matches the same text, so a match below the tab bar's top edge is
+   * the tab, not the title.
    */
   async scrollToTop(): Promise<void> {
-    await this.scrollTo(this.newButton);
+    const title = this.screen.getByText('Sessions', { exact: true }).first();
     const bottom = (await this.tab('Sessions').boundingBox()).y;
-    for (let i = 0; i < 5; i++) {
-      const before = (await this.newButton.boundingBox()).y;
+    for (let i = 0; i < 8; i++) {
+      const box = await title.boundingBox({ timeout: 500 }).catch(() => null);
+      if (box && box.y >= 0 && box.y < bottom) {
+        await this.waitUntilStill(title);
+        return;
+      }
       await this.screen.swipe('down', { startY: bottom / 2, distance: bottom / 3, duration: 900 });
-      await this.waitUntilStill(this.newButton);
-      if ((await this.newButton.boundingBox()).y === before) return;
     }
+    throw new Error('scrollToTop: the Sessions title did not come back on screen');
   }
 
   /** Taps the round "New session" button on a tab's empty state. */
