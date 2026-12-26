@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to the app are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). While the version is 0.x, a minor
+release may include breaking changes (such as a data migration that can't be undone).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-26
+
+The first versioned release: the app as it stands, still a work in progress.
+
+### Added
+
+- Sessions with a name, notes and a dice set, set by hand or from ten presets (Hardways, 3V, 2V,
+  Crossed, Straight and Parallel 6s, All 7). Impossible die orientations are rejected.
+- Choosing a session: tap to preview it on the Sessions tab, double-tap to open the Roll tab, swipe left
+  to delete.
+- Roll logging with a six-face keypad, die face artwork, and edit, delete and undo in the roll history.
+  Each roll shows its axis zone, pitch (P/S/X), double pitch and hard ways.
+- Stats: roll count, SRR and BSR tiles against the probable values, a running SRR chart, a dice
+  influence section and a number distribution table with a 2 standard deviation range. Sections
+  collapse, and the choice is remembered.
+- Dice Coach: a plain-language description of the active session, an optional written recap from a
+  model, and the Edge finder, which tests every single bet on your own rolls and can ask for strategy
+  ideas.
+- Betting: replays the active session through a named strategy from a starting bankroll.
+- Offline storage in SQLite with versioned migrations; no backend.
+- Tests and CI: Jest unit, property and statistical tests; model evals with a calibrated judge;
+  Mobilewright UI tests on Android and iOS; a WebdriverIO comparison suite; CodeQL, a dependency audit
+  gate, Dependabot and a gitleaks pre-commit hook.
+
+[Unreleased]: https://github.com/jasonlfchen/mobile-craps-roll-tracker-app/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/jasonlfchen/mobile-craps-roll-tracker-app/releases/tag/v0.1.0
