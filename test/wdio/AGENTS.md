@@ -18,7 +18,7 @@ rules) still applies; this file only adds rules for this folder.
 
 ```bash
 npm install                 # WebdriverIO, Appium 3 and its drivers (this folder only)
-npm run test:android        # ../scripts/boot-emulator.sh (boot, clear app data) && all specs on ANDROID_AVD_NAME
+npm run test:android        # boot + clear app data, stop Mobilewright's agent, then all specs on ANDROID_AVD_NAME
 npm run test:ios            # ../scripts/boot-simulator.sh && all specs on IOS_SIMULATOR_NAME (WDIO_PLATFORM=ios)
 npm run test:ios:ci-sim     # test:ios on the CI-like simulator in IOS_CI_SIMULATOR_NAME
 npm run wdio:android        # all specs, no boot step (device already up); wdio:ios likewise
@@ -35,9 +35,9 @@ npm run typecheck           # tsc on the specs, page objects and config
   `npx expo run:ios --no-bundler --device "$IOS_SIMULATOR_NAME"`.
 - The boot scripts in `../scripts/` are shared with `test/mobilewright/`: change them for both suites.
 - After a Mobilewright run on Android, its on-device agent (`app_process … com.mobilenext.mobilecli.DeviceServer`)
-  keeps UiAutomation for up to 30 minutes, and Appium fails with `UiAutomation not connected`. Stop that
-  process (`adb -s <serial> shell ps -A | grep DeviceServer`, then `adb -s <serial> shell kill <pid>`) only if
-  you started the Mobilewright run; otherwise ask.
+  keeps UiAutomation for up to 30 minutes, and Appium fails with `UiAutomation not connected`.
+  `npm run test:android` runs `scripts/stop-mobilewright-agent.sh` after the boot script to stop it on the
+  test emulator (it does nothing if the agent isn't running). `wdio:android` skips that step.
 - Run `npx wdio` through the npm scripts. Run directly, it skips `WDIO_PLATFORM=ios` and targets Android.
 - The first iOS session on a simulator builds WebDriverAgent, which takes a few minutes.
 
