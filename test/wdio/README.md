@@ -14,18 +14,19 @@ agents are in [AGENTS.md](AGENTS.md).
      run if it equals `IOS_SIMULATOR_NAME`.
 2. Install the packages here: `npm install`. Appium and its drivers (UiAutomator2 8.x, XCUITest 12.x,
    the Appium 3 majors) come from `package.json`.
-3. Install the app on the device and start Metro, from the repo root:
+3. Install the app on the device, from the repo root:
    `npx expo run:android -d "$ANDROID_AVD_NAME"` or
-   `npx expo run:ios --no-bundler --device "$IOS_SIMULATOR_NAME"`, then `npm start`.
+   `npx expo run:ios --no-bundler --device "$IOS_SIMULATOR_NAME"`. You don't need to start Metro:
+   `test:android` and `test:ios` start it if nothing is running on 8081.
 
 ## Running
 
 | Command | What it does |
 | --- | --- |
-| `npm run test:android` | Boots `ANDROID_AVD_NAME` if it isn't running and clears the app's data (`../scripts/boot-emulator.sh`, shared with Mobilewright), stops Mobilewright's on-device agent if it is still running (`scripts/stop-mobilewright-agent.sh`), then runs all specs on it. The normal way to run the suite. |
+| `npm run test:android` | Boots `ANDROID_AVD_NAME` if it isn't running and clears the app's data (`../scripts/boot-emulator.sh`, shared with Mobilewright), stops Mobilewright's on-device agent if it is still running (`scripts/stop-mobilewright-agent.sh`), then runs all specs on it with Metro (`../scripts/with-metro.sh`: uses the Metro already on 8081, or starts one and stops it afterwards). The normal way to run the suite. |
 | `npm run test:ios` | The same on the simulator in `IOS_SIMULATOR_NAME` (`../scripts/boot-simulator.sh`). |
 | `npm run test:ios:ci-sim` | `test:ios` on the CI-like simulator in `IOS_CI_SIMULATOR_NAME`. |
-| `npm run wdio:android` / `npm run wdio:ios` | All specs, without the boot step (the device is already up) |
+| `npm run wdio:android` / `npm run wdio:ios` | All specs, without the boot or Metro step. Stops before opening the app if Metro isn't running. |
 | `npm run test:android -- --spec test/specs/basic-user-flow.e2e.ts` | One spec |
 | `npm run test:android -- --jasmineOpts.grep=@smoke` | Tests tagged `@smoke` |
 | `npm run typecheck` | Type-check the specs, page objects and config |

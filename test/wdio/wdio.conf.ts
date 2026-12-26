@@ -1,5 +1,6 @@
 // WebdriverIO + Appium config for the craps roll tracker's native app. A comparison suite for
 // ../mobilewright (see AGENTS.md). The full list of options: https://webdriver.io/docs/configuration
+import { SevereServiceError } from 'webdriverio';
 import { appId, isIos } from './test/utils/platform.js';
 
 /** Stops the run with a hint when a device variable is missing. */
@@ -65,20 +66,27 @@ export const config: WebdriverIO.Config = {
     defaultTimeoutInterval: 180_000,
   },
 
-  // Fails fast with a fix hint when the app isn't installed or Metro isn't running.
+  // Checks Metro before Appium opens the app, so a missing Metro stops the run here instead of on the
+  // app's red "Unable to load script" screen. The npm test:* scripts start Metro when 8081 is free.
+  onPrepare: async function () {
+    const metroUp = await fetch('http://localhost:8081/status').then(
+      (res) => res.ok,
+      () => false,
+    );
+    if (!metroUp) {
+      throw new SevereServiceError(
+        'Metro is not running on port 8081. Use npm run test:android or test:ios (they start it), or run npm start from the repo root.',
+      );
+    }
+  },
+
+  // Fails fast with a fix hint when the app isn't installed.
   before: async function () {
     if (!(await driver.isAppInstalled(appId))) {
       const build = isIos
         ? 'npx expo run:ios --no-bundler --device "$IOS_SIMULATOR_NAME"'
         : 'npx expo run:android -d "$ANDROID_AVD_NAME"';
       throw new Error(`${appId} is not installed on the device. From the repo root, run: ${build}`);
-    }
-    const metroUp = await fetch('http://localhost:8081/status').then(
-      (res) => res.ok,
-      () => false,
-    );
-    if (!metroUp) {
-      throw new Error('Metro is not running on port 8081. From the repo root, run: npm start');
     }
   },
 

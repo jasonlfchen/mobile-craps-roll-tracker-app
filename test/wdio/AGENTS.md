@@ -18,10 +18,10 @@ rules) still applies; this file only adds rules for this folder.
 
 ```bash
 npm install                 # WebdriverIO, Appium 3 and its drivers (this folder only)
-npm run test:android        # boot + clear app data, stop Mobilewright's agent, then all specs on ANDROID_AVD_NAME
-npm run test:ios            # ../scripts/boot-simulator.sh && all specs on IOS_SIMULATOR_NAME (WDIO_PLATFORM=ios)
+npm run test:android        # boot + clear app data, stop Mobilewright's agent, then all specs on ANDROID_AVD_NAME (both start Metro if needed)
+npm run test:ios            # boot + clear app data, then all specs on IOS_SIMULATOR_NAME (WDIO_PLATFORM=ios)
 npm run test:ios:ci-sim     # test:ios on the CI-like simulator in IOS_CI_SIMULATOR_NAME
-npm run wdio:android        # all specs, no boot step (device already up); wdio:ios likewise
+npm run wdio:android        # all specs, no boot or Metro step (both already up); wdio:ios likewise
 npm run test:android -- --spec test/specs/basic-user-flow.e2e.ts   # one spec
 npm run test:android -- --jasmineOpts.grep=@smoke                  # by tag (matches the test title)
 npm run typecheck           # tsc on the specs, page objects and config
@@ -29,10 +29,14 @@ npm run typecheck           # tsc on the specs, page objects and config
 
 - `@wdio/appium-service` starts Appium from `node_modules` for each run, on port 4723. Its log goes to
   `logs/`, the Allure results to `allure-results/` (both gitignored).
-- The app must be installed on the device and Metro running on 8081 first. The `before` hook in
-  `wdio.conf.ts` checks both and stops with the command to fix it. To install the app, from the repo
-  root: `npx expo run:android -d "$ANDROID_AVD_NAME"` or
+- The app must be installed on the device first. The `before` hook in `wdio.conf.ts` checks it and stops
+  with the command to fix it. To install the app, from the repo root:
+  `npx expo run:android -d "$ANDROID_AVD_NAME"` or
   `npx expo run:ios --no-bundler --device "$IOS_SIMULATOR_NAME"`.
+- Metro must be serving the app on 8081. `test:android` and `test:ios` run the specs through
+  `../scripts/with-metro.sh`: it uses a Metro already running on 8081, or, when 8081 is free, starts its
+  own and stops only that one afterwards. `wdio:*` don't start Metro; the `onPrepare` hook stops the run
+  before the app opens when Metro is down.
 - The boot scripts in `../scripts/` are shared with `test/mobilewright/`: change them for both suites.
 - After a Mobilewright run on Android, its on-device agent (`app_process … com.mobilenext.mobilecli.DeviceServer`)
   keeps UiAutomation for up to 30 minutes, and Appium fails with `UiAutomation not connected`.
@@ -66,7 +70,7 @@ npm run typecheck           # tsc on the specs, page objects and config
 
 All paths are relative to this folder.
 
-- `wdio.conf.ts` — capabilities per platform, the Appium service, the preflight `before` hook
+- `wdio.conf.ts` — capabilities per platform, the Appium service, the Metro check (`onPrepare`) and app check (`before`)
 - `test/specs/` — specs, `*.e2e.ts`, one per screen or flow, named like the Mobilewright spec they mirror
   (`basic-user-flow.e2e.ts`)
 - `test/pageobjects/` — page classes, `*.page.ts`, one per screen. The base class is `page.ts`.
