@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Boot the emulator named in ANDROID_AVD_NAME in a clean state, unless it is already running.
 # It clears the app's data and exits. It does not run tests: chain it in package.json with `&&`,
-# e.g. "bash scripts/boot-emulator.sh && mobilewright test".
+# e.g. "bash ../scripts/boot-emulator.sh && mobilewright test". Shared by the Mobilewright and
+# WebdriverIO suites (test/mobilewright, test/wdio).
 set -euo pipefail
 
-PKG_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-REPO_ROOT="$(cd "$PKG_DIR/../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
 if [ -z "${ANDROID_HOME:-}" ] && [ -n "${ANDROID_SDK_ROOT:-}" ]; then
   ANDROID_HOME="$ANDROID_SDK_ROOT"

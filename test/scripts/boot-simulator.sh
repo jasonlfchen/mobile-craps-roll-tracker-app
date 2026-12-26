@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Boot the iOS simulator whose UDID is in IOS_SIMULATOR_NAME, unless it is already running, and
-# reset the app's data on it. It does not run tests: chain it in package.json with `&&`.
+# reset the app's data on it. It does not run tests: chain it in package.json with `&&`,
+# e.g. "bash ../scripts/boot-simulator.sh && ...". Shared by test/mobilewright and test/wdio.
 # It never touches the simulator in IOS_MANUAL_NAME (kept for manual testing) and never erases one.
 set -euo pipefail
 
-PKG_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-REPO_ROOT="$(cd "$PKG_DIR/../.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
 list_simulators() {
   echo "Available simulators (name and UDID):" >&2
