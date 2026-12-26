@@ -18,10 +18,12 @@ rules) still applies; this file only adds rules for this folder.
 
 ```bash
 npm install                 # WebdriverIO, Appium 3 and its drivers (this folder only)
-npm run wdio:android        # all specs on the emulator in ANDROID_AVD_NAME
-npm run wdio:ios            # all specs on the simulator in IOS_SIMULATOR_NAME (sets WDIO_PLATFORM=ios)
-npm run wdio:android -- --spec test/specs/basic-user-flow.e2e.ts   # one spec
-npm run wdio:android -- --jasmineOpts.grep=@smoke                  # by tag (matches the test title)
+npm run test:android        # ../scripts/boot-emulator.sh (boot, clear app data) && all specs on ANDROID_AVD_NAME
+npm run test:ios            # ../scripts/boot-simulator.sh && all specs on IOS_SIMULATOR_NAME (WDIO_PLATFORM=ios)
+npm run test:ios:ci-sim     # test:ios on the CI-like simulator in IOS_CI_SIMULATOR_NAME
+npm run wdio:android        # all specs, no boot step (device already up); wdio:ios likewise
+npm run test:android -- --spec test/specs/basic-user-flow.e2e.ts   # one spec
+npm run test:android -- --jasmineOpts.grep=@smoke                  # by tag (matches the test title)
 npm run typecheck           # tsc on the specs, page objects and config
 ```
 
@@ -31,12 +33,17 @@ npm run typecheck           # tsc on the specs, page objects and config
   `wdio.conf.ts` checks both and stops with the command to fix it. To install the app, from the repo
   root: `npx expo run:android -d "$ANDROID_AVD_NAME"` or
   `npx expo run:ios --no-bundler --device "$IOS_SIMULATOR_NAME"`.
+- The boot scripts in `../scripts/` are shared with `test/mobilewright/`: change them for both suites.
+- After a Mobilewright run on Android, its on-device agent (`app_process … com.mobilenext.mobilecli.DeviceServer`)
+  keeps UiAutomation for up to 30 minutes, and Appium fails with `UiAutomation not connected`. Stop that
+  process (`adb -s <serial> shell ps -A | grep DeviceServer`, then `adb -s <serial> shell kill <pid>`) only if
+  you started the Mobilewright run; otherwise ask.
 - Run `npx wdio` through the npm scripts. Run directly, it skips `WDIO_PLATFORM=ios` and targets Android.
 - The first iOS session on a simulator builds WebDriverAgent, which takes a few minutes.
 
 ## Targets and devices
 
-- Android by default. `WDIO_PLATFORM=ios` (set by `npm run wdio:ios`) targets iOS;
+- Android by default. `WDIO_PLATFORM=ios` (set by `npm run test:ios` and `wdio:ios`) targets iOS;
   `test/utils/platform.ts` reads it for the config and page objects.
 - The emulator under test is the AVD in `ANDROID_AVD_NAME`, and the simulator under test is the one whose
   UDID is in `IOS_SIMULATOR_NAME`. The config refuses to run without them. Never run, clear or wipe any

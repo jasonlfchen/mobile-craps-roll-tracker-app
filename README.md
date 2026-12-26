@@ -183,6 +183,7 @@ docs/           Reference tables: bet minimums and craps payouts (docs/local/ is
 test/
   eval/         Scored eval for the Dice Coach recap (run with npm run eval), its gates, judge, calibration and spend cap
   mobilewright/ Mobilewright UI tests (own package): specs, page objects, test data
+  scripts/      Device boot scripts shared by both UI suites
   wdio/         WebdriverIO + Appium comparison suite (own package), run by hand
 ```
 

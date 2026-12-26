@@ -22,11 +22,17 @@ agents are in [AGENTS.md](AGENTS.md).
 
 | Command | What it does |
 | --- | --- |
-| `npm run wdio:android` | All specs on the Android emulator |
-| `npm run wdio:ios` | All specs on the iOS simulator |
-| `npm run wdio:android -- --spec test/specs/basic-user-flow.e2e.ts` | One spec |
-| `npm run wdio:android -- --jasmineOpts.grep=@smoke` | Tests tagged `@smoke` |
+| `npm run test:android` | Boots `ANDROID_AVD_NAME` if it isn't running and clears the app's data (`../scripts/boot-emulator.sh`, shared with Mobilewright), then runs all specs on it. The normal way to run the suite. |
+| `npm run test:ios` | The same on the simulator in `IOS_SIMULATOR_NAME` (`../scripts/boot-simulator.sh`). |
+| `npm run test:ios:ci-sim` | `test:ios` on the CI-like simulator in `IOS_CI_SIMULATOR_NAME`. |
+| `npm run wdio:android` / `npm run wdio:ios` | All specs, without the boot step (the device is already up) |
+| `npm run test:android -- --spec test/specs/basic-user-flow.e2e.ts` | One spec |
+| `npm run test:android -- --jasmineOpts.grep=@smoke` | Tests tagged `@smoke` |
 | `npm run typecheck` | Type-check the specs, page objects and config |
+
+If Android fails with `UiAutomation not connected` right after a Mobilewright run, Mobilewright's on-device
+agent still holds UiAutomation (it quits after 30 idle minutes). Stop it: find its pid with
+`adb shell ps -A | grep DeviceServer`, then `adb shell kill <pid>`.
 
 Each test clears the app's data first. Appium starts and stops with the run. Its log goes to `logs/`,
 and Allure results to `allure-results/`. The first iOS run on a simulator builds WebDriverAgent, which
