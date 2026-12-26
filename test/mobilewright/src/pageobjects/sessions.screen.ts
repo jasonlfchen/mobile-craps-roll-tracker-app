@@ -48,11 +48,29 @@ export class SessionsScreen extends BaseScreen {
     return this.screen.getByRole('button', { name: `Delete ${name}` });
   }
 
-  /** Swipes a row to the left to show its Delete button. */
+  /**
+   * Swipes a row to the left until its Delete button shows, up to 3 swipes.
+   * A visible Delete button doesn't prove the row opened: on Android it is in the tree, transparent,
+   * behind the closed row. So the row counts as open only once its right edge is clear of Delete's left
+   * edge, or (iOS) the row has left the tree. A swipe that didn't open the row was seen on Android; the
+   * Delete tap then landed on the row and no dialog came.
+   */
   async revealDelete(name: string, rollCount: number): Promise<void> {
-    const row = await this.sessionRow(name, rollCount);
-    await row.swipe({ direction: 'left' });
-    await this.deleteButton(name).waitFor({ state: 'visible' });
+    const deleteButton = this.deleteButton(name);
+    for (let i = 0; i < 3; i++) {
+      const row = await this.sessionRow(name, rollCount);
+      await row.swipe({ direction: 'left' });
+      for (let check = 0; check < 4; check++) {
+        const del = await deleteButton.boundingBox({ timeout: 500 }).catch(() => null);
+        const box = await row.boundingBox({ timeout: 500 }).catch(() => null);
+        if (del && (box == null || box.x + box.width <= del.x)) {
+          await this.waitUntilStill(deleteButton);
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+    }
+    throw new Error(`revealDelete: the ${name} row did not open`);
   }
 
   /** Taps a revealed Delete button and returns the confirmation dialog, still open. The wait starts before the tap. */
@@ -161,10 +179,23 @@ export class SessionsScreen extends BaseScreen {
     return new NewSessionScreen(this.screen);
   }
 
-  /** Taps New twice in quick succession: two presses, as a fast double tap gives. The app should open one form. */
+  /**
+   * Taps New twice in quick succession: two presses, as a fast double tap gives. The app should open one form.
+   * Right after launch both taps were once lost on a busy Android emulator (no form at all, New not moved),
+   * so if no form comes within 5 s, the pair is sent once more. The test still checks there is one form.
+   */
   async doubleTapNew(): Promise<NewSessionScreen> {
-    await this.tapTwice(this.newButton);
-    return new NewSessionScreen(this.screen);
+    const form = new NewSessionScreen(this.screen);
+    await this.waitUntilStill(this.newButton);
+    for (let i = 0; i < 2; i++) {
+      await this.tapTwice(this.newButton);
+      const opened = await form.sessionNameInput
+        .waitFor({ state: 'visible', timeout: 5000 })
+        .then(() => true)
+        .catch(() => false);
+      if (opened) break;
+    }
+    return form;
   }
 
   async goToNewSession(): Promise<NewSessionScreen> {
