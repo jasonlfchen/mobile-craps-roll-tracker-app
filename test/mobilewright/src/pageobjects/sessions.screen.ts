@@ -91,7 +91,7 @@ export class SessionsScreen extends BaseScreen {
   }
 
   /**
-   * Taps "Load sample sessions (dev only)" and dismisses the result alert.
+   * Taps "Load sample sessions (dev only)", dismisses the result alert and waits for the sample rows.
    * Returns the alert's message so the test can check it.
    */
   async loadSampleSessions(): Promise<string> {
@@ -101,6 +101,13 @@ export class SessionsScreen extends BaseScreen {
     const dialog = await alert;
     const message = dialog.message();
     await dialog.accept();
+    // The alert shows when the list reload has only started. The sample rows then land above any older
+    // session, so a row the test already found can be pushed off screen. All rows arrive together, so
+    // once one sample row shows, the list is final.
+    await this.screen
+      .getByRole('button', { name: /^BoneTracker .+, \d+ rolls$/ })
+      .first()
+      .waitFor({ state: 'visible', timeout: 20_000 });
     return message;
   }
 
