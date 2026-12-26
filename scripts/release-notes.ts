@@ -5,6 +5,12 @@ import { join } from 'node:path';
 
 import { releaseNotes } from './release-lib.ts';
 
+// A refusal from release-lib (malformed version, missing section) is a message, not a crash.
+process.on('uncaughtException', (err) => {
+  console.error(`release-notes: ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+});
+
 const version = process.argv[2];
 if (!version) {
   console.error('usage: node scripts/release-notes.ts <version>');

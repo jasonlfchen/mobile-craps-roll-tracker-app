@@ -7,6 +7,11 @@ release may include breaking changes (such as a data migration that can't be und
 
 ## [Unreleased]
 
+### Security
+
+- The release scripts find changelog sections by plain text instead of building a regular expression from
+  the version, and refuse a version that isn't x.y.z (CodeQL regex-injection alerts).
+
 ## [0.1.0] - 2026-12-26
 
 The first versioned release: the app as it stands, still a work in progress.

@@ -36,25 +36,50 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-const UNRELEASED_HEADING = /^## \[Unreleased\][^\n]*\n/m;
+/**
+ * The first line that starts with "## [label]": where it starts and where the text after it begins,
+ * or null. Plain string matching, so the label is never turned into a regular expression. The "]" must
+ * follow the label, so 0.1.0 doesn't match "## [0.1.0-rc]".
+ */
+function findSection(changelog: string, label: string): { start: number; bodyStart: number } | null {
+  const prefix = `## [${label}]`;
+  let start = 0;
+  while (start < changelog.length) {
+    const newline = changelog.indexOf('\n', start);
+    const lineEnd = newline === -1 ? changelog.length : newline;
+    if (changelog.startsWith(prefix, start)) {
+      return { start, bodyStart: newline === -1 ? lineEnd : lineEnd + 1 };
+    }
+    start = lineEnd + 1;
+  }
+  return null;
+}
+
+/** Where a section's notes end: the next "## " heading or the link definitions, as an index into `rest`. */
+function notesEnd(rest: string): number {
+  const end = rest.search(/^## |^\[[^\]]+\]: /m);
+  return end === -1 ? rest.length : end;
+}
+
+/** The text under a "## [label]" heading up to the next heading or the link definitions, trimmed. */
+function sectionBody(changelog: string, label: string, missing: string): string {
+  const section = findSection(changelog, label);
+  if (!section) throw new Error(missing);
+  const rest = changelog.slice(section.bodyStart);
+  return rest.slice(0, notesEnd(rest)).trim();
+}
+
+const NO_UNRELEASED = 'CHANGELOG.md has no "## [Unreleased]" heading.';
 
 /** The text under "## [Unreleased]" up to the next "## " heading or the link definitions, trimmed. */
 export function unreleasedNotes(changelog: string): string {
-  const heading = UNRELEASED_HEADING.exec(changelog);
-  if (!heading) throw new Error('CHANGELOG.md has no "## [Unreleased]" heading.');
-  const rest = changelog.slice(heading.index + heading[0].length);
-  const end = rest.search(/^## |^\[[^\]]+\]: /m);
-  return (end === -1 ? rest : rest.slice(0, end)).trim();
+  return sectionBody(changelog, 'Unreleased', NO_UNRELEASED);
 }
 
 /** The notes under "## [version] - date", trimmed, for the GitHub Release body. */
 export function releaseNotes(changelog: string, version: string): string {
-  const escaped = version.replace(/\./g, '\\.');
-  const heading = new RegExp(`^## \\[${escaped}\\][^\\n]*\\n`, 'm').exec(changelog);
-  if (!heading) throw new Error(`CHANGELOG.md has no "## [${version}]" section.`);
-  const rest = changelog.slice(heading.index + heading[0].length);
-  const end = rest.search(/^## |^\[[^\]]+\]: /m);
-  return (end === -1 ? rest : rest.slice(0, end)).trim();
+  parseVersion(version);
+  return sectionBody(changelog, version, `CHANGELOG.md has no "## [${version}]" section.`);
 }
 
 /**
@@ -72,18 +97,18 @@ export interface CutOptions {
 }
 
 export function cutRelease(changelog: string, { version, previous, date, repoUrl }: CutOptions): string {
+  parseVersion(version);
   const notes = unreleasedNotes(changelog);
   if (!notes) throw new Error('The "## [Unreleased]" section of CHANGELOG.md is empty: add the changes first.');
-  if (new RegExp(`^## \\[${version.replace(/\./g, '\\.')}\\]`, 'm').test(changelog)) {
+  if (findSection(changelog, version)) {
     throw new Error(`CHANGELOG.md already has a ${version} section.`);
   }
 
-  const heading = UNRELEASED_HEADING.exec(changelog);
-  if (!heading) throw new Error('CHANGELOG.md has no "## [Unreleased]" heading.');
-  const before = changelog.slice(0, heading.index);
-  const rest = changelog.slice(heading.index + heading[0].length);
-  const end = rest.search(/^## |^\[[^\]]+\]: /m);
-  const after = end === -1 ? '' : rest.slice(end);
+  const heading = findSection(changelog, 'Unreleased');
+  if (!heading) throw new Error(NO_UNRELEASED);
+  const before = changelog.slice(0, heading.start);
+  const rest = changelog.slice(heading.bodyStart);
+  const after = rest.slice(notesEnd(rest));
 
   let result = `${before}## [Unreleased]\n\n## [${version}] - ${date}\n\n${notes}\n\n${after}`;
 

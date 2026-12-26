@@ -90,6 +90,14 @@ describe('cutRelease', () => {
     ).toThrow('already has');
   });
 
+  test('a version that is not x.y.z is refused before it is used, so regex characters do nothing', () => {
+    for (const version of ['1.0.0|.*', '0.1.0\\', '(a+)+']) {
+      expect(() => cutRelease(CHANGELOG, { version, previous: '0.1.0', date: '2027-01-06', repoUrl: REPO })).toThrow(
+        'Not a version',
+      );
+    }
+  });
+
   test('a changelog with no links gets them added', () => {
     const plain = '# Changelog\n\n## [Unreleased]\n\n- First.\n';
     const result = cutRelease(plain, { version: '0.1.0', previous: null, date: '2027-01-01', repoUrl: REPO });
@@ -104,5 +112,29 @@ describe('releaseNotes', () => {
 
   test('a missing version is refused', () => {
     expect(() => releaseNotes(CHANGELOG, '9.9.9')).toThrow('no "## [9.9.9]"');
+  });
+
+  test('a version that is not x.y.z is refused, so regex characters do nothing', () => {
+    for (const version of ['1.0.0|.*', '0.1.0\\', '0.1.0]']) {
+      expect(() => releaseNotes(CHANGELOG, version)).toThrow('Not a version');
+    }
+  });
+
+  test('only the exact version matches, not a longer one that starts with it or ends with it', () => {
+    const changelog = `## [Unreleased]
+
+## [10.1.0] - 2027-03-01
+
+- Ten.
+
+## [0.1.0-rc] - 2027-02-01
+
+- Candidate.
+
+## [0.1.0] - 2027-01-01
+
+- The real one.
+`;
+    expect(releaseNotes(changelog, '0.1.0')).toBe('- The real one.');
   });
 });
