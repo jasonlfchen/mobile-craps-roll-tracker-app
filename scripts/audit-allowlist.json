@@ -1,19 +1,4 @@
 {
   "comment": "High or critical npm advisories that scripts/audit-gate.mjs lets through. Each needs a reason the app is not affected, and the user's OK. Remove an entry once a fixed version is installed.",
-  "advisories": [
-    {
-      "id": "GHSA-42h4-gpjh-8xhf",
-      "package": "domutils",
-      "path": "react-native-svg > css-select > domutils",
-      "reason": "Only react-native-svg/css imports css-select, and the app never imports it (no SvgCss or SvgXml in src/). react-native-svg 15.16.2, the latest, still needs css-select ^5.",
-      "added": "2026-12-26"
-    },
-    {
-      "id": "GHSA-67qx-9g9r-35qr",
-      "package": "domutils",
-      "path": "react-native-svg > css-select > domutils",
-      "reason": "Same path as GHSA-42h4-gpjh-8xhf; getFeed() is not used by css-select or the app.",
-      "added": "2026-12-26"
-    }
-  ]
+  "advisories": []
 }

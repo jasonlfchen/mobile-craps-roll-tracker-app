@@ -67,5 +67,10 @@
       "/node_modules/",
       "<rootDir>/test/(?!eval/lib/)"
     ]
+  },
+  "overrides": {
+    "react-native-svg": {
+      "css-select": "^7.0.0"
+    }
   }
 }

@@ -11,6 +11,8 @@ release may include breaking changes (such as a data migration that can't be und
 
 - The release scripts find changelog sections by plain text instead of building a regular expression from
   the version, and refuse a version that isn't x.y.z (CodeQL regex-injection alerts).
+- react-native-svg's css-select is overridden to 7.0.0, which brings domutils 4.1.2 and css-what 8.1.0 and
+  fixes their high and moderate advisories. The domutils audit allowlist entries are removed.
 
 ## [0.1.0] - 2026-12-26
 
