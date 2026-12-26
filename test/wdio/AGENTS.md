@@ -138,6 +138,8 @@ If nothing in this list resolves uniquely, stop and ask rather than falling back
 - Platform differences live in page objects, each with a comment saying what differs and why. Keep in
   step with the Mobilewright screen class for the same screen: when one needs a workaround (a lost tap, a
   scroll), check whether the other does.
+- After changing a function in a page object, rerun every spec that uses it as regression testing, on
+  Android, then iOS. Find the specs with grep, and rerun after the last edit, not an earlier one.
 
 ## When you (the agent) are unsure
 

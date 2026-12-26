@@ -79,6 +79,8 @@ npx mobilewright test --grep-invert @critical
 - Action methods return `Promise<void>` OR the next screen
 - No `expect()` calls inside screen classes — assertions belong in tests
 - No business logic in tests — put actions in screen classes, assertion helpers in `src/assertions/` and pure helpers in `src/utils/`
+- After changing a function in a screen class, rerun every spec that uses it as regression testing, on
+  Android, then iOS. Find the specs with grep, and rerun after the last edit, not an earlier one.
 
 ## Docs
 
