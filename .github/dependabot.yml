@@ -2,13 +2,25 @@
 # setting, separate from this file. Each PR runs the checks workflow before it can be merged.
 version: 2
 updates:
-  # The app. Expo SDK majors go through `npx expo install --fix` (see AGENTS.md), never Dependabot.
+  # The app. The Expo SDK fixes the versions of expo, its modules, React, React Native and the native
+  # libraries it bundles: update those only with `npx expo install` / `npx expo install --fix` (see
+  # AGENTS.md). Dependabot bumped them past SDK 58 in PR #4 (react-native 0.89, worklets 0.15), and a
+  # 0.x minor like that counts as "minor" to Dependabot, so they are ignored outright here.
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
     ignore:
+      - dependency-name: expo
+      - dependency-name: 'expo-*'
+      - dependency-name: '@expo/*'
+      - dependency-name: jest-expo
+      - dependency-name: eslint-config-expo
+      - dependency-name: react
+      - dependency-name: react-dom
+      - dependency-name: react-native
+      - dependency-name: 'react-native-*'
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
     groups:
