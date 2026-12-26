@@ -38,6 +38,8 @@ Four layers, each with its own place and command.
 
 CI (`.github/workflows/`) runs the Definition of done and the eval dry runs on every push and pull request. It runs the Mobilewright suite nightly, on UI changes to main, and on demand: on an Android emulator, then on an iOS simulator (even if Android fails). CI never runs the live eval. A green CI does not replace running the checks yourself before you commit.
 
+Security scanning: checks also runs `node scripts/audit-gate.mjs`, which fails on a high or critical npm advisory in production dependencies unless `scripts/audit-allowlist.json` lists it. `codeql.yml` runs CodeQL on the app and the workflows, Dependabot raises alerts and weekly update PRs (`.github/dependabot.yml`), and the pre-commit hook runs gitleaks. Never add an allowlist entry, dismiss a CodeQL or Dependabot alert, or move a runtime package to `devDependencies` to quiet the audit without the user's OK; give the reason the app isn't affected.
+
 ### Definition of done
 
 Before calling a task done, all four must pass:
