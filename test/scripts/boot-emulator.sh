@@ -43,9 +43,14 @@ fi
 # Find the running emulator whose AVD name matches. Match on the AVD name, not the serial,
 # because the serial (emulator-5554, emulator-5556, ...) depends on boot order.
 find_serial() {
-  local serial
+  local serial name
   for serial in $("$ADB" devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1}'); do
-    if [ "$("$ADB" -s "$serial" emu avd name 2>/dev/null | head -1 | tr -d '\r')" = "$ANDROID_AVD_NAME" ]; then
+    name="$("$ADB" -s "$serial" emu avd name 2>/dev/null | head -1 | tr -d '\r')"
+    # `adb emu` can return nothing even when the console works; the device reports the same name.
+    if [ -z "$name" ]; then
+      name="$("$ADB" -s "$serial" shell getprop ro.boot.qemu.avd_name 2>/dev/null | tr -d '\r')"
+    fi
+    if [ "$name" = "$ANDROID_AVD_NAME" ]; then
       echo "$serial"
       return 0
     fi
