@@ -11,7 +11,7 @@ A mobile and web app for logging dice rolls and reviewing the results. You set u
 - **Statistical tests**: check detection and false-alarm rates, such as how often fair dice get flagged for dice influence, on fixed seeds within loose fixed bounds.
 - **Model evals**: score the Dice Coach recap and strategy ideas from a real model, with fixed checks first and then a judge calibrated against human scores. They run only by hand, since a live run costs money; a dry run checks the wiring for free.
 - **End-to-end UI tests (Mobilewright)**: drive the real app through its main flows on an Android emulator and an iOS simulator. See [UI tests (Mobilewright)](#ui-tests-mobilewright).
-- **UI comparison suite (WebdriverIO + Appium)**: some of the same scenarios written with WebdriverIO, to compare the two frameworks. Run by hand, not in CI. See [`test/wdio/README.md`](test/wdio/README.md).
+- **UI comparison suite (WebdriverIO + Appium)**: some of the same scenarios written with WebdriverIO, to compare the two frameworks, on the same Android emulator and iOS simulator. Run by hand, not in CI. See [UI tests (WebdriverIO)](#ui-tests-webdriverio).
 - **CI**: every push and pull request runs type checking, lint, the format check and the Jest suite. The UI tests run nightly and on UI changes to main, on Android and then on iOS.
 
 `npm test` runs the unit, property and statistical tests in about 10 seconds.
@@ -37,6 +37,7 @@ A mobile and web app for logging dice rolls and reviewing the results. You set u
 - React Compiler and typed routes enabled
 - TypeScript, ESLint (`expo lint`) and Jest (`jest-expo`)
 - Mobilewright (Playwright-based) UI tests on an Android emulator, in `test/mobilewright/`
+- WebdriverIO 10 and Appium 3 (UiAutomator2, XCUITest) comparison UI tests, in `test/wdio/`
 
 ## Getting started
 
@@ -70,7 +71,7 @@ The app has run in Expo Go on Android (SDK 58), but not every feature has been t
 | `npm run eval` | Scored eval of the Dice Coach recap. Does nothing unless `RUN_EVAL=1` is set, because a live run calls the API. Live spend is capped at `EVAL_BUDGET_USD` (default $3). See [test/eval/README.md](test/eval/README.md) |
 | `RUN_CALIBRATION=build\|score\|secondlook\|apply npm run eval` | Judge calibration against a person's scores. Makes no API calls. See [test/eval/README.md](test/eval/README.md#judge-calibration) |
 
-The UI test commands run from `test/mobilewright/`, not the root.
+The UI test commands run from `test/mobilewright/` or `test/wdio/`, not the root.
 
 Four BoneTracker workbook sessions (July to October 2025) are in `src/domain/__fixtures__/bonetracker-sessions.ts`, and the Jest tests check the stats against them. In a dev build, the Sessions screen has a "Load sample sessions" button that adds the same four sessions to the app. The button does not appear in release builds.
 
@@ -163,6 +164,28 @@ npx mobilewright test --grep @smoke                 # run only tests tagged @smo
 
 The full setup, tags and known issues are in [test/mobilewright/README.md](test/mobilewright/README.md).
 
+## UI tests (WebdriverIO)
+
+A comparison suite: some of the same numbered scenarios as the Mobilewright suite, written with [WebdriverIO](https://webdriver.io/) and Appium, to compare the two frameworks on this app. It lives in `test/wdio/`, a separate package with its own `package.json` and `node_modules`. It is not in CI. Never run it at the same time as the Mobilewright suite, since both use the same devices.
+
+Before you run them:
+
+- The test devices: an emulator named in `ANDROID_AVD_NAME` and a simulator whose UDID is in `IOS_SIMULATOR_NAME`. The tests clear the app's data on them, so use ones you don't use by hand.
+- The development build installed on each: `npx expo run:android -d "$ANDROID_AVD_NAME"` or `npx expo run:ios --no-bundler --device "$IOS_SIMULATOR_NAME"` from the repo root.
+- You don't need to start Metro. The `test:*` scripts use the Metro already running on 8081, or start their own and stop it afterwards.
+
+To run them, from `test/wdio/`:
+
+```bash
+npm install                                                         # install WebdriverIO, Appium 3 and its drivers
+npm run test:android                                                # boot the emulator if needed, clear the app's data, run every spec
+npm run test:ios                                                    # the same on the iOS simulator
+npm run test:android -- --spec test/specs/basic-user-flow.e2e.ts    # run one spec file
+npm run test:android -- --jasmineOpts.grep=@smoke                   # run only tests tagged @smoke
+```
+
+Ported so far: Basic user flow 1.1. The full setup and the list of ported scenarios are in [test/wdio/README.md](test/wdio/README.md).
+
 ## Project layout
 
 ```
@@ -183,7 +206,7 @@ docs/           Reference tables: bet minimums and craps payouts (docs/local/ is
 test/
   eval/         Scored eval for the Dice Coach recap (run with npm run eval), its gates, judge, calibration and spend cap
   mobilewright/ Mobilewright UI tests (own package): specs, page objects, test data
-  scripts/      Device boot scripts shared by both UI suites
+  scripts/      Device boot and Metro scripts shared by the UI suites
   wdio/         WebdriverIO + Appium comparison suite (own package), run by hand
 ```
 
