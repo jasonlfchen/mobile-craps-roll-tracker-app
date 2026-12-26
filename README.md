@@ -36,7 +36,7 @@ A mobile and web app for logging dice rolls and reviewing the results. You set u
 - `expo-sqlite`, `expo-image`, `@expo/ui` (the presets dropdown), `react-native-gesture-handler` (swipe to delete), `react-native-reanimated`, `react-native-svg`
 - React Compiler and typed routes enabled
 - TypeScript, ESLint (`expo lint`) and Jest (`jest-expo`)
-- Mobilewright (Playwright-based) UI tests on an Android emulator, in `test/mobilewright/`
+- Mobilewright (Playwright-based) UI tests on an Android emulator and an iOS simulator, in `test/mobilewright/`
 - WebdriverIO 10 and Appium 3 (UiAutomator2, XCUITest) comparison UI tests, in `test/wdio/`
 
 ## Getting started
@@ -142,19 +142,23 @@ The engine is `src/domain/bets/bankroll.ts` (built on `simulate.ts`). The setup 
 
 ## UI tests (Mobilewright)
 
-End-to-end tests drive the real app on an Android emulator with [Mobilewright](https://mobilewright.dev/docs/). They live in `test/mobilewright/`, which is a separate package with its own `package.json` and `node_modules`.
+End-to-end tests drive the real app on an Android emulator or an iOS simulator with [Mobilewright](https://mobilewright.dev/docs/). They live in `test/mobilewright/`, which is a separate package with its own `package.json` and `node_modules`. CI runs them on Android, then on iOS.
 
 Before you run them:
 
 - Node 22.12 or later, and the Android SDK with `emulator` and `adb`.
 - An emulator (AVD) named in `ANDROID_AVD_NAME`, for example `export ANDROID_AVD_NAME="Pixel_9_API_35"`. The tests clear the app's data on that emulator, so use one you don't use by hand.
-- The app installed on it, with Metro running: `npx expo run:android -d "$ANDROID_AVD_NAME"` from the repo root.
+- The app installed on it: `npx expo run:android -d "$ANDROID_AVD_NAME"` from the repo root.
+- For iOS: Xcode with an iOS simulator runtime, and a simulator kept for the tests, with its UDID in `IOS_SIMULATOR_NAME`. Put the UDID of the simulator you use by hand in `IOS_MANUAL_NAME`; the tests refuse to run on it. Install the app with `npx expo run:ios --no-bundler --device "$IOS_SIMULATOR_NAME"` from the repo root.
+- Metro running on 8081 (`npm start` at the repo root), on both platforms. These scripts don't start it.
 
 To run them, from `test/mobilewright/`:
 
 ```bash
 npm ci                                              # install the test dependencies
 npm run test:android                                # boot the emulator in a clean state if needed, then run every spec
+npm run test:ios                                    # boot the simulator if needed, clear the app's data, run every spec
+npm run test:ios:ci-sim                             # the same on the CI-like simulator in IOS_CI_SIMULATOR_NAME
 npm test                                            # run every spec on an emulator that is already online
 npx mobilewright test tests/stats.spec.ts           # run one spec file
 npx mobilewright test --grep @smoke                 # run only tests tagged @smoke
@@ -162,7 +166,7 @@ npx mobilewright test --grep @smoke                 # run only tests tagged @smo
 
 `specs/` holds the human-readable test plans that the specs follow. `tests/sample-sessions.spec.ts` needs a development build, because the "Load sample sessions (dev only)" button only renders in dev builds.
 
-The full setup, tags and known issues are in [test/mobilewright/README.md](test/mobilewright/README.md).
+The full setup (including creating the iOS test simulator), tags and known issues are in [test/mobilewright/README.md](test/mobilewright/README.md).
 
 ## UI tests (WebdriverIO)
 
