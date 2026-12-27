@@ -15,6 +15,8 @@ release may include breaking changes (such as a data migration that can't be und
   fixes their high and moderate advisories. The domutils audit allowlist entries are removed.
 - The wdio comparison suite moves to Appium 4 (UiAutomator2 10.12, XCUITest 13.15), which brings every
   axios copy in its dev dependencies to 1.22.0 or newer and fixes the axios advisory.
+- glob and minimatch in the root dev tools (Jest, coverage, @expo/fingerprint) are overridden to 14.0.9 and
+  11.0.28, fixing their moderate advisories. The project fingerprint is unchanged.
 
 ## [0.1.0] - 2026-12-26
 
