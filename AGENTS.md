@@ -81,12 +81,16 @@ Report a failure with its output; never weaken or skip a test to get it green.
 - It needs the dev build installed and Metro running. Never restart someone else's Metro on 8081: start your own on another port and stop only that one.
 - `test/wdio/` is an optional comparison suite: some of the same scenarios in WebdriverIO and Appium, on the same devices. It is not in CI or the Definition of done; follow its own `AGENTS.md`. Never run it at the same time as the Mobilewright suite.
 
+## Changes to main
+
+`main` only takes changes through a pull request, for everyone, with `checks` and CodeQL passing. The rules are in `.github/rulesets/main.json`; GitHub doesn't read that file, so a change to it must also be applied to the repo's ruleset. Never change the ruleset, or work around it, without the user's OK.
+
 ## Versioning and releases
 
 - One version for the app: `app.json` `expo.version`, with `package.json` `version` kept equal. The test packages keep their own versions. The Sessions screen shows it in its footer.
 - Semantic versioning, still 0.x. **Minor** (0.2.0): a new feature, or a breaking change such as a database migration that can't be undone or a changed data format. **Patch** (0.1.1): fixes, dependency updates, docs and CI. Moving to 1.0.0 is the user's call.
 - Every user-visible change adds a line under `## [Unreleased]` in `CHANGELOG.md`, in the same commit, under Added, Changed, Fixed, Removed or Security ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)).
-- Cut a release only when the user asks: `npm run release -- patch|minor|major|x.y.z` (add `--dry-run` to preview). It bumps both versions, moves the Unreleased notes under the new version, commits `Release vX.Y.Z` and tags it. It never pushes. Never push a tag without the user's OK; once pushed, `.github/workflows/release.yml` creates the GitHub Release from that version's changelog section.
+- Cut a release only when the user asks: `npm run release -- patch|minor|major|x.y.z` (add `--dry-run` to preview). On a new `release/vX.Y.Z` branch it bumps both versions, moves the Unreleased notes under the new version and commits `Release vX.Y.Z`. After that branch is merged through a pull request, `npm run release -- --tag-current` on an up-to-date main creates the tag. It never pushes. Never push a tag without the user's OK; once pushed, `.github/workflows/release.yml` creates the GitHub Release from that version's changelog section.
 - Leave `ios.buildNumber` and `android.versionCode` unset until store builds go through EAS; then use EAS remote versioning (`appVersionSource: remote`, `autoIncrement`) as a separate change.
 
 ## Building with EAS

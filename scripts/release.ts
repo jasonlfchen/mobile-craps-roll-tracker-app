@@ -1,8 +1,12 @@
-// Cuts a release: bumps the app version, moves the CHANGELOG.md "Unreleased" notes under it, commits
-// "Release vX.Y.Z" and creates the tag. It never pushes; it prints the push command instead.
+// Cuts a release in two steps, because main only takes changes through a pull request:
 //
-//   npm run release -- patch | minor | major | x.y.z   [--dry-run]
-//   npm run release -- --tag-current                   [--dry-run]   (tag the version already set)
+//   1. npm run release -- patch | minor | major | x.y.z   [--dry-run]
+//      On a new release/vX.Y.Z branch, bumps the app version, moves the CHANGELOG.md "Unreleased" notes
+//      under it and commits "Release vX.Y.Z". Merge that branch through a pull request.
+//   2. npm run release -- --tag-current                   [--dry-run]
+//      On main after the merge, tags the version that is now set.
+//
+// It never pushes; it prints the push command instead.
 //
 // Node runs this file directly (type stripping), so it uses only erasable TypeScript.
 import { execFileSync } from 'node:child_process';
@@ -69,7 +73,9 @@ if (git('rev-parse', 'HEAD') !== git('rev-parse', 'origin/main')) {
 
 const version = tagCurrent ? current : nextVersion(current, bump as string);
 const tag = `v${version}`;
+const releaseBranch = `release/${tag}`;
 if (git('tag', '--list', tag) !== '') fail(`the tag ${tag} already exists.`);
+if (!tagCurrent && git('branch', '--list', releaseBranch) !== '') fail(`the branch ${releaseBranch} already exists.`);
 
 const changelog = readFileSync(CHANGELOG, 'utf8');
 
@@ -82,6 +88,8 @@ if (tagCurrent) {
     process.exit(0);
   }
   git('tag', '-a', tag, '-m', tag);
+  // Only the tag: main already has this commit.
+  console.log(`release: created ${tag}. Nothing is pushed. When ready:\n  git push origin ${tag}`);
 } else {
   const updated = cutRelease(changelog, { version, previous: current, date: today(), repoUrl: repoUrl(changelog) });
   console.log(`release: ${current} -> ${version}\n\n${releaseNotes(updated, version)}\n`);
@@ -89,6 +97,7 @@ if (tagCurrent) {
     console.log('release: dry run, nothing written.');
     process.exit(0);
   }
+  git('switch', '--quiet', '--no-track', '-c', releaseBranch);
   appJson.expo.version = version;
   writeFileSync(APP_JSON, `${JSON.stringify(appJson, null, 2)}\n`);
   writeFileSync(CHANGELOG, updated);
@@ -96,7 +105,9 @@ if (tagCurrent) {
   execFileSync('npm', ['version', version, '--no-git-tag-version'], { cwd: ROOT, stdio: 'ignore' });
   git('add', 'app.json', 'package.json', 'package-lock.json', 'CHANGELOG.md');
   git('commit', '--quiet', '-m', `Release ${tag}`);
-  git('tag', '-a', tag, '-m', tag);
+  console.log(
+    `release: committed ${tag} on ${releaseBranch}. Nothing is pushed or tagged. When ready:\n` +
+      `  git push -u origin ${releaseBranch}\n` +
+      `Merge it through a pull request, then on an up-to-date main:\n  npm run release -- --tag-current`,
+  );
 }
-
-console.log(`release: created ${tag}. Nothing is pushed. When ready:\n  git push origin main ${tag}`);
