@@ -27,5 +27,10 @@
     "test:ios": "bash ../scripts/boot-simulator.sh && WDIO_PLATFORM=ios bash ../scripts/with-metro.sh wdio run ./wdio.conf.ts",
     "test:ios:ci-sim": "IOS_SIMULATOR_NAME=\"${IOS_CI_SIMULATOR_NAME:?Set IOS_CI_SIMULATOR_NAME to the UDID of the CI-like simulator (see README)}\" npm run test:ios --",
     "typecheck": "tsc -p test/tsconfig.json --noEmit"
+  },
+  "overrides": {
+    "glob@>=10 <14.0.6": "^14.0.9",
+    "minimatch@>=9 <11.0.8": "^11.0.8",
+    "css-what@<8.1.0": "8.1.0"
   }
 }

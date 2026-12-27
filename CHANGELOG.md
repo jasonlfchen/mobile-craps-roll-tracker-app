@@ -17,6 +17,8 @@ release may include breaking changes (such as a data migration that can't be und
   axios copy in its dev dependencies to 1.22.0 or newer and fixes the axios advisory.
 - glob and minimatch in the root dev tools (Jest, coverage, @expo/fingerprint) are overridden to 14.0.9 and
   11.0.28, fixing their moderate advisories. The project fingerprint is unchanged.
+- The wdio suite overrides glob to 14.0.9, minimatch to 11.0.24 and css-what to 8.1.0, fixing their
+  moderate advisories. The domutils advisories stay open until cheerio supports domutils 4.
 
 ## [0.1.0] - 2026-12-26
 
