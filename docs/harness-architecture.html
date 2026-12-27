@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Autonomous maintenance harness</title>
-<meta name="claude:search" content="An architecture document for an autonomous maintenance harness around a mobile app repository: an orchestrator agent schedules security, review, flake, upgrade, refactor and eval loops, while CI gates and people approve the risky steps. It shows the system diagram, a weekly schedule, the security and cross-model review loops, a promotion ladder, risk tiers and a revision history, set like an engineering datasheet. Also known as an agentic CI pipeline, a DevSecOps automation plan or an AI maintenance bot design.">
+<meta name="claude:search" content="An architecture document for an autonomous maintenance harness around a mobile app repository: an orchestrator agent schedules security, review, flake, upgrade, refactor and eval loops, while CI gates and people approve the risky steps. Hermes runs as an always-on primary node and a Mac worker node. It shows the system diagram, a weekly schedule, the security and cross-model review loops, a promotion ladder, risk tiers and a revision history, set like an engineering datasheet. Also known as an agentic CI pipeline, a DevSecOps automation plan or an AI maintenance bot design.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -24,6 +24,9 @@ h2{font-size:clamp(24px,3vw,32px);font-weight:600;margin-bottom:8px}
 h3{font-size:18px;font-weight:600}
 p{margin:0 0 12px;max-width:70ch}
 code{font-size:.92em;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--zone);padding:12px 14px;border-radius:6px;font-size:14px;line-height:1.5}
+pre code{overflow-wrap:normal}
+.rule{border-top:1px solid var(--line)}
 .band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
 .in{max-width:1240px;margin-inline:auto}
 .zone{background:var(--zone)}
@@ -83,45 +86,45 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
   <div class="in">
     <h1>Agents propose, gates promote, people approve the risky step</h1>
     <p>A harness that keeps the craps roll tracker secure, tested and tidy on a schedule. Hermes Agent runs
-      the loops. Claude writes the fixes, and GPT-6.3 Astra reviews them. GitHub CI and branch protection decide
+      the loops on two machines: an always-on primary that schedules, and this Mac as a worker for the devices. Claude writes the fixes, and GPT-6.3 Astra reviews them. GitHub CI and branch protection decide
       what is promoted. Low-risk, dev-only changes merge themselves; everything else waits for you.</p>
-    <div class="ver">Version 0.1.1 · 27 Dec 2026 · draft, theoretical design</div>
+    <div class="ver">Version 0.2 · 27 Dec 2026 · draft, theoretical design</div>
   </div>
 </header>
 
 <nav class="scroll" aria-label="Sections">
-  <a href="#system">System</a><a href="#week">Week</a><a href="#security">Security loop</a>
+  <a href="#system">System</a><a href="#nodes">Two nodes</a><a href="#week">Week</a><a href="#security">Security loop</a>
   <a href="#review">Review loop</a><a href="#promotion">Promotion</a><a href="#tiers">Risk tiers</a>
-  <a href="#loops">Other loops</a><a href="#housekeeping">Housekeeping</a><a href="#hermes">Hermes</a>
+  <a href="#loops">Other loops</a><a href="#housekeeping">Housekeeping</a><a href="#hermes">Hermes</a><a href="#install">Install</a>
   <a href="#guardrails">Guardrails</a><a href="#history">Revision history</a>
 </nav>
 
 <section class="band" id="system">
   <div class="in">
     <figure class="fig">
-      <svg id="arch" viewBox="0 0 1200 600" role="img" aria-label="Hermes Agent on its own machine sends tasks to the builder model, which hands its diff to a separate reviewer model, then pushes a branch to GitHub. Hermes reads alert and CI state from GitHub, wakes the Mac over the network and runs UI tests there by SSH, and asks you in the Mac's terminal. You merge tier 1 changes and push tags.">
+      <svg id="arch" viewBox="0 0 1200 620" role="img" aria-label="The Hermes primary on an always-on machine sends tasks to the builder model, which hands its diff to a separate reviewer model, then pushes a branch to GitHub. The primary reads alert and CI state from GitHub, wakes this Mac and assigns device jobs to the Hermes worker running there, which reports results and a heartbeat back. You are asked in the Mac's terminal, merge tier 1 changes and push tags.">
         <defs>
           <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
           <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--gate)"/></marker>
         </defs>
         <g font-size="13">
-          <!-- Hermes machine -->
+          <!-- Hermes primary -->
           <rect x="30" y="60" width="300" height="420" rx="8" fill="var(--zone)" stroke="var(--line)"/>
-          <text x="50" y="90" font-size="16" font-weight="600" fill="currentColor">Hermes machine</text>
-          <text x="50" y="108" fill="var(--soft)">Hermes Agent, self-hosted</text>
+          <text x="50" y="90" font-size="16" font-weight="600" fill="currentColor">Hermes primary</text>
+          <text x="50" y="108" fill="var(--soft)">Always on, second machine</text>
           <g fill="var(--bg)" stroke="var(--line)">
             <rect x="50" y="122" width="260" height="44" rx="4"/><rect x="50" y="176" width="260" height="44" rx="4"/>
             <rect x="50" y="230" width="260" height="44" rx="4"/><rect x="50" y="284" width="260" height="44" rx="4"/>
             <rect x="50" y="338" width="260" height="44" rx="4"/><rect x="50" y="392" width="260" height="70" rx="4"/>
           </g>
           <g fill="currentColor">
-            <text x="64" y="149">Scheduler: weekly and nightly jobs</text>
-            <text x="64" y="203">Work queue and memory</text>
+            <text x="64" y="149">Scheduler: sole starter of loops</text>
+            <text x="64" y="203">Queue and memory: source of truth</text>
             <text x="64" y="257">Policy engine: risk tiers</text>
             <text x="64" y="311">Skills, reviewed by you before use</text>
             <text x="64" y="365">Cost ledger: monthly cap not set</text>
-            <text x="64" y="419">Subagents for cloud loops</text>
-            <text x="64" y="439" fill="var(--soft)">Device lock: one UI suite at a time</text>
+            <text x="64" y="419">Subagents for the cloud loops</text>
+            <text x="64" y="439" fill="var(--soft)">Device jobs go to the Mac worker</text>
           </g>
 
           <!-- Models -->
@@ -158,20 +161,23 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
             <text x="904" y="439" fill="var(--soft)">Pushed by you, never by an agent</text>
           </g>
 
-          <!-- Mac -->
-          <rect x="450" y="320" width="300" height="250" rx="8" fill="var(--zone)" stroke="var(--line)"/>
-          <text x="470" y="350" font-size="16" font-weight="600" fill="currentColor">This Mac</text>
-          <text x="470" y="368" fill="var(--soft)">Woken by Hermes for UI runs</text>
+          <!-- Mac worker -->
+          <rect x="450" y="300" width="300" height="306" rx="8" fill="var(--zone)" stroke="var(--line)"/>
+          <text x="470" y="328" font-size="16" font-weight="600" fill="currentColor">This Mac: Hermes worker</text>
+          <text x="470" y="346" fill="var(--soft)">Woken by the primary for its jobs</text>
           <g fill="var(--bg)" stroke="var(--line)">
-            <rect x="470" y="380" width="260" height="38" rx="4"/><rect x="470" y="426" width="260" height="38" rx="4"/>
-            <rect x="470" y="472" width="260" height="38" rx="4"/>
+            <rect x="470" y="358" width="260" height="34" rx="4"/><rect x="470" y="398" width="260" height="34" rx="4"/>
+            <rect x="470" y="438" width="260" height="34" rx="4"/><rect x="470" y="478" width="260" height="34" rx="4"/>
+            <rect x="470" y="518" width="260" height="34" rx="4"/>
           </g>
-          <rect x="470" y="518" width="260" height="38" rx="4" fill="var(--bg)" stroke="var(--gate)"/>
+          <rect x="470" y="558" width="260" height="34" rx="4" fill="var(--bg)" stroke="var(--gate)"/>
           <g fill="currentColor">
-            <text x="484" y="404">Power, lid and load check</text>
-            <text x="484" y="450">Android emulator · iOS simulator</text>
-            <text x="484" y="496">Mobilewright, Metro on its own port</text>
-            <text x="484" y="542" fill="var(--gate)" font-weight="600">Terminal: you, notified and asked</text>
+            <text x="484" y="380">Hermes worker, gateway at login</text>
+            <text x="484" y="420">Power, lid and load check</text>
+            <text x="484" y="460">Emulator · simulator, device lock</text>
+            <text x="484" y="500">Mobilewright, Metro on own port</text>
+            <text x="484" y="540">Claude Code in the repo checkout</text>
+            <text x="484" y="580" fill="var(--gate)" font-weight="600">Terminal: you, notified and asked</text>
           </g>
 
           <!-- Arrows -->
@@ -185,33 +191,54 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
           <path d="M1020 60 V30 H180 V58" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
           <text x="420" y="22" fill="currentColor" font-size="12">reads alerts, CI results and PR state (GitHub MCP)</text>
 
-          <line x1="330" y1="430" x2="468" y2="430" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
-          <text x="342" y="405" fill="currentColor" font-size="12">Wake-on-LAN,</text>
-          <text x="342" y="421" fill="currentColor" font-size="12">SSH jobs</text>
+          <line x1="330" y1="412" x2="448" y2="412" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
+          <text x="338" y="403" fill="currentColor" font-size="12">wake, assign jobs</text>
+          <line x1="450" y1="452" x2="332" y2="452" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
+          <text x="338" y="470" fill="currentColor" font-size="12">results, heartbeat</text>
 
-          <path d="M750 445 C810 445 820 252 888 252" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+          <path d="M750 495 C810 495 820 252 888 252" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
           <text x="770" y="340" fill="currentColor" font-size="12">UI results</text>
           <text x="770" y="355" fill="currentColor" font-size="12">to the PR</text>
 
-          <path d="M180 480 V537 H468" fill="none" stroke="var(--gate)" stroke-width="1.8" marker-end="url(#ag)"/>
-          <text x="196" y="528" fill="var(--gate)" font-size="12" font-weight="600">asks you: tier 1, stuck reviews</text>
+          <path d="M180 480 V575 H468" fill="none" stroke="var(--gate)" stroke-width="1.8" marker-end="url(#ag)"/>
+          <text x="196" y="566" fill="var(--gate)" font-size="12" font-weight="600">asks you: tier 1, stuck reviews</text>
 
-          <path d="M730 537 H1020 V464" fill="none" stroke="var(--gate)" stroke-width="1.8" marker-end="url(#ag)"/>
-          <text x="790" y="528" fill="var(--gate)" font-size="12" font-weight="600">you merge tier 1, push tags</text>
+          <path d="M730 575 H1020 V464" fill="none" stroke="var(--gate)" stroke-width="1.8" marker-end="url(#ag)"/>
+          <text x="790" y="566" fill="var(--gate)" font-size="12" font-weight="600">you merge tier 1, push tags</text>
         </g>
       </svg>
     </figure>
-    <figcaption>Four places, two models, one person. The pink path is every step where a person decides: the
+    <figcaption>Two Hermes nodes, two models, GitHub and one person. Only the primary starts loops; the Mac worker
+      takes the device and local jobs it is given. The pink path is every step where a person decides: the
       harness can only ask. Gates live in GitHub, outside Hermes, so a learned skill can't remove them. On a
       narrow screen, scroll the diagram sideways.</figcaption>
+  </div>
+</section>
+
+<section class="band rule" id="nodes">
+  <div class="in">
+    <h2>One node schedules, the other has the devices</h2>
+    <table class="stack">
+      <thead><tr><th>Hermes primary, always on</th><th>This Mac, Hermes worker</th></tr></thead>
+      <tbody><tr>
+        <td><ul><li>Schedules every loop; the only node that starts one</li><li>Security, refactor and upgrade planning</li><li>Review hand-offs to GPT-6.3 Astra</li><li>Alert checks after merge, branch and worktree cleanup</li><li>The weekly digest and the cost ledger</li></ul></td>
+        <td><ul><li>UI runs on the emulator and simulator, under the device lock</li><li>Flake-triage reruns on a fresh boot</li><li>Claude Code work that needs the local checkout or the devices</li><li>Terminal notifications and your approvals</li></ul></td>
+      </tr></tbody>
+    </table>
+    <h3 style="margin-top:24px">When a node is missing</h3>
+    <ul class="tight">
+      <li><b>Primary down:</b> nothing new starts. The worker finishes its current job and waits.</li>
+      <li><b>Mac doesn't wake or answer:</b> the job is retried once, then waits and shows in the digest.</li>
+      <li><b>Skills:</b> only the primary changes the shared skills. A changed skill is tier 1, and reaches the worker once you approve it.</li>
+    </ul>
   </div>
 </section>
 
 <section class="band zone" id="week">
   <div class="in">
     <h2>The week: security twice, everything else once</h2>
-    <p class="lead">Times are in the Mac's local time zone. Hermes wakes the Mac only on the dark blue jobs,
-      which need an emulator or simulator.</p>
+    <p class="lead">Times are in the Mac's local time zone. The dark blue jobs run on the Mac worker, which the
+      primary wakes for them. The rest run on the primary and in the cloud.</p>
     <div class="week" id="weekGrid"></div>
     <p class="always">After every merge: check that the alerts it targeted closed. On every PR: the eval dry
       run. Nightly, later: the live eval, which stays off until a monthly cap is set.</p>
@@ -362,6 +389,43 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
   </div>
 </section>
 
+<section class="band rule" id="install">
+  <div class="in">
+    <h2>Installing Hermes: no desktop control on either node</h2>
+    <p class="lead">Run these yourself in a terminal: the setup step asks for a model provider and API keys,
+      which go straight into Hermes and never through another agent.</p>
+    <div class="two">
+      <div>
+        <h3>This Mac, the worker</h3>
+        <pre><code>curl -fsSL https://hermesagent.com/install.sh \
+  | bash -s -- --skip-browser --skip-computer-use</code></pre>
+        <ul class="tight">
+          <li><code>--skip-browser</code>: Playwright's Chromium is already installed here.</li>
+          <li><code>--skip-computer-use</code>: the models are reached through their APIs and the devices through Mobilewright and mobile-mcp, so no desktop control is needed.</li>
+          <li>The gateway service stays, so the worker starts at login after a wake or a reboot.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>The primary machine</h3>
+        <pre><code>curl -fsSL https://hermesagent.com/install.sh \
+  | bash -s -- --skip-computer-use --install-gateway-service</code></pre>
+        <ul class="tight">
+          <li>The gateway service keeps the scheduler running without a login session.</li>
+          <li>Pin both nodes to the same release with <code>--channel stable</code> or <code>--commit &lt;sha&gt;</code>.</li>
+        </ul>
+      </div>
+    </div>
+    <h3 style="margin-top:24px">What the script does, as read on 27 Dec 2026</h3>
+    <ul class="tight">
+      <li>Clones <code>github.com/NousResearch/hermes-agent</code>, the stable channel by default.</li>
+      <li>Fetches Python's <code>uv</code> from GitHub or <code>hermes-assets.nousresearch.com</code>, checked against a fixed SHA-256.</li>
+      <li>Adds PATH lines to <code>~/.zshrc</code> and <code>~/.zprofile</code>.</li>
+      <li>Sends no telemetry itself; later shared metrics are opt-in.</li>
+      <li>Computer use can be added later with <code>hermes pm install cua-driver</code>; doing so is tier 1.</li>
+    </ul>
+  </div>
+</section>
+
 <section class="band zone" id="guardrails">
   <div class="in">
     <h2>Guardrails come from things that went wrong in this repo</h2>
@@ -378,6 +442,12 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <table class="stack">
       <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
       <tbody>
+        <tr><td><b>0.2</b></td><td>27 Dec 2026</td><td><ul>
+          <li>This Mac joins as a Hermes worker node; the other machine is the always-on primary.</li>
+          <li>Only the primary starts loops; rules for a missing node.</li>
+          <li>Install section with the flags for each node, and what the script does.</li>
+          <li>Computer use left out on both nodes.</li>
+        </ul></td></tr>
         <tr><td><b>0.1.1</b></td><td>27 Dec 2026</td><td>Saved in the repo as <code>docs/harness-architecture.html</code>, which is now the source for every change.</td></tr>
         <tr><td><b>0.1</b></td><td>27 Dec 2026</td><td><ul>
           <li>First draft.</li>
@@ -463,7 +533,8 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     ['Skills it writes and refines', 'Each loop\'s procedure: security triage, the review hand-off, flake triage.', 'A new or changed skill is tier 1, so it can\'t learn its way around a gate.'],
     ['60+ tools and MCP servers', 'GitHub (alerts, PRs, runs), mobile-mcp for the devices, the shell.', 'Only the test devices; never the manual simulator.'],
     ['Subagents in parallel', 'Cloud-only loops run side by side.', 'UI runs take the device lock: one suite at a time.'],
-    ['Runs in many places', 'SSH runs jobs on the Mac; Docker or the cloud runs the rest.', 'Stops only the processes it started.'],
+    ['Runs in many places', 'Two nodes: the always-on primary schedules and keeps the queue and memory; this Mac runs a worker for the device and local jobs.', 'Only the primary starts loops, so nothing runs twice. Each node stops only the processes it started.'],
+    ['Gateway service', 'Starts each node at login, so the Mac worker is back after a wake or a reboot.', 'The worker starts no loops of its own; it waits for the primary.'],
   ];
   document.getElementById('hermesRows').innerHTML = hermes.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
 
@@ -473,6 +544,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     ['Never restart someone else\'s Metro', 'Start its own on another port, and stop only that one.'],
     ['Re-resolve lockfiles with npm', 'A stale nested copy is fixed by npm re-resolving it, never by editing the lockfile to hide an alert.'],
     ['Pre-existing or caused?', 'Compare before and after: the parse5 and semver advisories and the jsdom window error predated the changes that found them.'],
+    ['No desktop control', 'The computer-use driver is not installed on either node. Adding it later is tier 1.'],
     ['Verify, then claim', 'An alert counts as fixed only when GitHub shows it closed after the merge.'],
   ];
   document.getElementById('guards').innerHTML = guards.map(([h, p]) => `<div class="card"><h3>${h}</h3><p class="note" style="margin:0">${p}</p></div>`).join('');
