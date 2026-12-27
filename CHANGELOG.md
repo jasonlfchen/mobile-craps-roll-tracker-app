@@ -19,6 +19,8 @@ release may include breaking changes (such as a data migration that can't be und
   11.0.28, fixing their moderate advisories. The project fingerprint is unchanged.
 - The wdio suite overrides glob to 14.0.9, minimatch to 11.0.24 and css-what to 8.1.0, fixing their
   moderate advisories. The domutils advisories stay open until cheerio supports domutils 4.
+- jsdom in the test tools (jest-expo's unused jsdom environment) is overridden to 31.3.0 and @types/jsdom to
+  30.0.0, bringing parse5 8.1.1 and fixing its high advisory.
 
 ## [0.1.0] - 2026-12-26
 
