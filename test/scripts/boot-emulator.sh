@@ -23,6 +23,7 @@ wait_for_serial() {
   return 1
 }
 
+BOOTED_HERE=0
 SERIAL="$(find_serial || true)"
 if [ -z "$SERIAL" ]; then
   if [ -n "$(avd_pids)" ]; then
@@ -41,6 +42,7 @@ if [ -z "$SERIAL" ]; then
   else
     LOG="$(mktemp -t "avd-${ANDROID_AVD_NAME}").log"
     echo "Starting $ANDROID_AVD_NAME (log: $LOG)..."
+    BOOTED_HERE=1
     # -no-snapshot: start Android fresh, and save no snapshot on exit (the AVD's Quick Boot would
     # otherwise resume the state of the last session). App and data are kept: never -wipe-data,
     # which needs the user's permission. run-android.sh shuts the emulator down after the tests.
@@ -84,6 +86,30 @@ done
 if [ "$stable" -lt 5 ]; then
   echo "$ANDROID_AVD_NAME is not stable on adb. Quit it, then rerun." >&2
   exit 1
+fi
+
+# A freshly booted emulator keeps working for a minute or two after sys.boot_completed (load average
+# about 4 on 4 cores, falling below 1.5 after about 70 s). Tests started then can see the app draw late.
+# So after a boot this script started, wait for the boot animation to stop, the launcher to have focus,
+# and the 1-minute load average to drop below SETTLE_LOAD, for at most SETTLE_MAX_S seconds. An emulator
+# that was already running is used as it is.
+SETTLE_LOAD=1.5
+SETTLE_MAX_S=180
+if [ "$BOOTED_HERE" = 1 ]; then
+  echo "Waiting for $ANDROID_AVD_NAME to settle (load below $SETTLE_LOAD, at most $SETTLE_MAX_S s)..."
+  settle_start=$(date +%s)
+  load=""
+  while (( $(date +%s) - settle_start < SETTLE_MAX_S )); do
+    anim="$("$ADB" -s "$SERIAL" shell getprop init.svc.bootanim 2>/dev/null | tr -d '\r')"
+    focus="$(grep -m1 mCurrentFocus <<< "$("$ADB" -s "$SERIAL" shell dumpsys window 2>/dev/null)" || true)"
+    load="$("$ADB" -s "$SERIAL" shell cat /proc/loadavg 2>/dev/null | cut -d' ' -f1)"
+    if [ "$anim" = "stopped" ] && grep -qi launcher <<< "$focus" \
+      && awk -v l="$load" -v t="$SETTLE_LOAD" 'BEGIN { exit !(l != "" && l < t) }'; then
+      break
+    fi
+    sleep 5
+  done
+  echo "Settled in $(( $(date +%s) - settle_start )) s (load $load)."
 fi
 
 # The package id comes from app.json, so changing it there does not break this script.
