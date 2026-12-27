@@ -12,9 +12,8 @@ const [roll1, roll2, roll3] = data.rolls;
 test.describe('Roll corrections', () => {
   let roll: RollScreen;
 
-  test.beforeEach(async ({ app, device, screen }) => {
-    await app.clearData();
-    await device.launchApp(app.bundleId);
+  test.beforeEach(async ({ launchClean, screen }) => {
+    await launchClean();
     roll = await new SessionsScreen(screen).startPresetSession(fixSession.name, fixSession.preset);
   });
 

@@ -13,9 +13,8 @@ const september = findSample(samples, 'BoneTracker September');
 const october = findSample(samples, 'BoneTracker October');
 
 test.describe('Sessions management', () => {
-  test.beforeEach(async ({ app, device }) => {
-    await app.clearData();
-    await device.launchApp(app.bundleId);
+  test.beforeEach(async ({ launchClean }) => {
+    await launchClean();
   });
 
   test.describe('with the sample sessions', () => {

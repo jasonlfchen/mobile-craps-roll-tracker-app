@@ -6,9 +6,8 @@ import sessionData from './data/session.json';
 const { formSession } = sessionData;
 
 test.describe('New session form', () => {
-  test.beforeEach(async ({ app, device }) => {
-    await app.clearData();
-    await device.launchApp(app.bundleId);
+  test.beforeEach(async ({ launchClean }) => {
+    await launchClean();
   });
 
   test(

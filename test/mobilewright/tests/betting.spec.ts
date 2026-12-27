@@ -18,9 +18,8 @@ test.describe('Betting', () => {
   // simulator, and longer on a CI runner, past CI's 90-second default.
   test.describe.configure({ timeout: 180_000 });
 
-  test.beforeEach(async ({ app, device }) => {
-    await app.clearData();
-    await device.launchApp(app.bundleId);
+  test.beforeEach(async ({ launchClean }) => {
+    await launchClean();
   });
 
   test(

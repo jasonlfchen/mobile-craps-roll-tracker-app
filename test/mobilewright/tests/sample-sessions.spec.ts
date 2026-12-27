@@ -5,9 +5,8 @@ import sampleData from './data/bonetracker-sessions.json';
 const { seedAlert, sessions: samples } = sampleData;
 
 test.describe('Dev seed: BoneTracker sample sessions', () => {
-  test.beforeEach(async ({ app, device }) => {
-    await app.clearData();
-    await device.launchApp(app.bundleId);
+  test.beforeEach(async ({ launchClean }) => {
+    await launchClean();
   });
 
   for (const sample of samples) {

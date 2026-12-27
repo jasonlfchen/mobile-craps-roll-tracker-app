@@ -6,9 +6,8 @@ import rollData from './data/rolls.json';
 const { session, presetSession } = data;
 
 test.describe('Basic user flow', () => {
-  test.beforeEach(async ({ app, device }) => {
-    await app.clearData();
-    await device.launchApp(app.bundleId);
+  test.beforeEach(async ({ launchClean }) => {
+    await launchClean();
   });
 
   test(

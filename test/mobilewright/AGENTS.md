@@ -55,6 +55,7 @@ npx mobilewright test --grep-invert @critical
 ## Conventions
 
 - Import test from `src/fixtures/base.ts`, never from `@mobilewright/test` directly
+- Start each test from a clean app with the `launchClean` fixture (`test.beforeEach(async ({ launchClean }) => { await launchClean(); })`): it clears the app's data, launches it and waits up to 60 s for the first screen, and records the launch time in the report. Don't call `app.clearData()` and `device.launchApp()` directly in a spec.
 - Use `test.describe` per feature area
 - One logical assertion group per test
 - Use `test.step` for readability when a flow has more than 3 actions

@@ -18,7 +18,11 @@ function restoreIosAppFolders(bundleId: string): void {
   for (const folder of IOS_APP_FOLDERS) mkdirSync(join(data, folder), { recursive: true });
 }
 
-export const test = base.extend<{ preflight: void }>({
+// How long a freshly launched debug app may take to draw its first screen. Each launch loads the whole JS
+// bundle from Metro, and on a busy emulator that took up to 19 s, close to the 20 s CI action timeout.
+const FIRST_SCREEN_MS = 60_000;
+
+export const test = base.extend<{ preflight: void; launchClean: () => Promise<void> }>({
   // On iOS, app.clearData() also puts back the folders the app needs to start (see above).
   app: async ({ app }, use) => {
     if (isIos) {
@@ -53,6 +57,30 @@ export const test = base.extend<{ preflight: void }>({
     },
     { auto: true },
   ],
+  // Clears the app's data, launches it and waits for its first screen (the tab bar's Sessions label), so a
+  // slow launch fails here with a clear message instead of as a missing element in the test's first step.
+  // The time to first screen is added to the report as a "launch" annotation.
+  launchClean: async ({ app, device, screen }, use, testInfo) => {
+    await use(async () => {
+      await app.clearData();
+      const start = Date.now();
+      await device.launchApp(app.bundleId);
+      try {
+        await screen
+          .getByLabel('Sessions', { exact: true })
+          .last()
+          .waitFor({ state: 'visible', timeout: FIRST_SCREEN_MS });
+      } catch {
+        throw new Error(
+          `The app did not draw its first screen within ${FIRST_SCREEN_MS / 1000} s of launch (black screen).`,
+        );
+      }
+      testInfo.annotations.push({
+        type: 'launch',
+        description: `${((Date.now() - start) / 1000).toFixed(1)} s to first screen`,
+      });
+    });
+  },
 });
 
 export { expect };

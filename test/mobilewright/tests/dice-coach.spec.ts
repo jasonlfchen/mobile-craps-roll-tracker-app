@@ -13,9 +13,8 @@ const { seedAlert, julyCoach } = sampleData;
 const july = findSample(sampleData.sessions, 'BoneTracker July');
 
 test.describe('Dice Coach', () => {
-  test.beforeEach(async ({ app, device }) => {
-    await app.clearData();
-    await device.launchApp(app.bundleId);
+  test.beforeEach(async ({ launchClean }) => {
+    await launchClean();
   });
 
   test(
