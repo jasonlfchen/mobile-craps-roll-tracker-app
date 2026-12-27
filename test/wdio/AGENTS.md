@@ -17,7 +17,7 @@ rules) still applies; this file only adds rules for this folder.
 ## Commands
 
 ```bash
-npm install                 # WebdriverIO, Appium 3 and its drivers (this folder only)
+npm install                 # WebdriverIO, Appium 4 and its drivers (this folder only)
 npm run test:android        # fresh boot + clear app data, stop Mobilewright's agent, all specs on ANDROID_AVD_NAME, shut it down (both start Metro if needed)
 npm run test:ios            # boot + clear app data, then all specs on IOS_SIMULATOR_NAME (WDIO_PLATFORM=ios)
 npm run test:ios:ci-sim     # test:ios on the CI-like simulator in IOS_CI_SIMULATOR_NAME

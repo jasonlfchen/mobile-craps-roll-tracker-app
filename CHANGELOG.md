@@ -13,6 +13,8 @@ release may include breaking changes (such as a data migration that can't be und
   the version, and refuse a version that isn't x.y.z (CodeQL regex-injection alerts).
 - react-native-svg's css-select is overridden to 7.0.0, which brings domutils 4.1.2 and css-what 8.1.0 and
   fixes their high and moderate advisories. The domutils audit allowlist entries are removed.
+- The wdio comparison suite moves to Appium 4 (UiAutomator2 10.12, XCUITest 13.15), which brings every
+  axios copy in its dev dependencies to 1.22.0 or newer and fixes the axios advisory.
 
 ## [0.1.0] - 2026-12-26
 

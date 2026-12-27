@@ -38,7 +38,7 @@ A mobile and web app for logging dice rolls and reviewing the results. You set u
 - React Compiler and typed routes enabled
 - TypeScript, ESLint (`expo lint`) and Jest (`jest-expo`)
 - Mobilewright (Playwright-based) UI tests on an Android emulator and an iOS simulator, in `test/mobilewright/`
-- WebdriverIO 10 and Appium 3 (UiAutomator2, XCUITest) comparison UI tests, in `test/wdio/`
+- WebdriverIO 10 and Appium 4 (UiAutomator2, XCUITest) comparison UI tests, in `test/wdio/`
 
 ## Getting started
 
@@ -185,7 +185,7 @@ Before you run them:
 To run them, from `test/wdio/`:
 
 ```bash
-npm install                                                         # install WebdriverIO, Appium 3 and its drivers
+npm install                                                         # install WebdriverIO, Appium 4 and its drivers
 npm run test:android                                                # boot the emulator fresh if needed, clear the app's data, run every spec, shut it down
 npm run test:ios                                                    # the same on the iOS simulator
 npm run test:android -- --spec test/specs/basic-user-flow.e2e.ts    # run one spec file

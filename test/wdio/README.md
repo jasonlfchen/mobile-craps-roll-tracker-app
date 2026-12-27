@@ -1,7 +1,7 @@
 # UI tests (WebdriverIO + Appium)
 
 A comparison suite for [`../mobilewright`](../mobilewright/README.md): some of the same numbered
-scenarios, written with [WebdriverIO 10](https://webdriver.io) and Appium 3, on the same Android
+scenarios, written with [WebdriverIO 10](https://webdriver.io) and Appium 4, on the same Android
 emulator and iOS simulator. Mobilewright is the main UI suite; this one is not run in CI. Rules for
 agents are in [AGENTS.md](AGENTS.md).
 
@@ -12,8 +12,8 @@ agents are in [AGENTS.md](AGENTS.md).
    - `IOS_SIMULATOR_NAME`: the UDID of the iOS simulator to test on.
    - `IOS_MANUAL_NAME` (optional): the UDID of a simulator you test on by hand. The config refuses to
      run if it equals `IOS_SIMULATOR_NAME`.
-2. Install the packages here: `npm install`. Appium and its drivers (UiAutomator2 8.x, XCUITest 12.x,
-   the Appium 3 majors) come from `package.json`.
+2. Install the packages here: `npm install`. Appium and its drivers (UiAutomator2 10.x, XCUITest 13.x,
+   the Appium 4 majors) come from `package.json`. Appium 4 needs Node 22.22+, 24.15+ or 26+.
 3. Install the app on the device, from the repo root:
    `npx expo run:android -d "$ANDROID_AVD_NAME"` or
    `npx expo run:ios --no-bundler --device "$IOS_SIMULATOR_NAME"`. You don't need to start Metro:
