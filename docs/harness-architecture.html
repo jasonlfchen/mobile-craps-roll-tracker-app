@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autonomous maintenance harness</title>
+<meta name="claude:search" content="An architecture document for an autonomous maintenance harness around a mobile app repository: an orchestrator agent schedules security, review, flake, upgrade, refactor and eval loops, while CI gates and people approve the risky steps. It shows the system diagram, a weekly schedule, the security and cross-model review loops, a promotion ladder, risk tiers and a revision history, set like an engineering datasheet. Also known as an agentic CI pipeline, a DevSecOps automation plan or an AI maintenance bot design.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d12,#e8ecf8);--soft:light-dark(#4a5268,#a3acc4);
+--zone:light-dark(#eef2ff,#121a33);--line:light-dark(#c9d3f2,#26325a);
+--cobalt:#1240e0;--strip:light-dark(#1240e0,#0f2c9c);--on:#ffffff;
+--gate:light-dark(#c2185b,#ff6fa8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:700}
+h2{font-size:clamp(24px,3vw,32px);font-weight:600;margin-bottom:8px}
+h3{font-size:18px;font-weight:600}
+p{margin:0 0 12px;max-width:70ch}
+code{font-size:.92em;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin-inline:auto}
+.zone{background:var(--zone)}
+header.band{background:var(--strip);color:var(--on);padding-block:clamp(24px,3vw,40px)}
+header p{color:var(--on);opacity:.92;font-size:17px;margin-top:12px}
+.ver{font-size:14px;opacity:.85;margin-top:10px}
+nav.scroll{display:flex;gap:18px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);font-size:14px}
+nav a{color:var(--ink);text-decoration:none;white-space:nowrap;padding-block:6px}
+nav a:hover,nav a:focus-visible{color:var(--cobalt);text-decoration:underline}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;background:var(--bg);z-index:2}}
+figure{margin:0}
+figcaption{color:var(--soft);font-size:14px;margin-top:10px;max-width:80ch}
+.fig{overflow-x:auto}
+svg{display:block;width:100%;height:auto;color:var(--ink);font-family:Inter,system-ui,sans-serif}
+#arch{min-width:760px}
+.lead{color:var(--soft);font-size:17px}
+.gate{color:var(--gate);font-weight:600}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:16px}
+.day{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;min-height:150px}
+.day b{font-family:"Space Grotesk",sans-serif;display:block;margin-bottom:8px}
+.job{display:block;font-size:13px;line-height:1.35;padding:6px 8px;margin-bottom:6px;border-radius:4px;background:var(--zone)}
+.job.k{background:var(--cobalt);color:#fff}
+.always{margin-top:12px;font-size:15px;color:var(--soft)}
+@media(max-width:760px){.week{grid-template-columns:repeat(2,minmax(0,1fr))}.day{min-height:0}}
+ol.flow{list-style:none;padding:0;margin:16px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;counter-reset:s}
+ol.flow li{border:1px solid var(--line);border-radius:6px;padding:12px;background:var(--bg);counter-increment:s}
+ol.flow li h3{font-size:16px;margin-bottom:6px}
+ol.flow li h3::before{content:counter(s) " · ";color:var(--cobalt)}
+ol.flow li p,ol.flow li ul{font-size:14px;margin:0;color:var(--soft)}
+ol.flow li ul{padding-left:18px}
+ol.flow li.g{border-color:var(--gate)}
+.ladder{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin-top:16px}
+.rung{border-top:4px solid var(--cobalt);padding:12px 10px 0 0}
+.rung.g{border-top-color:var(--gate)}
+.rung h3{font-size:16px}.rung p{font-size:14px;color:var(--soft);margin:6px 0 0}
+.rung .who{font-size:13px;margin-top:8px;font-weight:600}
+@media(max-width:760px){.ladder{grid-template-columns:minmax(0,1fr)}.rung{border-top:0;border-left:4px solid var(--cobalt);padding:8px 0 8px 12px;margin-bottom:6px}.rung.g{border-left-color:var(--gate)}}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:16px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-family:"Space Grotesk",sans-serif;font-weight:600;border-bottom:2px solid var(--ink)}
+td ul{margin:0;padding-left:18px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:16px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:16px}
+.card h3{margin-bottom:8px}
+.card dl{margin:0;font-size:14px;display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:4px 10px}
+.card dt{font-weight:600}.card dd{margin:0;color:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px 40px}
+ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
+.note{font-size:14px;color:var(--soft)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+  <div class="in">
+    <h1>Agents propose, gates promote, people approve the risky step</h1>
+    <p>A harness that keeps the craps roll tracker secure, tested and tidy on a schedule. Hermes Agent runs
+      the loops. Claude writes the fixes, and GPT-6.3 Astra reviews them. GitHub CI and branch protection decide
+      what is promoted. Low-risk, dev-only changes merge themselves; everything else waits for you.</p>
+    <div class="ver">Version 0.1.1 · 27 Dec 2026 · draft, theoretical design</div>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#system">System</a><a href="#week">Week</a><a href="#security">Security loop</a>
+  <a href="#review">Review loop</a><a href="#promotion">Promotion</a><a href="#tiers">Risk tiers</a>
+  <a href="#loops">Other loops</a><a href="#housekeeping">Housekeeping</a><a href="#hermes">Hermes</a>
+  <a href="#guardrails">Guardrails</a><a href="#history">Revision history</a>
+</nav>
+
+<section class="band" id="system">
+  <div class="in">
+    <figure class="fig">
+      <svg id="arch" viewBox="0 0 1200 600" role="img" aria-label="Hermes Agent on its own machine sends tasks to the builder model, which hands its diff to a separate reviewer model, then pushes a branch to GitHub. Hermes reads alert and CI state from GitHub, wakes the Mac over the network and runs UI tests there by SSH, and asks you in the Mac's terminal. You merge tier 1 changes and push tags.">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+          <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--gate)"/></marker>
+        </defs>
+        <g font-size="13">
+          <!-- Hermes machine -->
+          <rect x="30" y="60" width="300" height="420" rx="8" fill="var(--zone)" stroke="var(--line)"/>
+          <text x="50" y="90" font-size="16" font-weight="600" fill="currentColor">Hermes machine</text>
+          <text x="50" y="108" fill="var(--soft)">Hermes Agent, self-hosted</text>
+          <g fill="var(--bg)" stroke="var(--line)">
+            <rect x="50" y="122" width="260" height="44" rx="4"/><rect x="50" y="176" width="260" height="44" rx="4"/>
+            <rect x="50" y="230" width="260" height="44" rx="4"/><rect x="50" y="284" width="260" height="44" rx="4"/>
+            <rect x="50" y="338" width="260" height="44" rx="4"/><rect x="50" y="392" width="260" height="70" rx="4"/>
+          </g>
+          <g fill="currentColor">
+            <text x="64" y="149">Scheduler: weekly and nightly jobs</text>
+            <text x="64" y="203">Work queue and memory</text>
+            <text x="64" y="257">Policy engine: risk tiers</text>
+            <text x="64" y="311">Skills, reviewed by you before use</text>
+            <text x="64" y="365">Cost ledger: monthly cap not set</text>
+            <text x="64" y="419">Subagents for cloud loops</text>
+            <text x="64" y="439" fill="var(--soft)">Device lock: one UI suite at a time</text>
+          </g>
+
+          <!-- Models -->
+          <rect x="450" y="60" width="300" height="200" rx="8" fill="var(--zone)" stroke="var(--line)"/>
+          <text x="470" y="90" font-size="16" font-weight="600" fill="currentColor">Models</text>
+          <rect x="470" y="104" width="260" height="50" rx="4" fill="var(--cobalt)"/>
+          <text x="484" y="125" fill="#fff" font-weight="600">Builder: Claude</text>
+          <text x="484" y="143" fill="#fff">Anthropic endpoint, writes fixes</text>
+          <rect x="470" y="192" width="260" height="50" rx="4" fill="var(--bg)" stroke="currentColor"/>
+          <text x="484" y="213" fill="currentColor" font-weight="600">Reviewer: GPT-6.3 Astra</text>
+          <text x="484" y="231" fill="var(--soft)">OpenAI endpoint, own session</text>
+          <line x1="540" y1="154" x2="540" y2="190" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
+          <text x="548" y="177" fill="currentColor" font-size="12">diff only</text>
+          <line x1="660" y1="192" x2="660" y2="156" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
+          <text x="668" y="177" fill="currentColor" font-size="12">findings</text>
+
+          <!-- GitHub -->
+          <rect x="870" y="60" width="300" height="420" rx="8" fill="var(--zone)" stroke="var(--line)"/>
+          <text x="890" y="90" font-size="16" font-weight="600" fill="currentColor">GitHub cloud</text>
+          <text x="890" y="108" fill="var(--soft)">Where the gates are enforced</text>
+          <g fill="var(--bg)" stroke="var(--line)">
+            <rect x="890" y="122" width="260" height="44" rx="4"/><rect x="890" y="176" width="260" height="44" rx="4"/>
+            <rect x="890" y="230" width="260" height="44" rx="4"/><rect x="890" y="284" width="260" height="44" rx="4"/>
+          </g>
+          <rect x="890" y="338" width="260" height="44" rx="4" fill="var(--bg)" stroke="var(--gate)"/>
+          <rect x="890" y="392" width="260" height="70" rx="4" fill="var(--bg)" stroke="var(--gate)"/>
+          <g fill="currentColor">
+            <text x="904" y="149">Dependabot · CodeQL · audit gate</text>
+            <text x="904" y="203">Branch per fix, pull request</text>
+            <text x="904" y="257">checks · ui-tests · codeql workflows</text>
+            <text x="904" y="311">Required checks, branch protection</text>
+            <text x="904" y="365" class="gate" fill="var(--gate)">Merge: auto for tier 0 only</text>
+            <text x="904" y="419" fill="var(--gate)" font-weight="600">Tags and releases</text>
+            <text x="904" y="439" fill="var(--soft)">Pushed by you, never by an agent</text>
+          </g>
+
+          <!-- Mac -->
+          <rect x="450" y="320" width="300" height="250" rx="8" fill="var(--zone)" stroke="var(--line)"/>
+          <text x="470" y="350" font-size="16" font-weight="600" fill="currentColor">This Mac</text>
+          <text x="470" y="368" fill="var(--soft)">Woken by Hermes for UI runs</text>
+          <g fill="var(--bg)" stroke="var(--line)">
+            <rect x="470" y="380" width="260" height="38" rx="4"/><rect x="470" y="426" width="260" height="38" rx="4"/>
+            <rect x="470" y="472" width="260" height="38" rx="4"/>
+          </g>
+          <rect x="470" y="518" width="260" height="38" rx="4" fill="var(--bg)" stroke="var(--gate)"/>
+          <g fill="currentColor">
+            <text x="484" y="404">Power, lid and load check</text>
+            <text x="484" y="450">Android emulator · iOS simulator</text>
+            <text x="484" y="496">Mobilewright, Metro on its own port</text>
+            <text x="484" y="542" fill="var(--gate)" font-weight="600">Terminal: you, notified and asked</text>
+          </g>
+
+          <!-- Arrows -->
+          <line x1="330" y1="129" x2="468" y2="129" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
+          <text x="342" y="120" fill="currentColor" font-size="12">task and context</text>
+
+          <path d="M730 129 C800 129 820 198 888 198" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
+          <text x="772" y="222" fill="currentColor" font-size="12">pushes branch,</text>
+          <text x="772" y="237" fill="currentColor" font-size="12">opens PR</text>
+
+          <path d="M1020 60 V30 H180 V58" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
+          <text x="420" y="22" fill="currentColor" font-size="12">reads alerts, CI results and PR state (GitHub MCP)</text>
+
+          <line x1="330" y1="430" x2="468" y2="430" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
+          <text x="342" y="405" fill="currentColor" font-size="12">Wake-on-LAN,</text>
+          <text x="342" y="421" fill="currentColor" font-size="12">SSH jobs</text>
+
+          <path d="M750 445 C810 445 820 252 888 252" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+          <text x="770" y="340" fill="currentColor" font-size="12">UI results</text>
+          <text x="770" y="355" fill="currentColor" font-size="12">to the PR</text>
+
+          <path d="M180 480 V537 H468" fill="none" stroke="var(--gate)" stroke-width="1.8" marker-end="url(#ag)"/>
+          <text x="196" y="528" fill="var(--gate)" font-size="12" font-weight="600">asks you: tier 1, stuck reviews</text>
+
+          <path d="M730 537 H1020 V464" fill="none" stroke="var(--gate)" stroke-width="1.8" marker-end="url(#ag)"/>
+          <text x="790" y="528" fill="var(--gate)" font-size="12" font-weight="600">you merge tier 1, push tags</text>
+        </g>
+      </svg>
+    </figure>
+    <figcaption>Four places, two models, one person. The pink path is every step where a person decides: the
+      harness can only ask. Gates live in GitHub, outside Hermes, so a learned skill can't remove them. On a
+      narrow screen, scroll the diagram sideways.</figcaption>
+  </div>
+</section>
+
+<section class="band zone" id="week">
+  <div class="in">
+    <h2>The week: security twice, everything else once</h2>
+    <p class="lead">Times are in the Mac's local time zone. Hermes wakes the Mac only on the dark blue jobs,
+      which need an emulator or simulator.</p>
+    <div class="week" id="weekGrid"></div>
+    <p class="always">After every merge: check that the alerts it targeted closed. On every PR: the eval dry
+      run. Nightly, later: the live eval, which stays off until a monthly cap is set.</p>
+  </div>
+</section>
+
+<section class="band" id="security">
+  <div class="in">
+    <h2>The security loop asks the questions a person asked by hand</h2>
+    <p class="lead">Mon and Thu at 06:00. Each step below is a Hermes skill. The triage questions are the
+      ones this repo's alerts actually turned on: what is reachable, who pulls it in, and whether a fixed
+      version exists.</p>
+    <ol class="flow" id="secFlow"></ol>
+  </div>
+</section>
+
+<section class="band zone" id="review">
+  <div class="in">
+    <h2>A second vendor reviews every diff before it's pushed</h2>
+    <figure class="fig">
+      <svg viewBox="0 0 1000 250" role="img" aria-label="The builder sends its diff to the reviewer, which returns findings, for at most three rounds. A clean review goes on to CI. A review that is still disputed after three rounds goes to you.">
+        <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+        <marker id="bg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--gate)"/></marker></defs>
+        <g font-size="14">
+          <rect x="20" y="50" width="210" height="80" rx="6" fill="var(--cobalt)"/>
+          <text x="40" y="84" fill="#fff" font-weight="600">Builder: Claude</text>
+          <text x="40" y="106" fill="#fff" font-size="13">diff, test output, rules met</text>
+          <rect x="420" y="50" width="250" height="80" rx="6" fill="var(--bg)" stroke="currentColor"/>
+          <text x="440" y="84" fill="currentColor" font-weight="600">Reviewer: GPT-6.3 Astra</text>
+          <text x="440" y="106" fill="var(--soft)" font-size="13">structured findings, JSON</text>
+          <rect x="790" y="50" width="190" height="80" rx="6" fill="var(--zone)" stroke="var(--line)"/>
+          <text x="808" y="84" fill="currentColor" font-weight="600">Push and CI</text>
+          <text x="808" y="106" fill="var(--soft)" font-size="13">then the risk tier</text>
+          <rect x="420" y="185" width="250" height="50" rx="6" fill="var(--bg)" stroke="var(--gate)"/>
+          <text x="440" y="215" fill="var(--gate)" font-weight="600">You decide</text>
+
+          <path d="M230 75 H418" stroke="currentColor" stroke-width="1.5" marker-end="url(#b)"/>
+          <text x="242" y="66" fill="currentColor" font-size="13">diff and rules</text>
+          <path d="M420 110 H232" stroke="currentColor" stroke-width="1.5" marker-end="url(#b)"/>
+          <text x="242" y="128" fill="currentColor" font-size="13">findings, 3 rounds max</text>
+          <path d="M670 90 H788" stroke="currentColor" stroke-width="1.5" marker-end="url(#b)"/>
+          <text x="682" y="80" fill="currentColor" font-size="13">no findings</text>
+          <path d="M545 130 V183" stroke="var(--gate)" stroke-width="1.8" marker-end="url(#bg)"/>
+          <text x="555" y="162" fill="var(--gate)" font-size="13">still disputed after 3</text>
+        </g>
+      </svg>
+    </figure>
+    <figcaption>The reviewer sees the output, never the builder's reasoning, so it can't be argued into agreeing
+      by the same chain of thought. The builder may fix a finding or reply with evidence (a test, a doc link);
+      only the reviewer can close its own finding.</figcaption>
+    <div class="two" style="margin-top:20px">
+      <div>
+        <h3>What the reviewer gets</h3>
+        <ul class="tight">
+          <li>The diff and the files it touches, in full.</li>
+          <li>The repo's AGENTS.md rules, such as never hard-code craps totals and never weaken a test.</li>
+          <li>The Definition of done output: tsc, lint, Prettier, Jest.</li>
+          <li>The audit before and after, when the change is a dependency fix.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>What it returns</h3>
+        <ul class="tight">
+          <li>Findings, each with file, line, severity and a failure scenario.</li>
+          <li>A verdict: clean, fix needed, or needs a person.</li>
+          <li>For the refactor audit, a readability verdict that can veto a shorter but harder diff.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="promotion">
+  <div class="in">
+    <h2>Changes climb a ladder, like builds in CI</h2>
+    <p class="lead">A change only moves up when its gate passes. Pink rungs are where a person can be required.</p>
+    <div class="ladder" id="ladder"></div>
+  </div>
+</section>
+
+<section class="band zone" id="tiers">
+  <div class="in">
+    <h2>Only dev-only, fully proven changes merge on their own</h2>
+    <table class="stack">
+      <thead><tr><th>Tier</th><th>Who merges</th><th>What falls in it</th><th>Conditions</th></tr></thead>
+      <tbody>
+        <tr><td><b>0</b></td><td>Auto-merge</td>
+          <td><ul><li>Dev-only dependency or override changes in test packages or the root dev tools</li><li>Refactors of test-tooling helpers</li></ul></td>
+          <td><ul><li>CI green, reviewer clean</li><li>No app source changed</li><li>Project fingerprint unchanged</li><li>Audit shows nothing new</li></ul></td></tr>
+        <tr><td><b>1</b></td><td class="gate">You merge</td>
+          <td><ul><li>App source, production dependencies, native config</li><li>Workflows</li><li>Expo SDK upgrades</li><li>New or changed Hermes skills</li></ul></td>
+          <td><ul><li>Everything tier 0 needs</li><li>Mobilewright on Android and iOS when UI code changed</li></ul></td></tr>
+        <tr><td><b>2</b></td><td class="gate">Never an agent</td>
+          <td><ul><li>Tags and releases</li><li>Alert dismissals and audit allowlist entries</li><li>Raising the live-eval budget</li><li>Wiping devices</li></ul></td>
+          <td><ul><li>The harness may draft and explain, then ask in the terminal</li></ul></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band" id="loops">
+  <div class="in">
+    <h2>Five more loops, each with its own trigger and gate</h2>
+    <div class="cards" id="loopCards"></div>
+  </div>
+</section>
+
+<section class="band zone" id="housekeeping">
+  <div class="in">
+    <h2>Housekeeping keeps the loops honest</h2>
+    <div class="two">
+      <div>
+        <h3>Weekly digest, Sunday 18:00, in the terminal</h3>
+        <ul class="tight">
+          <li>Average and slowest run times: Jest, Mobilewright per platform, CI jobs, Gradle and iOS builds, each with the change from last week.</li>
+          <li>App launch-time trend, from Android's own first-frame log.</li>
+          <li>Passed, flaky and quarantined test counts.</li>
+          <li>Alerts opened, fixed and still blocked, with the reason each is blocked.</li>
+          <li>Features and fixes worked on, from merged commits, grouped as in the CHANGELOG.</li>
+          <li>Lines saved by the refactor audit.</li>
+          <li>What is waiting on you.</li>
+          <li>Spend per loop, against the cap once one is set.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>The other housekeeping jobs</h3>
+        <ul class="tight">
+          <li><b>Alert check after merge:</b> poll Dependabot and CodeQL and flag any alert the change meant to close that is still open.</li>
+          <li><b>Branch and worktree cleanup</b> before the digest: remove merged or abandoned ones the harness made; list yours, never delete them.</li>
+          <li><b>Trend store:</b> suite duration and launch time from every run, so the digest has history.</li>
+          <li><b>Upstream watcher:</b> new Expo SDK releases, and fixes that unblock parked alerts, such as cheerio supporting domutils 4.</li>
+          <li><b>Cost ledger:</b> model and CI spend per loop.</li>
+        </ul>
+        <p class="note" style="margin-top:12px">Left out for now: judge-rubric calibration, and the SBOM and license check.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="hermes">
+  <div class="in">
+    <h2>What Hermes Agent does in this design</h2>
+    <p class="lead">Hermes Agent is Nous Research's free, MIT-licensed agent harness. Each of its features has one job here, and one limit.</p>
+    <table class="stack">
+      <thead><tr><th>Hermes feature</th><th>Its job here</th><th>Its limit</th></tr></thead>
+      <tbody id="hermesRows"></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band zone" id="guardrails">
+  <div class="in">
+    <h2>Guardrails come from things that went wrong in this repo</h2>
+    <div class="cards" id="guards"></div>
+  </div>
+</section>
+
+<section class="band" id="history">
+  <div class="in">
+    <h2>Revision history</h2>
+    <p class="lead">0.x while it's a draft. Minor (0.2): a new loop, a changed decision or a new tier rule.
+      Patch (0.1.1): wording and layout. 1.0 is your call, when the design is agreed. Each publish carries the
+      same label in the artifact's version history.</p>
+    <table class="stack">
+      <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
+      <tbody>
+        <tr><td><b>0.1.1</b></td><td>27 Dec 2026</td><td>Saved in the repo as <code>docs/harness-architecture.html</code>, which is now the source for every change.</td></tr>
+        <tr><td><b>0.1</b></td><td>27 Dec 2026</td><td><ul>
+          <li>First draft.</li>
+          <li>Hybrid placement: cloud for scans, CI and agent runs; the Mac for UI tests; Hermes Agent on a second machine.</li>
+          <li>Skills that Hermes writes are reviewed by a person before use.</li>
+          <li>Builder Claude, reviewer GPT-6.3 Astra.</li>
+          <li>Auto-merge for low-risk (tier 0) changes only.</li>
+          <li>Loops: security, review, flake triage, upgrades, eval, refactor audit; housekeeping: digest, alert check, cleanup, trends, upstream watcher, cost ledger.</li>
+          <li>Left out: judge calibration, SBOM and license check.</li>
+          <li>Notifications to the Mac's terminal; Hermes wakes the Mac.</li>
+          <li>Monthly spend cap still to be decided.</li>
+        </ul></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script>
+{
+  const week = [
+    ['Mon', [['Security loop, 06:00'], ['Flake triage, 02:00', 1]]],
+    ['Tue', [['Flake triage, 02:00', 1]]],
+    ['Wed', [['Refactor audit, 06:00'], ['Flake triage, 02:00', 1]]],
+    ['Thu', [['Security loop, 06:00'], ['Flake triage, 02:00', 1]]],
+    ['Fri', [['Flake triage, 02:00', 1]]],
+    ['Sat', [['Dependency upgrades, 06:00', 1], ['Flake triage, 02:00', 1]]],
+    ['Sun', [['Branch and worktree cleanup, 17:00'], ['Weekly digest, 18:00'], ['Flake triage, 02:00', 1]]],
+  ];
+  document.getElementById('weekGrid').innerHTML = week.map(([d, jobs]) =>
+    `<div class="day"><b>${d}</b>${jobs.map(([t, k]) => `<span class="job${k ? ' k' : ''}">${t}</span>`).join('')}</div>`).join('');
+
+  const sec = [
+    ['Collect', '<ul><li>Dependabot alerts and CodeQL results through the GitHub MCP</li><li><code>npm audit</code> for each lockfile: root, test/wdio, test/mobilewright</li></ul>'],
+    ['Dedupe', '<p>One work item per package and manifest. Several advisories on one package become one fix.</p>'],
+    ['Triage', '<ul><li>Production, or dev only? In the app bundle?</li><li>Who pulls it in, and is the code reachable? (jsdom was never loaded)</li><li>Is a fixed version out? A backport, an override or a major upgrade?</li><li>Blocked upstream? Park it with the reason, for the watcher.</li></ul>'],
+    ['Rank', '<p>Severity × reachability × exposure, divided by effort. Production and reachable first.</p>'],
+    ['Fix', '<p>One branch per fix: override, upgrade or code change. Never an allowlist entry or a dismissal.</p>'],
+    ['Prove', '<ul><li>Definition of done</li><li>Audit before and after, so new advisories are told apart from ones the change caused</li><li>Project fingerprint unchanged</li><li>A targeted check of the touched library, such as the cheerio selectors or a jsdom parse</li></ul>'],
+    ['Review', '<p>GPT-6.3 Astra reviews the diff and the proof. At most 3 rounds.</p>'],
+    ['CI', '<p>checks, codeql and, when UI code changed, ui-tests.</p>'],
+    ['Tier', '<p>Tier 0 merges itself. Tier 1 asks you in the terminal.</p>', 1],
+    ['Verify', '<p>After merge, poll the alerts and flag any that should have closed and didn\'t.</p>'],
+  ];
+  document.getElementById('secFlow').innerHTML = sec.map(([h, b, g]) =>
+    `<li${g ? ' class="g"' : ''}><h3>${h}</h3>${b}</li>`).join('');
+
+  const ladder = [
+    ['Proposed', 'A work item in the Hermes queue, ranked.', 'Hermes'],
+    ['Built', 'A branch with the change and its proof.', 'Builder'],
+    ['Reviewed', 'No open findings from the reviewer.', 'Reviewer'],
+    ['Verified', 'Definition of done, CI, UI runs when needed.', 'GitHub, the Mac'],
+    ['Merged', 'Tier 0 by itself; tier 1 by you.', 'Policy, or you', 1],
+    ['Released', 'Changelog moved, tag pushed, release created.', 'You only', 1],
+  ];
+  document.getElementById('ladder').innerHTML = ladder.map(([h, p, w, g]) =>
+    `<div class="rung${g ? ' g' : ''}"><h3>${h}</h3><p>${p}</p><div class="who${g ? ' gate' : ''}">${w}</div></div>`).join('');
+
+  const loops = [
+    ['Flake triage', 'Nightly, 02:00, after the nightly UI run',
+      'Rerun each failure on a fresh boot. Sort flake from bug by its seed and error signature.',
+      'Same failure twice is a bug; once is a flake.', 'An issue and a quarantine entry, or a fix branch.'],
+    ['Dependency upgrades', 'Saturday, 06:00',
+      '<code>npx expo install --fix</code>, then npm updates within range.',
+      'Full Definition of done and UI runs on both platforms. Tier 1 if the Expo SDK changes.', 'One PR per upgrade group.'],
+    ['Eval dry run', 'Every PR',
+      'Recap and strategy-ideas evals with no API calls, checking the wiring.',
+      'Required check on PRs that touch prompts or payloads.', 'Pass or fail on the PR.'],
+    ['Live eval (later)', 'Nightly, once a cap is set',
+      'The live recap eval within a hard spend cap; stops at the budget.',
+      'Off until you set the monthly cap. Raising it is tier 2.', 'Scores and cost in the digest.'],
+    ['Refactor audit', 'Wednesday, 06:00',
+      'Find duplication, dead code, long functions and needless indirection in src/ and the test page objects. Propose small refactors, one branch each.',
+      'Tests untouched: a diff that changes *.test.ts(x), *.spec.ts or test data is rejected. Fewer lines, still readable. The unchanged Jest suite, lint, tsc and Prettier pass; Mobilewright on both platforms when UI code changed. The reviewer can veto on readability. Tier 1 for app source, tier 0 for test tooling.',
+      'Lines saved, in the digest.'],
+  ];
+  document.getElementById('loopCards').innerHTML = loops.map(([h, t, s, g, o]) =>
+    `<div class="card"><h3>${h}</h3><dl><dt>Trigger</dt><dd>${t}</dd><dt>Steps</dt><dd>${s}</dd><dt>Gate</dt><dd>${g}</dd><dt>Output</dt><dd>${o}</dd></dl></div>`).join('');
+
+  const hermes = [
+    ['Agent loop: plan, call a tool, check, repeat', 'Runs the steps of each loop.', 'Stops at any gate it can\'t pass and asks.'],
+    ['Swappable models', 'Claude through the Anthropic endpoint builds; GPT-6.3 Astra through the OpenAI endpoint reviews, in its own session.', 'The reviewer never gets the builder\'s reasoning.'],
+    ['Memory across sessions', 'The work queue, past triage verdicts such as "domutils blocked on cheerio", and run-time history for the digest.', 'Memory informs; it never stands in for a fresh check.'],
+    ['Skills it writes and refines', 'Each loop\'s procedure: security triage, the review hand-off, flake triage.', 'A new or changed skill is tier 1, so it can\'t learn its way around a gate.'],
+    ['60+ tools and MCP servers', 'GitHub (alerts, PRs, runs), mobile-mcp for the devices, the shell.', 'Only the test devices; never the manual simulator.'],
+    ['Subagents in parallel', 'Cloud-only loops run side by side.', 'UI runs take the device lock: one suite at a time.'],
+    ['Runs in many places', 'SSH runs jobs on the Mac; Docker or the cloud runs the rest.', 'Stops only the processes it started.'],
+  ];
+  document.getElementById('hermesRows').innerHTML = hermes.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+
+  const guards = [
+    ['Check the Mac before a UI run', 'A closed lid slept the Mac mid-run and failed 10 of 36 tests; a busy CPU tripled launch times. Check power, lid and host load first.'],
+    ['One UI suite at a time', 'Android and iOS, or Mobilewright and wdio, never together, and nothing heavy alongside.'],
+    ['Never restart someone else\'s Metro', 'Start its own on another port, and stop only that one.'],
+    ['Re-resolve lockfiles with npm', 'A stale nested copy is fixed by npm re-resolving it, never by editing the lockfile to hide an alert.'],
+    ['Pre-existing or caused?', 'Compare before and after: the parse5 and semver advisories and the jsdom window error predated the changes that found them.'],
+    ['Verify, then claim', 'An alert counts as fixed only when GitHub shows it closed after the merge.'],
+  ];
+  document.getElementById('guards').innerHTML = guards.map(([h, p]) => `<div class="card"><h3>${h}</h3><p class="note" style="margin:0">${p}</p></div>`).join('');
+}
+</script>
+</body>
+</html>
