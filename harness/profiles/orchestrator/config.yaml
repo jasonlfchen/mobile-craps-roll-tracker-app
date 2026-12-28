@@ -23,3 +23,8 @@ delegation:
           description: Fixes one work item on one branch and returns proof.
         - name: craps-reviewer
           description: Reviews a diff and its check output. Never send it the builder's reasoning.
+
+# The harness's GitHub login (harness/README.md, "GitHub login"). Without this, scripts run by execute_code
+# don't get it.
+terminal:
+  env_passthrough: [GH_CONFIG_DIR, GIT_CONFIG_GLOBAL]

@@ -8,3 +8,8 @@ agent:
 
 skills:
   write_approval: true
+
+# The harness's GitHub login (harness/README.md, "GitHub login"). Without this, scripts run by execute_code
+# don't get it.
+terminal:
+  env_passthrough: [GH_CONFIG_DIR, GIT_CONFIG_GLOBAL]

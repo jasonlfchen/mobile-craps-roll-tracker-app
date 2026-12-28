@@ -1,5 +1,5 @@
 name: craps-orchestrator
-version: 0.1.1
+version: 0.1.2
 description: 'Triages and ranks maintenance work, hands it off, checks the evidence. One per repo.'
 hermes_requires: '>=1.1.1'
 author: Jason Chen

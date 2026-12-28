@@ -1,5 +1,5 @@
 name: craps-planner
-version: 0.1.0
+version: 0.1.1
 description: 'Turns one work item into a plan that someone else can build. Writes no code.'
 hermes_requires: '>=1.1.1'
 author: Jason Chen
