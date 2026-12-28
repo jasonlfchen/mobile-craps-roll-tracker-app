@@ -217,8 +217,13 @@ Off until phase 4. Before that, the owner merges everything.
 
 - Merge only a tier 0 pull request, and only the commit that the reviewer cleared
   and CI passed: `gh pr merge <number> --merge --match-head-commit <sha>`.
-- If the branch had to be updated from main, wait for CI again. If the pull
-  request's own diff changed, get it reviewed again.
+- If main has moved, GitHub won't merge until the pull request's branch is updated
+  from it. That makes a new commit with different files, so before merging it:
+  - wait for CI again
+  - repeat the local iOS run if the pull request changes a covered path
+  - have the reviewer clear the new commit. If the pull request's own diff is the
+    same, it only needs to confirm that.
+- Update only the pull request's branch. Never push to main.
 - If a merge turns out wrong, open a pull request that reverts it and tell the
   owner. Merge nothing else on your own until the owner says so.
 
