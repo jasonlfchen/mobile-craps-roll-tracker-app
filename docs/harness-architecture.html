@@ -87,8 +87,8 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <h1>Agents propose, gates promote, people approve the risky step</h1>
     <p>A harness that keeps the craps roll tracker secure, tested and tidy on a schedule. Hermes Agent runs
       the loops on two machines: an always-on primary that schedules, and this Mac as a worker for the devices. Claude writes the fixes, and GPT-6.3 Astra reviews them. GitHub CI and branch protection decide
-      what is promoted. From phase 4, low-risk changes merge themselves; everything else waits for you.</p>
-    <div class="ver">Version 0.4.1 · 28 Dec 2026 · draft, theoretical design</div>
+      what is promoted. From phase 4, tier 0 changes merge themselves; everything else waits for you.</p>
+    <div class="ver">Version 0.5 · 28 Dec 2026 · draft, theoretical design</div>
   </div>
 </header>
 
@@ -349,7 +349,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
 
 <section class="band zone" id="tiers">
   <div class="in">
-    <h2>Only low-risk, fully proven changes merge on their own</h2>
+    <h2>Only fully proven tier 0 changes merge on their own</h2>
     <p class="lead">The tier alone decides who merges. The version level (patch, minor, major) only decides how the
       version number moves, and a minor or a major is always tier 1. The full list is in
       <code>harness/AGENTS.md</code>, under "What merges how".</p>
@@ -369,6 +369,10 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     </table>
     <p class="note" style="margin-top:12px">Tags sit outside the tiers: the orchestrator pushes one only after your OK for that exact
       version. The push also publishes the GitHub Release, so the OK covers both.</p>
+    <p class="note" style="margin-top:12px">Three kinds of tier 1 change are candidates for a low-risk tier: added unit test
+      cases, UI test plans, and lockfile-only security updates that leave the app identical. A public issue records how each
+      merged change turned out. Only you can move a kind up; one bad outcome moves it back down. The rules are in
+      <code>harness/AGENTS.md</code>, under "Candidates for low risk".</p>
   </div>
 </section>
 
@@ -475,6 +479,11 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <table class="stack">
       <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
       <tbody>
+        <tr><td><b>0.5</b></td><td>28 Dec 2026</td><td><ul>
+          <li>The outcome of every merged pull request is recorded in one public issue.</li>
+          <li>Three kinds of tier 1 change become candidates for a low-risk tier. The tiers and who merges don't change yet.</li>
+          <li>Merging a low-risk kind automatically would need its own phase after phase 4.</li>
+        </ul></td></tr>
         <tr><td><b>0.4.1</b></td><td>28 Dec 2026</td><td>The phase shown moves to phase 3, also build. The design is unchanged.</td></tr>
         <tr><td><b>0.4</b></td><td>28 Dec 2026</td><td><ul>
           <li>Every pull request states a version level. The tier still decides who merges, and a minor or a major is always tier 1.</li>
