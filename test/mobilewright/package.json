@@ -13,6 +13,7 @@
     "test": "mobilewright test",
     "test:android": "bash ../scripts/run-android.sh mobilewright test",
     "test:ios": "bash ../scripts/boot-simulator.sh && MOBILEWRIGHT_PLATFORM=ios mobilewright test",
+    "test:ios:record": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ../../scripts/ios-run.ts",
     "test:ios:ci-sim": "IOS_SIMULATOR_NAME=\"${IOS_CI_SIMULATOR_NAME:?Set IOS_CI_SIMULATOR_NAME to the UDID of the CI-like simulator (see README)}\" npm run test:ios --",
     "postinstall": "patch-package"
   }

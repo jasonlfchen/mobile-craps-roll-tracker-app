@@ -162,6 +162,7 @@ To run them, from `test/mobilewright/`:
 npm ci                                              # install the test dependencies
 npm run test:android                                # boot the emulator fresh if needed, run every spec, shut it down
 npm run test:ios                                    # boot the simulator if needed, clear the app's data, run every spec
+npm run test:ios:record                             # run every spec on a clean commit and record the pass for the pull request
 npm run test:ios:ci-sim                             # the same on the CI-like simulator in IOS_CI_SIMULATOR_NAME
 npm test                                            # run every spec on an emulator that is already online
 npx mobilewright test tests/stats.spec.ts           # run one spec file

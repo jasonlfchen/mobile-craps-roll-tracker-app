@@ -90,6 +90,7 @@ All commands run from `test/mobilewright/`.
 | `npm run test:android` | Boots `ANDROID_AVD_NAME` fresh (no snapshot) in a clean state if it isn't running, waits for it to settle, launches the app once so Metro has the bundle ready (`../scripts/warm-up-app.sh`, when Metro is up), runs every spec, then shuts the emulator down so the next run starts on a restarted one (`../scripts/run-android.sh`). This is the normal way to run the tests. |
 | `npm run test:android -- --grep @smoke` | The same, for tests tagged `@smoke`. Arguments after `--` go to `mobilewright test`. |
 | `npm run test:ios` | Boots `IOS_SIMULATOR_NAME` if it isn't running and clears the app's data (`../scripts/boot-simulator.sh`), then runs every spec on it. |
+| `npm run test:ios:record` | Runs the whole `test:ios` suite on the checked-out commit, records a pass in the git directory (never committed) and prints a summary for the pull request. Takes no arguments. It needs a clean working tree and Metro on 8081 serving this checkout, and records nothing unless every test passed: a failed, flaky or skipped test, or one marked `test.fail()`, is not a pass. |
 | `npm run test:ios:ci-sim` | Same as `test:ios`, on the CI-like simulator in `IOS_CI_SIMULATOR_NAME` (iPhone 17 on CI's iOS). Pass a spec or `--grep` after `--`, e.g. `npm run test:ios:ci-sim -- tests/betting.spec.ts`. |
 | `npm test` | Runs every spec on an emulator that is already online. It doesn't start one or clear the app's data. |
 | `npx mobilewright test tests/basic-user-flow.spec.ts` | A single spec file. |
