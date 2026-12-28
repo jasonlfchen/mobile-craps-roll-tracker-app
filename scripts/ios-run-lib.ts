@@ -1,6 +1,7 @@
-// Pure helpers for scripts/ios-run.ts: they judge a run of the iOS UI suite and describe its record. No
-// I/O, so they are unit-tested in scripts/ios-run-lib.test.ts. Plain, erasable TypeScript only: Node runs
-// this file directly (type stripping), with no build step.
+// Pure helpers for scripts/ios-run.ts, which records a pass of the iOS UI suite, and for
+// scripts/ios-pre-push.ts, which checks for one. No I/O, so they are unit-tested in
+// scripts/ios-run-lib.test.ts. Plain, erasable TypeScript only: Node runs this file directly (type
+// stripping), with no build step.
 import { join } from 'node:path';
 
 /** How many tests ended each way, under the names the JSON report uses. */
@@ -175,4 +176,88 @@ export function formatSummary({ commit, tree, finishedAt, counts, simulator }: R
     `- Simulator: ${simulator.model}, iOS ${simulator.ios}`,
     '- Not confirmed by the command: that `node_modules` and the installed dev build match this commit.',
   ].join('\n');
+}
+
+/**
+ * The `push` paths of .github/workflows/ui-tests.yml: a change to one needs a local iOS run. A Jest test
+ * fails if the two lists differ, or if a pattern has a form that `isCovered` doesn't know.
+ */
+export const COVERED_PATHS = [
+  'src/app/**',
+  'src/screens/**',
+  'src/components/**',
+  'test/mobilewright/**',
+  'app.json',
+  'package-lock.json',
+  '.github/workflows/ui-tests.yml',
+];
+
+/** Whether a repo path matches the list. A pattern is a whole folder ("folder/**") or one exact file. */
+export function isCovered(path: string): boolean {
+  return COVERED_PATHS.some((pattern) =>
+    pattern.endsWith('/**') ? path.startsWith(pattern.slice(0, -2)) : path === pattern,
+  );
+}
+
+/** One line git gives a pre-push hook: push `localSha` to `remoteRef`. */
+export interface PushedRef {
+  localSha: string;
+  remoteRef: string;
+}
+
+/**
+ * Parses the lines git gives a pre-push hook: "<local ref> <local sha> <remote ref> <remote sha>". The
+ * local ref is what the user typed, so it can hold spaces. Only an ASCII space separates the fields: a ref
+ * name can hold other Unicode whitespace. Throws on anything else, so that a line the hook can't read
+ * never passes unchecked.
+ */
+export function parsePushLines(input: string): PushedRef[] {
+  return input
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => {
+      const match = /^.+ ([0-9a-f]{40,64}) ([^ ]+) [0-9a-f]{40,64}$/s.exec(line);
+      if (!match) throw new Error(`can't read this line from git: ${line}`);
+      return { localSha: match[1], remoteRef: match[2] };
+    });
+}
+
+export interface PushFacts {
+  /** Every path that differs from the merge base with origin/main. */
+  changedPaths: string[];
+  /** Whether the pushed commit's tree has a recorded pass. */
+  hasRecord: boolean;
+}
+
+export interface PushVerdict {
+  action: 'ignore' | 'allow' | 'warn' | 'block';
+  reason: string;
+}
+
+/**
+ * Decides one pushed ref. `lookUp` reads the facts for a commit and throws when git can't tell. That
+ * blocks too: otherwise a broken setup would look like a pass.
+ */
+export function judgePush({ localSha, remoteRef }: PushedRef, lookUp: (sha: string) => PushFacts): PushVerdict {
+  if (/^0+$/.test(localSha)) return { action: 'ignore', reason: 'deletion' };
+  if (!remoteRef.startsWith('refs/heads/')) return { action: 'ignore', reason: 'not a branch' };
+
+  const stop = remoteRef.startsWith('refs/heads/wip/') ? 'warn' : 'block';
+  let facts: PushFacts;
+  try {
+    facts = lookUp(localSha);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    return { action: stop, reason: `can't compare it with origin/main (${detail}). Try: git fetch origin main` };
+  }
+  const covered = facts.changedPaths.filter(isCovered);
+  if (covered.length === 0) return { action: 'allow', reason: 'no change that needs an iOS run' };
+  if (facts.hasRecord) return { action: 'allow', reason: 'these files have a recorded iOS run' };
+  const more = covered.length > 1 ? ` and ${covered.length - 1} more` : '';
+  return {
+    action: stop,
+    reason:
+      `it changes ${covered[0]}${more}, and these files have no recorded iOS run. ` +
+      'From test/mobilewright/, run: npm run test:ios:record',
+  };
 }

@@ -1,4 +1,18 @@
-import { describeSimulator, formatSummary, judgeRun, metroProblem, recordPath } from './ios-run-lib';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import {
+  COVERED_PATHS,
+  describeSimulator,
+  formatSummary,
+  isCovered,
+  judgePush,
+  judgeRun,
+  metroProblem,
+  parsePushLines,
+  recordPath,
+  type PushFacts,
+} from './ios-run-lib';
 
 const PASS = { expected: 36, unexpected: 0, flaky: 0, skipped: 0 };
 
@@ -205,9 +219,11 @@ describe('describeSimulator', () => {
   });
 });
 
-test('the npm script turns type stripping on, which Node 22.12 to 22.17 need', () => {
+test('the npm script and the hook turn type stripping on, which Node 22.12 to 22.17 need', () => {
   const { scripts } = jest.requireActual('../test/mobilewright/package.json');
   expect(scripts['test:ios:record']).toMatch(/^node --experimental-strip-types /);
+  const hook = readFileSync(join(__dirname, '../.githooks/pre-push'), 'utf8');
+  expect(hook).toMatch(/^exec node --experimental-strip-types /m);
 });
 
 describe('the record', () => {
@@ -231,5 +247,143 @@ describe('the record', () => {
       '- Simulator: iPhone 17 Pro, iOS 26.5',
       '- Not confirmed by the command: that `node_modules` and the installed dev build match this commit.',
     ]);
+  });
+});
+
+describe('the covered paths', () => {
+  test('are exactly the push paths of the UI workflow, in a form isCovered knows', () => {
+    const workflow = readFileSync(join(__dirname, '../.github/workflows/ui-tests.yml'), 'utf8');
+    // Compared as text, from "push:" to the next top-level key. Anything unexpected in between, such as a
+    // comment, a blank line, other quotes or a flow list, fails here instead of hiding a path.
+    const pushBlocks = workflow.split('\n  push:\n').slice(1);
+    expect(pushBlocks.map((block) => block.split('\npermissions:\n')[0])).toEqual([
+      ['    branches: [main]', '    paths:', ...COVERED_PATHS.map((path) => `      - '${path}'`), ''].join('\n'),
+    ]);
+    for (const pattern of COVERED_PATHS) expect(pattern.replace(/\/\*\*$/, '')).not.toMatch(/[*?![\]{}+]/);
+  });
+
+  test('a folder covers everything below it, but not a folder whose name only starts the same', () => {
+    expect(isCovered('src/screens/x')).toBe(true);
+    expect(isCovered('src/screens/betting/chart.tsx')).toBe(true);
+    expect(isCovered('test/mobilewright/package-lock.json')).toBe(true);
+    expect(isCovered('src/screens-old/x')).toBe(false);
+    expect(isCovered('old/src/screens/x')).toBe(false);
+  });
+
+  test('a file covers only itself', () => {
+    expect(isCovered('package-lock.json')).toBe(true);
+    expect(isCovered('app.json')).toBe(true);
+    expect(isCovered('test/wdio/package-lock.json')).toBe(false);
+    expect(isCovered('app.json.bak')).toBe(false);
+  });
+});
+
+const SHA = 'a'.repeat(40);
+const OLD = 'b'.repeat(40);
+const ZERO = '0'.repeat(40);
+
+describe('parsePushLines', () => {
+  test('reads a new branch, an existing branch, a deletion, a tag and HEAD~1, in order', () => {
+    const input = [
+      `refs/heads/new ${SHA} refs/heads/new ${ZERO}`,
+      `refs/heads/old ${SHA} refs/heads/old ${OLD}`,
+      `(delete) ${ZERO} refs/heads/gone ${OLD}`,
+      `refs/tags/v1 ${SHA} refs/tags/v1 ${ZERO}`,
+      `HEAD~1 ${OLD} refs/heads/other ${ZERO}`,
+      '',
+    ].join('\n');
+    expect(parsePushLines(input)).toEqual([
+      { localSha: SHA, remoteRef: 'refs/heads/new' },
+      { localSha: SHA, remoteRef: 'refs/heads/old' },
+      { localSha: ZERO, remoteRef: 'refs/heads/gone' },
+      { localSha: SHA, remoteRef: 'refs/tags/v1' },
+      { localSha: OLD, remoteRef: 'refs/heads/other' },
+    ]);
+  });
+
+  test('a local ref typed with spaces is read whole', () => {
+    expect(parsePushLines(`HEAD^{/fix bug} ${SHA} refs/heads/x ${ZERO}\n`)).toEqual([
+      { localSha: SHA, remoteRef: 'refs/heads/x' },
+    ]);
+  });
+
+  test('a ref name with Unicode whitespace, which git allows, is read whole', () => {
+    for (const space of ['\u00a0', '\u2003', '\u2028', '\u3000', '\ufeff']) {
+      const remoteRef = `refs/heads/docs${space}changes`;
+      expect(parsePushLines(`${remoteRef} ${SHA} ${remoteRef} ${ZERO}\n`)).toEqual([{ localSha: SHA, remoteRef }]);
+    }
+  });
+
+  test('empty input means nothing to push', () => {
+    expect(parsePushLines('')).toEqual([]);
+  });
+
+  test('a line it cannot read is an error, not a pass', () => {
+    expect(() => parsePushLines('refs/heads/x abc refs/heads/x def\n')).toThrow("can't read");
+  });
+});
+
+describe('judgePush', () => {
+  const branch = { localSha: SHA, remoteRef: 'refs/heads/fix' };
+  const wip = { localSha: SHA, remoteRef: 'refs/heads/wip/fix' };
+  const facts = (changedPaths: string[], hasRecord: boolean) => (): PushFacts => ({ changedPaths, hasRecord });
+  const broken = (): PushFacts => {
+    throw new Error('no merge base');
+  };
+
+  test('a deletion, a tag or another non-branch ref is ignored without asking git', () => {
+    for (const ref of [
+      { localSha: ZERO, remoteRef: 'refs/heads/fix' },
+      { localSha: SHA, remoteRef: 'refs/tags/v1' },
+      { localSha: SHA, remoteRef: 'refs/notes/commits' },
+    ]) {
+      const lookUp = jest.fn(broken);
+      expect(judgePush(ref, lookUp).action).toBe('ignore');
+      expect(lookUp).not.toHaveBeenCalled();
+    }
+  });
+
+  test('a branch with no covered change is allowed without a record', () => {
+    expect(judgePush(branch, facts(['README.md', 'src/domain/x.ts'], false)).action).toBe('allow');
+    expect(judgePush(branch, facts([], false)).action).toBe('allow');
+  });
+
+  test('a covered change with a record is allowed', () => {
+    expect(judgePush(branch, facts(['src/screens/x.tsx'], true)).action).toBe('allow');
+  });
+
+  test('a covered change with no record is blocked, and names the file and the command', () => {
+    const verdict = judgePush(branch, facts(['README.md', 'src/screens/x.tsx', 'app.json'], false));
+    expect(verdict.action).toBe('block');
+    expect(verdict.reason).toContain('src/screens/x.tsx and 1 more');
+    expect(verdict.reason).toContain('npm run test:ios:record');
+  });
+
+  test('a push that git cannot compare with origin/main is blocked, and suggests a fetch', () => {
+    const verdict = judgePush(branch, broken);
+    expect(verdict.action).toBe('block');
+    expect(verdict.reason).toContain('no merge base');
+    expect(verdict.reason).toContain('git fetch origin main');
+  });
+
+  test('main is judged like any other branch', () => {
+    expect(judgePush({ ...branch, remoteRef: 'refs/heads/main' }, facts(['app.json'], false)).action).toBe('block');
+  });
+
+  test('a wip/ branch is only warned, in both cases that would block', () => {
+    expect(judgePush(wip, facts(['app.json'], false)).action).toBe('warn');
+    expect(judgePush(wip, broken).action).toBe('warn');
+  });
+
+  test('only a remote name under wip/ counts as wip', () => {
+    for (const remoteRef of ['refs/heads/wip', 'refs/heads/wip-fix', 'refs/heads/fix/wip/x']) {
+      expect(judgePush({ ...branch, remoteRef }, broken).action).toBe('block');
+    }
+  });
+
+  test('the pushed commit is the one looked up', () => {
+    const lookUp = jest.fn(facts([], false));
+    judgePush({ ...branch, localSha: OLD }, lookUp);
+    expect(lookUp).toHaveBeenCalledWith(OLD);
   });
 });

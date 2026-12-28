@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stops a push that needs a local iOS UI run and has no recorded pass; on wip/ branches it only warns.
+# The rule is in AGENTS.md, "Changes to main". The check is in scripts/ios-pre-push.ts, where Jest can
+# test its rules. It makes no network calls and never starts the suite.
+# This hook is active after: git config core.hooksPath .githooks
+if ! command -v node >/dev/null 2>&1; then
+  echo "pre-push: node is not on the PATH, so the push cannot be checked for a local iOS run." >&2
+  exit 1
+fi
+exec node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$(dirname "$0")/../scripts/ios-pre-push.ts"

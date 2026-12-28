@@ -91,6 +91,7 @@ Report a failure with its output; never weaken or skip a test to get it green.
 - **If a test fails,** report it and find the cause; don't re-run until it goes green, and never add retries. Only exception: if the only failure is the first-spec flake in #11, run the whole suite once more and report both runs.
 - **Put in the PR** the summary the command prints. No personal paths, device IDs or raw logs.
 - **Agents need the user's OK for each run.** An agent that can't ask, and wasn't given the OK, stops and reports. Without a passing run, the PR waits. GitHub can't check this, so whoever merges must.
+- **The pre-push hook** stops a push that needs a run and has none; on `wip/` branches it only warns. Agents never use `--no-verify`, turn hooks off, write a record by hand, or use `wip/` to avoid the run.
 
 ## Commits
 

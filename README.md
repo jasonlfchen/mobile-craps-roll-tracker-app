@@ -47,7 +47,7 @@ npm install
 npm start          # or: npm run web / npm run ios / npm run android
 ```
 
-Once per clone, set up the pre-commit secret check. It blocks a commit that stages a key, using gitleaks and the rules in `.gitleaks.toml`:
+Once per clone, turn on the git hooks. The pre-commit hook blocks a commit that has unformatted files or stages a key, using gitleaks and the rules in `.gitleaks.toml`. The pre-push hook blocks a push that needs a local iOS UI run and has no recorded pass; on `wip/` branches it only warns (see "Changes to main" in [AGENTS.md](AGENTS.md)):
 
 ```bash
 brew install gitleaks
