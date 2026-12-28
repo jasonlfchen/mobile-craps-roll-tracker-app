@@ -1,0 +1,11 @@
+model:
+  provider: anthropic
+  default: claude-opus-5-6
+
+agent:
+  # No desktop control, no scheduled jobs and no hand-offs of its own. It keeps the file and terminal tools
+  # to read the code, so "never edits" is a rule in SOUL.md, not something these settings enforce.
+  disabled_toolsets: [computer_use, browser, code_execution, cronjob, delegation, image_gen, tts]
+
+skills:
+  write_approval: true

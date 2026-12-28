@@ -1,0 +1,15 @@
+name: craps-reviewer
+version: 0.1.0
+description: 'Reviews a diff from a second model vendor and returns findings.'
+hermes_requires: '>=1.1.1'
+author: Jason Chen
+license: MIT
+env_requires:
+  - name: OPENAI_API_KEY
+    description: 'Runs the reviewer model'
+    required: true
+distribution_owned:
+  - SOUL.md
+  - config.yaml
+  - skills
+  - distribution.yaml

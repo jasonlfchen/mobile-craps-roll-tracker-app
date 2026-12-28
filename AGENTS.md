@@ -85,6 +85,19 @@ Report a failure with its output; never weaken or skip a test to get it green.
 
 `main` only takes changes through a pull request, for everyone, with `checks` and CodeQL passing. The rules are in `.github/rulesets/main.json`; GitHub doesn't read that file, so a change to it must also be applied to the repo's ruleset. Never change the ruleset, or work around it, without the user's OK.
 
+## Commits
+
+Small commits, so each one can be added, reviewed or reverted on its own. This holds for every agent, the Hermes harness included.
+
+- **One logical change per commit.** A commit does one thing and can be reverted or cherry-picked alone without breaking the build. Each commit passes the Definition of done on its own.
+- **Split by concern:** keep a refactor apart from a behaviour change, a dependency bump and its lockfile apart from the code that uses it, and formatting-only or generated changes apart from hand-written ones.
+- **Keep with the change:** its tests, and its `CHANGELOG.md` line.
+- **No large files unless needed:** no generated output, binaries, recordings, data dumps or unrelated lockfile churn. When a large file has to go in, give it its own commit and say why in the message.
+- **Size:** aim for a diff a reviewer can read in one sitting. If one commit goes over about 400 changed lines (lockfiles not counted), say in the message why it can't be split.
+- **Messages** explain why, not only what.
+- **Planned work:** one commit per plan step.
+- Pull requests are merged with a merge commit, not squashed, so the small commits survive on `main`.
+
 ## Versioning and releases
 
 - One version for the app: `app.json` `expo.version`, with `package.json` `version` kept equal. The test packages keep their own versions. The Sessions screen shows it in its footer.

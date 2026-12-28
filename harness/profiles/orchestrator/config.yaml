@@ -1,0 +1,25 @@
+model:
+  provider: anthropic
+  default: claude-opus-5-6
+
+agent:
+  # No desktop control on any node (docs/harness-architecture.html, Guardrails).
+  disabled_toolsets: [computer_use, browser, image_gen, tts]
+
+# A new or changed skill waits for the owner.
+skills:
+  write_approval: true
+
+# Hand-offs run as the planner, builder or reviewer profile. Needs the advanced-delegation plugin; without it a
+# hand-off fails with an error instead of running on this profile.
+delegation:
+  backend: profile_routes
+  backends:
+    profile_routes:
+      profiles:
+        - name: craps-planner
+          description: Turns one work item into a plan. Writes no code.
+        - name: craps-builder
+          description: Fixes one work item on one branch and returns proof.
+        - name: craps-reviewer
+          description: Reviews a diff and its check output. Never send it the builder's reasoning.
