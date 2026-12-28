@@ -21,6 +21,8 @@ release may include breaking changes (such as a data migration that can't be und
   moderate advisories. The domutils advisories stay open until cheerio supports domutils 4.
 - jsdom in the test tools (jest-expo's unused jsdom environment) is overridden to 31.3.0 and @types/jsdom to
   30.0.0, bringing parse5 8.1.1 and fixing its high advisory.
+- node-forge in Expo's command-line tools moves to 1.5.0, fixing one moderate and two low advisories. The
+  project fingerprint is unchanged.
 
 ## [0.1.0] - 2026-12-26
 
