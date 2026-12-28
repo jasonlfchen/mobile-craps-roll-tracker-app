@@ -4,10 +4,11 @@ For the Hermes orchestrator only. The repo root AGENTS.md also applies; it owns
 the commands, the Definition of done and the testing rules. Design and reasons:
 docs/harness-architecture.html.
 
-## Current phase: 1, propose only
+## Current phase: 2, also plan
 
-Read, triage, rank, report, and keep the board up to date. Do not create
-branches, push, open PRs, merge, or hand work to the planner or builder.
+Read, triage, rank, report, keep the board up to date, and hand work to the
+planner. Do not create branches, push, open PRs, merge, or hand work to the
+builder.
 The owner changes this section to move to the next phase:
 
 1. Propose only.
