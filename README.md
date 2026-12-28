@@ -13,7 +13,7 @@ A mobile and web app for logging dice rolls and reviewing the results. You set u
 - **End-to-end UI tests (Mobilewright)**: drive the real app through its main flows on an Android emulator and an iOS simulator. See [UI tests (Mobilewright)](#ui-tests-mobilewright).
 - **UI comparison suite (WebdriverIO + Appium)**: some of the same scenarios written with WebdriverIO, to compare the two frameworks, on the same Android emulator and iOS simulator. Run by hand, not in CI. See [UI tests (WebdriverIO)](#ui-tests-webdriverio).
 - **Security scanning**: CodeQL checks the app's TypeScript and the CI workflows on every push, pull request and weekly. A dependency audit in CI fails on high or critical npm advisories in the app's production dependencies (exceptions, with reasons, in `scripts/audit-allowlist.json`). Dependabot raises security alerts and weekly update PRs, and a gitleaks pre-commit hook blocks committed secrets.
-- **CI**: every push and pull request runs type checking, lint, the format check and the Jest suite. The UI tests run nightly and on UI changes to main, on Android and then on iOS.
+- **CI**: every push and pull request runs type checking, lint, the format check and the Jest suite. The UI tests run nightly on Android and then on iOS, and on UI changes to main on Android only. Those changes need a local iOS run before they merge.
 
 `npm test` runs the unit, property and statistical tests in about 10 seconds.
 
@@ -146,7 +146,7 @@ The engine is `src/domain/bets/bankroll.ts` (built on `simulate.ts`). The setup 
 
 ## UI tests (Mobilewright)
 
-End-to-end tests drive the real app on an Android emulator or an iOS simulator with [Mobilewright](https://mobilewright.dev/docs/). They live in `test/mobilewright/`, which is a separate package with its own `package.json` and `node_modules`. CI runs them on Android, then on iOS.
+End-to-end tests drive the real app on an Android emulator or an iOS simulator with [Mobilewright](https://mobilewright.dev/docs/). They live in `test/mobilewright/`, which is a separate package with its own `package.json` and `node_modules`. CI runs them on Android, then on iOS (nightly and on demand), and on Android only for UI changes to main.
 
 Before you run them:
 
