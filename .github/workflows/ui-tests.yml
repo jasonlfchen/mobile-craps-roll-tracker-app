@@ -23,8 +23,9 @@ on:
 permissions:
   contents: read
 
+# The nightly has its own group, so a push to main can't cancel it.
 concurrency:
-  group: ui-tests-${{ github.ref }}
+  group: ui-tests-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
   cancel-in-progress: true
 
 jobs:
