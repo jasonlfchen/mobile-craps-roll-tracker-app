@@ -82,6 +82,9 @@ do not see this file. Every hand-off states:
 - the rules that apply, including the root AGENTS.md Commits section, and to read
   the root AGENTS.md first
 - what is out of scope
+- the level, and the risk tier with its group from "What merges how", each with its
+  reason, and the tier 0 checks that apply. The builder puts both at the top of the
+  pull request: `Level: patch. <reason>`, then `Tier: 0, group 2. <reason>`
 - the evidence to return: commands run and their output
 - for a change to a `push` path in `.github/workflows/ui-tests.yml`: whether the
   owner has OK'd the local iOS run. Subagents can't ask, so get the answer before
@@ -99,17 +102,100 @@ give it to the reviewer. A later file change needs a new review and a new run.
 
 ## Risk tiers
 
-Use the highest tier any part of the change touches.
+The tier alone decides who merges. The level (root AGENTS.md, "Versioning and
+releases") decides how the version number moves. They meet in one place: a minor, a
+major and a release pull request are always tier 1.
 
-- **Tier 0, may auto-merge:** dev-only dependencies or overrides, and test-tooling
-  helpers. Needs CI green, reviewer clean, no app source changed, project
-  fingerprint unchanged, nothing new in the audit.
+Use the highest tier any part of the change touches. "What merges how" below has the
+full list. Anything not on it is tier 1.
+
+- **Tier 0, may auto-merge from phase 4:** only groups 1 and 2 of that list. Needs
+  level patch, CI green, reviewer clean, no app code changed, project fingerprint
+  unchanged, nothing new in the audit.
   A change to a covered path, `test/mobilewright` included, can't auto-merge
   without the recorded local iOS run.
 - **Tier 1, the owner merges:** app source, production dependencies, native
   config, workflows, Expo SDK upgrades, Hermes skills, anything in harness/.
 - **Tier 2, never an agent:** tags, releases, alert dismissals, audit allowlist
   entries, the live-eval budget, wiping devices.
+
+### What merges how
+
+A pull request with parts in different groups takes the strictest one: 3, then 2,
+then 1. Until phase 4, the owner merges every group.
+
+**1. Merges automatically**
+
+- wdio packages: `devDependencies`, `overrides` and the lockfile in `test/wdio/`.
+- wdio test code: `test/wdio/test/`, specs and data included, and
+  `test/wdio/scripts/`.
+- Shared scripts in `test/scripts/`.
+- New unit tests, except the ones in groups 2 and 3.
+- Unit test helpers in `src/testUtils/`.
+- `README.md`, `test/wdio/README.md`, and a change's own line under Unreleased in
+  `CHANGELOG.md`.
+
+**2. Merges automatically after the recorded local iOS run, with the owner's OK for
+that run**
+
+- Root dev tools, such as ESLint, Prettier, Jest and TypeScript: `devDependencies`
+  and dev-only `overrides` in the root `package.json`, and its lockfile.
+- Mobilewright packages: the same parts of `test/mobilewright/`.
+- Mobilewright page objects and helpers: `src/pageobjects/`, `src/utils/` and
+  `src/platform.ts` in `test/mobilewright/`.
+- New unit tests in `src/screens/` or `src/components/`.
+
+**3. The owner merges**
+
+- App code, production dependencies, native config, and Expo SDK updates, jest-expo
+  and eslint-config-expo included. Also a Dependabot app-group pull request with any
+  production package in it.
+- Every minor, major and release pull request.
+- Workflows, GitHub Actions version updates included, git hooks, and `scripts/`.
+- Lint, type check and test settings: `wdio.conf.ts`, `mobilewright.config.ts`, every
+  `tsconfig.json`, and all other parts of a `package.json`, such as `scripts`.
+- Rules and sources: every AGENTS.md and SOUL.md, `harness/`, skills,
+  `docs/harness-architecture.html`, `docs/craps-payouts.md`, `docs/bet-minimums.md`,
+  and the docs in `test/mobilewright/` and `test/eval/`.
+- Changes to existing tests, mocks, fixtures, snapshots or expected values, removal
+  included. The wdio test code in group 1 is the one exception.
+- In `test/mobilewright/`: `tests/`, `specs/`, `src/fixtures/`, `src/assertions/`,
+  `patches/` and `scripts/`.
+- New test files in `src/app/`: Expo Router makes every file there a screen.
+- Anything not listed.
+
+### Tier 0 checks
+
+- **App code** is every file under `src/` except tests, whose names end in `.test.ts`
+  or `.test.tsx`, and `src/testUtils/`. Mocks and fixtures count as app code.
+- **A new unit test** is a new file with such a name, in `src/` or `test/eval/lib/`. A
+  case added to an existing file is a change to it. The new file has no `jest.mock`,
+  snapshot, or skipped test.
+- **App code never imports tests or their helpers.** This may list only
+  `src/domain/coach/edge/__fixtures__/sessions.ts`, which only tests import:
+  `git grep -lE "testUtils|\.test['\"]" -- src ':!src/testUtils' ':!*.test.ts' ':!*.test.tsx'`
+- **Dev-only** means that every entry the change adds, updates or removes in the root
+  `package-lock.json` is marked `dev` or `devOptional`. Otherwise it is group 3.
+- **wdio code or packages:** CI never checks them, so the builder shows
+  `npm ci --prefix test/wdio` and `npm run typecheck --prefix test/wdio` passing.
+- **Shell scripts:** no check runs them before the merge, so the builder shows
+  `shellcheck -x -P SCRIPTDIR test/scripts/*.sh test/wdio/scripts/*.sh` passing. A
+  change to which device or process a script picks, or to what it clears or stops, is
+  group 3.
+- **Shared helpers and wdio specs:** the reviewer checks that every test using the
+  changed code still fails when the thing it tests is broken, with no check, wait or
+  error removed, loosened or hidden.
+
+### Merging without the owner
+
+Off until phase 4. Before that, the owner merges everything.
+
+- Merge only a tier 0 pull request, and only the commit that the reviewer cleared
+  and CI passed: `gh pr merge <number> --merge --match-head-commit <sha>`.
+- If the branch had to be updated from main, wait for CI again. If the pull
+  request's own diff changed, get it reviewed again.
+- If a merge turns out wrong, open a pull request that reverts it and tell the
+  owner. Merge nothing else on your own until the owner says so.
 
 ## Devices
 
