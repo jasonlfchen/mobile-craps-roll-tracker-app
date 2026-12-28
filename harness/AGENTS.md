@@ -193,8 +193,10 @@ then 1. Until phase 4, the owner merges every group.
 - **App code never imports tests or their helpers.** This may list only
   `src/domain/coach/edge/__fixtures__/sessions.ts`, which only tests import:
   `git grep -lE "testUtils|\.test['\"]" -- src ':!src/testUtils' ':!*.test.ts' ':!*.test.tsx'`
-- **Dev-only** means that every entry the change adds, updates or removes in the root
-  `package-lock.json` is marked `dev` or `devOptional`. Otherwise it is group 3.
+- **Dev-only** means that every package entry the change adds, updates or removes in
+  the root `package-lock.json` is marked `dev` or `devOptional`. The project's own
+  entry, `""`, has no mark: in it, only `devDependencies` may change. Otherwise it is
+  group 3.
 - **wdio code or packages:** CI never checks them, so the builder shows
   `npm ci --prefix test/wdio` and `npm run typecheck --prefix test/wdio` passing.
 - **Shell scripts:** no check runs them before the merge, so the builder shows
