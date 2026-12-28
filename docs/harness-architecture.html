@@ -87,8 +87,8 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <h1>Agents propose, gates promote, people approve the risky step</h1>
     <p>A harness that keeps the craps roll tracker secure, tested and tidy on a schedule. Hermes Agent runs
       the loops on two machines: an always-on primary that schedules, and this Mac as a worker for the devices. Claude writes the fixes, and GPT-6.3 Astra reviews them. GitHub CI and branch protection decide
-      what is promoted. Low-risk, dev-only changes merge themselves; everything else waits for you.</p>
-    <div class="ver">Version 0.3 · 27 Dec 2026 · draft, theoretical design</div>
+      what is promoted. From phase 4, low-risk changes merge themselves; everything else waits for you.</p>
+    <div class="ver">Version 0.4 · 28 Dec 2026 · draft, theoretical design</div>
   </div>
 </header>
 
@@ -102,7 +102,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
 <section class="band" id="system">
   <div class="in">
     <figure class="fig">
-      <svg id="arch" viewBox="0 0 1200 620" role="img" aria-label="The Hermes primary on an always-on machine sends tasks to the builder model, which hands its diff to a separate reviewer model, then pushes a branch to GitHub. The primary reads alert and CI state from GitHub, wakes this Mac and assigns device jobs to the Hermes worker running there, which reports results and a heartbeat back. You are asked in the Mac's terminal, merge tier 1 changes and push tags.">
+      <svg id="arch" viewBox="0 0 1200 620" role="img" aria-label="The Hermes primary on an always-on machine sends tasks to the builder model, which hands its diff to a separate reviewer model, then pushes a branch to GitHub. The primary reads alert and CI state from GitHub, wakes this Mac and assigns device jobs to the Hermes worker running there, which reports results and a heartbeat back. You are asked in the Mac's terminal, merge tier 1 changes and approve each release.">
         <defs>
           <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
           <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--gate)"/></marker>
@@ -158,7 +158,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
             <text x="904" y="311">Required checks, branch protection</text>
             <text x="904" y="365" class="gate" fill="var(--gate)">Merge: auto for tier 0 only</text>
             <text x="904" y="419" fill="var(--gate)" font-weight="600">Tags and releases</text>
-            <text x="904" y="439" fill="var(--soft)">Pushed by you, never by an agent</text>
+            <text x="904" y="439" fill="var(--soft)">Pushed only after your OK</text>
           </g>
 
           <!-- Mac worker -->
@@ -175,7 +175,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
             <text x="484" y="380">Hermes worker, gateway at login</text>
             <text x="484" y="420">Power, lid and load check</text>
             <text x="484" y="460">Emulator · simulator, device lock</text>
-            <text x="484" y="500">Mobilewright, Metro on own port</text>
+            <text x="484" y="500">Mobilewright, Metro on port 8081</text>
             <text x="484" y="540">Claude Code in the repo checkout</text>
             <text x="484" y="580" fill="var(--gate)" font-weight="600">Terminal: you, notified and asked</text>
           </g>
@@ -204,7 +204,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
           <text x="196" y="566" fill="var(--gate)" font-size="12" font-weight="600">asks you: tier 1, stuck reviews</text>
 
           <path d="M730 575 H1020 V464" fill="none" stroke="var(--gate)" stroke-width="1.8" marker-end="url(#ag)"/>
-          <text x="790" y="566" fill="var(--gate)" font-size="12" font-weight="600">you merge tier 1, push tags</text>
+          <text x="790" y="566" fill="var(--gate)" font-size="12" font-weight="600">you merge tier 1, OK releases</text>
         </g>
       </svg>
     </figure>
@@ -222,7 +222,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
       <thead><tr><th>Hermes primary, always on</th><th>This Mac, Hermes worker</th></tr></thead>
       <tbody><tr>
         <td><ul><li>Schedules every loop; the only node that starts one</li><li>Security, refactor and upgrade planning</li><li>Review hand-offs to GPT-6.3 Astra</li><li>Alert checks after merge, branch and worktree cleanup</li><li>The weekly digest and the cost ledger</li></ul></td>
-        <td><ul><li>UI runs on the emulator and simulator, under the device lock</li><li>Flake-triage reruns on a fresh boot</li><li>Claude Code work that needs the local checkout or the devices</li><li>Terminal notifications and your approvals</li></ul></td>
+        <td><ul><li>UI runs on the test emulator and simulator, under the device lock, without asking you each time</li><li>Flake-triage reruns on a fresh boot</li><li>Claude Code work that needs the local checkout or the devices</li><li>Terminal notifications and your approvals</li></ul></td>
       </tr></tbody>
     </table>
     <h3 style="margin-top:24px">When a node is missing</h3>
@@ -254,7 +254,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
           <li><code>AGENTS.md</code>: the orchestrator's rules for this repo.</li>
           <li><code>profiles/</code>: the identity, model and tools of the orchestrator, planner, builder and reviewer, installed into Hermes from a checkout.</li>
           <li>One orchestrator per repo. Each developer installs only the planner, builder and reviewer.</li>
-          <li>Four phases, moved on by you: propose only (now), then plan, then build with PRs, then auto-merge for tier 0.</li>
+          <li>Four phases, moved on by you: propose only, then plan (now), then build with PRs, then auto-merge for tier 0.</li>
           <li>Keys, memory and sessions stay out of the repo.</li>
         </ul>
       </div>
@@ -349,21 +349,26 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
 
 <section class="band zone" id="tiers">
   <div class="in">
-    <h2>Only dev-only, fully proven changes merge on their own</h2>
+    <h2>Only low-risk, fully proven changes merge on their own</h2>
+    <p class="lead">The tier alone decides who merges. The version level (patch, minor, major) only decides how the
+      version number moves, and a minor or a major is always tier 1. The full list is in
+      <code>harness/AGENTS.md</code>, under "What merges how".</p>
     <table class="stack">
       <thead><tr><th>Tier</th><th>Who merges</th><th>What falls in it</th><th>Conditions</th></tr></thead>
       <tbody>
-        <tr><td><b>0</b></td><td>Auto-merge</td>
-          <td><ul><li>Dev-only dependency or override changes in test packages or the root dev tools</li><li>Refactors of test-tooling helpers</li></ul></td>
-          <td><ul><li>CI green, reviewer clean</li><li>No app source changed</li><li>Project fingerprint unchanged</li><li>Audit shows nothing new</li></ul></td></tr>
+        <tr><td><b>0</b></td><td>Auto-merge, from phase 4</td>
+          <td><ul><li>Dev-only dependency or override changes in test packages or the root dev tools</li><li>Test helpers, shared test scripts and wdio test code</li><li>New unit tests, in new files</li><li>Two READMEs and a change's own changelog line</li></ul></td>
+          <td><ul><li>Level patch</li><li>CI green, reviewer clean</li><li>No app code changed</li><li>The recorded local iOS run first, if a covered path changed</li><li>Project fingerprint unchanged</li><li>Audit shows nothing new</li></ul></td></tr>
         <tr><td><b>1</b></td><td class="gate">You merge</td>
-          <td><ul><li>App source, production dependencies, native config</li><li>Workflows</li><li>Expo SDK upgrades</li><li>New or changed Hermes skills, and anything in <code>harness/</code></li></ul></td>
-          <td><ul><li>Everything tier 0 needs</li><li>Mobilewright on Android and iOS when UI code changed</li></ul></td></tr>
+          <td><ul><li>Every minor and major, and release pull requests</li><li>App code, production dependencies, native config</li><li>Changes to existing tests, mocks, fixtures and expected values, except wdio test code</li><li>Workflows, hooks, scripts and test settings</li><li>Expo SDK upgrades</li><li>New or changed Hermes skills, and anything in <code>harness/</code></li></ul></td>
+          <td><ul><li>What tier 0 needs, except that the level, app code and project fingerprint may change</li><li>Mobilewright on Android and iOS when UI code changed</li></ul></td></tr>
         <tr><td><b>2</b></td><td class="gate">Never an agent</td>
-          <td><ul><li>Tags and releases</li><li>Alert dismissals and audit allowlist entries</li><li>Raising the live-eval budget</li><li>Wiping devices</li></ul></td>
+          <td><ul><li>Alert dismissals and audit allowlist entries</li><li>Raising the live-eval budget</li><li>Wiping devices</li></ul></td>
           <td><ul><li>The harness may draft and explain, then ask in the terminal</li></ul></td></tr>
       </tbody>
     </table>
+    <p class="note" style="margin-top:12px">Tags sit outside the tiers: the orchestrator pushes one only after your OK for that exact
+      version. The push also publishes the GitHub Release, so the OK covers both.</p>
   </div>
 </section>
 
@@ -470,6 +475,15 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <table class="stack">
       <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
       <tbody>
+        <tr><td><b>0.4</b></td><td>28 Dec 2026</td><td><ul>
+          <li>Every pull request states a version level. The tier still decides who merges, and a minor or a major is always tier 1.</li>
+          <li>Tier 0 gains new unit tests, unit test helpers, the rest of the wdio test code and a few docs. The full list is in <code>harness/AGENTS.md</code>.</li>
+          <li>The orchestrator may push a tag after your OK for that exact version. Before, no agent could.</li>
+          <li>Auto-merge is written down in full, and stays off until phase 4.</li>
+          <li>A plan that mixes merge groups is split into separate pull requests where there is a clear break.</li>
+          <li>Agents may run the Android and iOS suites on the owner's Mac without asking each time. Before, every run needed an OK.</li>
+          <li>The phase shown is corrected to phase 2, also plan.</li>
+        </ul></td></tr>
         <tr><td><b>0.3</b></td><td>27 Dec 2026</td><td><ul>
           <li>The queue moves from Hermes to a public GitHub project board, one issue per work item.</li>
           <li>The agents' files live in <code>harness/</code>, as four installable profiles.</li>
@@ -537,7 +551,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     ['Reviewed', 'No open findings from the reviewer.', 'Reviewer'],
     ['Verified', 'Definition of done, CI, UI runs when needed.', 'GitHub, the Mac'],
     ['Merged', 'Tier 0 by itself; tier 1 by you.', 'Policy, or you', 1],
-    ['Released', 'Changelog moved, tag pushed, release created.', 'You only', 1],
+    ['Released', 'Changelog moved, tag pushed, release created. Needs your OK for that exact version.', 'You, then Hermes', 1],
   ];
   document.getElementById('ladder').innerHTML = ladder.map(([h, p, w, g]) =>
     `<div class="rung${g ? ' g' : ''}"><h3>${h}</h3><p>${p}</p><div class="who${g ? ' gate' : ''}">${w}</div></div>`).join('');
@@ -578,7 +592,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
   const guards = [
     ['Check the Mac before a UI run', 'A closed lid slept the Mac mid-run and failed 10 of 36 tests; a busy CPU tripled launch times. Check power, lid and host load first.'],
     ['One UI suite at a time', 'Android and iOS, or Mobilewright and wdio, never together, and nothing heavy alongside.'],
-    ['Never restart someone else\'s Metro', 'Start its own on another port, and stop only that one.'],
+    ['Never restart someone else\'s Metro', 'The suites use only port 8081. If another Metro holds it, wait or ask. Stop only the one the run started.'],
     ['Re-resolve lockfiles with npm', 'A stale nested copy is fixed by npm re-resolving it, never by editing the lockfile to hide an alert.'],
     ['Pre-existing or caused?', 'Compare before and after: the parse5 and semver advisories and the jsdom window error predated the changes that found them.'],
     ['No desktop control', 'The computer-use driver is not installed on either node. Adding it later is tier 1.'],

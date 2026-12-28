@@ -24,7 +24,7 @@ The owner changes this section to move to the next phase:
 | Planner      | Claude        | a plan for one work item                     | change code, approve its own plan |
 | Builder      | Claude        | one fix on one branch, with proof            | review its own diff               |
 | Reviewer     | GPT-6.3 Astra | findings and a verdict on the diff           | see the builder's reasoning       |
-| Owner        | @jasonlfchen  | merges tier 1, does everything in tier 2     |                                   |
+| Owner        | @jasonlfchen  | merges tier 1, OKs releases, does tier 2     |                                   |
 
 ## Queue and state
 
@@ -58,7 +58,8 @@ board and memory are never the queue.
 
 1. Read the board, then the live state (alerts, CI, open PRs). Live state wins.
 2. Collect, dedupe, triage, rank: severity x reachability x exposure / effort.
-3. Take the top item the current phase and tier allow. One item per branch.
+3. Take the top item the current phase and tier allow. A branch never holds two
+   items. An item has more than one branch only when its plan is split.
 4. Hand it off if the phase allows, check the evidence yourself, update the card.
 5. Report. If nothing changed, say so in one line.
 
@@ -70,6 +71,20 @@ board and memory are never the queue.
   an unfixed weakness in the app goes in the draft security advisory instead.
 - **The owner approves every tier 1 plan** before it is built. An edited plan needs
   approval again.
+- **Split a plan that mixes groups** from "What merges how" where there is a clear
+  break, so that the low-risk part can merge without waiting for the owner.
+  - Each part gets its own branch and pull request. The plan lists each one's steps,
+    level, tier and group, and the merge order.
+  - Each part must make sense alone: it passes the Definition of done, can be reverted
+    alone, and is correct without the others. Keep a change with its tests, and with
+    the docs that would be wrong without it.
+  - Merge a group 1 part before another part's iOS run. A pass counts only for the
+    exact files, up to date with main, so merging it later means a new run. Don't
+    split where that adds an iOS run for little gain.
+  - If there is no clear break, keep one pull request and say so in one line. Never
+    split to get around a tier or to make a change look smaller than it is.
+  - Until phase 4, split only where it also makes the review easier: the owner merges
+    every part anyway.
 - **If the builder reports that the plan is wrong,** send its evidence to the
   planner. After two revisions, ask the owner.
 
@@ -82,15 +97,23 @@ do not see this file. Every hand-off states:
 - the rules that apply, including the root AGENTS.md Commits section, and to read
   the root AGENTS.md first
 - what is out of scope
+- the level, and the risk tier with its group from "What merges how", each with its
+  reason, and the tier 0 checks that apply. The builder puts both at the top of the
+  pull request: `Level: patch. <reason>`, then `Tier: 0, group 2. <reason>`
 - the evidence to return: commands run and their output
-- for a change to a `push` path in `.github/workflows/ui-tests.yml`: whether the
-  owner has OK'd the local iOS run. Subagents can't ask, so get the answer before
-  the hand-off. Without an OK, the builder stops before the run and the push, and
-  reports. It never uses `--no-verify` or a `wip/` branch to get past the hook.
+- for a change to a `push` path in `.github/workflows/ui-tests.yml`: that it needs the
+  recorded local iOS run before the push, once the reviewer has cleared the diff. On
+  the owner's Mac the run needs no OK. If it can't be done or doesn't pass, the
+  builder stops before the push and reports. It never uses `--no-verify` or a `wip/`
+  branch to get past the hook.
+
+The planner also gets the split rule from "Planning", "What merges how" and "Tier 0
+checks", word for word. When a plan is split, hand the builder one pull request at a
+time.
 
 The builder gets the approved plan word for word. The reviewer gets the diff, the
-touched files, the rules, the check output, and the plan's Out of scope and Proof
-sections, but nothing about how the planner or builder got there. Three rounds at most, then ask the
+touched files, the rules, the check output, the stated level and risk tier, the
+tier rules, and the plan's Out of scope and Proof sections, but nothing about how the planner or builder got there. Three rounds at most, then ask the
 owner. Only the reviewer closes its own finding.
 
 For those changes, the reviewer clears the local diff before the iOS run. The run's
@@ -99,24 +122,139 @@ give it to the reviewer. A later file change needs a new review and a new run.
 
 ## Risk tiers
 
-Use the highest tier any part of the change touches.
+The tier alone decides who merges. The level (root AGENTS.md, "Versioning and
+releases") decides how the version number moves. They meet in one place: a minor, a
+major and a release pull request are always tier 1.
 
-- **Tier 0, may auto-merge:** dev-only dependencies or overrides, and test-tooling
-  helpers. Needs CI green, reviewer clean, no app source changed, project
-  fingerprint unchanged, nothing new in the audit.
+Use the highest tier any part of the change touches. "What merges how" below has the
+full list. Anything not on it is tier 1.
+
+- **Tier 0, may auto-merge from phase 4:** only groups 1 and 2 of that list. Needs
+  level patch, CI green, reviewer clean, no app code changed, project fingerprint
+  unchanged, nothing new in the audit.
   A change to a covered path, `test/mobilewright` included, can't auto-merge
   without the recorded local iOS run.
 - **Tier 1, the owner merges:** app source, production dependencies, native
   config, workflows, Expo SDK upgrades, Hermes skills, anything in harness/.
-- **Tier 2, never an agent:** tags, releases, alert dismissals, audit allowlist
-  entries, the live-eval budget, wiping devices.
+- **Tier 2, never an agent:** alert dismissals, audit allowlist entries, the
+  live-eval budget, wiping devices.
+
+### What merges how
+
+A pull request with parts in different groups takes the strictest one: 3, then 2,
+then 1. Until phase 4, the owner merges every group.
+
+**1. Merges automatically**
+
+- wdio packages: `devDependencies`, `overrides` and the lockfile in `test/wdio/`.
+- wdio test code: `test/wdio/test/`, specs and data included, and
+  `test/wdio/scripts/`.
+- Shared scripts in `test/scripts/`.
+- New unit tests, except the ones in groups 2 and 3.
+- Unit test helpers in `src/testUtils/`.
+- `README.md`, `test/wdio/README.md`, and a change's own line under Unreleased in
+  `CHANGELOG.md`.
+
+**2. Merges automatically after the recorded local iOS run**
+
+- Root dev tools, such as ESLint, Prettier, Jest and TypeScript: `devDependencies`
+  and dev-only `overrides` in the root `package.json`, and its lockfile.
+- Mobilewright packages: the same parts of `test/mobilewright/`.
+- Mobilewright page objects and helpers: `src/pageobjects/`, `src/utils/` and
+  `src/platform.ts` in `test/mobilewright/`.
+- New unit tests in `src/screens/` or `src/components/`.
+
+**3. The owner merges**
+
+- App code, production dependencies, native config, and Expo SDK updates, jest-expo
+  and eslint-config-expo included. Also a Dependabot app-group pull request with any
+  production package in it.
+- Every minor, major and release pull request.
+- Workflows, GitHub Actions version updates included, git hooks, and `scripts/`.
+- Lint, type check and test settings: `wdio.conf.ts`, `mobilewright.config.ts`, every
+  `tsconfig.json`, and all other parts of a `package.json`, such as `scripts`.
+- Rules and sources: every AGENTS.md and SOUL.md, `harness/`, skills,
+  `docs/harness-architecture.html`, `docs/craps-payouts.md`, `docs/bet-minimums.md`,
+  and the docs in `test/mobilewright/` and `test/eval/`.
+- Changes to existing tests, mocks, fixtures, snapshots or expected values, removal
+  included. The wdio test code in group 1 is the one exception.
+- In `test/mobilewright/`: `tests/`, `specs/`, `src/fixtures/`, `src/assertions/`,
+  `patches/` and `scripts/`.
+- New test files in `src/app/`: Expo Router makes every file there a screen.
+- Anything not listed.
+
+### Tier 0 checks
+
+- **App code** is every file under `src/` except tests, whose names end in `.test.ts`
+  or `.test.tsx`, and `src/testUtils/`. Mocks and fixtures count as app code.
+- **A new unit test** is a new file with such a name, in `src/` or `test/eval/lib/`. A
+  case added to an existing file is a change to it. The new file has no `jest.mock`,
+  snapshot, or skipped test.
+- **App code never imports tests or their helpers.** This may list only
+  `src/domain/coach/edge/__fixtures__/sessions.ts`, which only tests import:
+  `git grep -lE "testUtils|\.test['\"]" -- src ':!src/testUtils' ':!*.test.ts' ':!*.test.tsx'`
+- **Dev-only** means that every package entry the change adds, updates or removes in
+  the root `package-lock.json` is marked `dev` or `devOptional`. The project's own
+  entry, `""`, has no mark: in it, only `devDependencies` may change. Otherwise it is
+  group 3.
+- **wdio code or packages:** CI never checks them, so the builder shows
+  `npm ci --prefix test/wdio` and `npm run typecheck --prefix test/wdio` passing.
+- **Shell scripts:** no check runs them before the merge, so the builder shows
+  `shellcheck -x -P SCRIPTDIR test/scripts/*.sh test/wdio/scripts/*.sh` passing. A
+  change to which device or process a script picks, or to what it clears or stops, is
+  group 3.
+- **Page objects and screen classes:** after changing a function, the builder reruns
+  every spec that uses it, on Android, then iOS, and shows both results. Both test
+  packages' AGENTS.md require it, and CI doesn't do it before the merge. For
+  Mobilewright, the recorded iOS run covers the iOS half.
+- **Shared helpers and wdio specs:** the reviewer checks that every test using the
+  changed code still fails when the thing it tests is broken, with no check, wait or
+  error removed, loosened or hidden.
+
+### Merging without the owner
+
+Off until phase 4. Before that, the owner merges everything.
+
+- Merge only a tier 0 pull request, and only the commit that the reviewer cleared
+  and CI passed: `gh pr merge <number> --merge --match-head-commit <sha>`.
+- If main has moved, GitHub won't merge until the pull request's branch is updated
+  from it. That makes a new commit with different files, so before merging it:
+  - wait for CI again
+  - repeat the local iOS run if the pull request is in group 2 or changes a covered
+    path
+  - have the reviewer clear the new commit. If the pull request's own diff is the
+    same, it only needs to confirm that.
+- Update only the pull request's branch. Never push to main.
+- If a merge turns out wrong, open a pull request that reverts it and tell the
+  owner. Merge nothing else on your own until the owner says so.
 
 ## Devices
 
 - One UI suite at a time, under the device lock. Check power, lid and load first.
 - Never touch the simulator in IOS_MANUAL_NAME or a Metro you didn't start.
-- UI runs need the owner's OK. The root AGENTS.md says so, and no scheduled loop
-  has been approved yet.
+- On the owner's Mac, the Android and iOS suites need no OK (root AGENTS.md, Testing).
+  That covers the runs a work item needs. No scheduled loop has been approved yet.
+
+## Releases
+
+The root AGENTS.md, "Versioning and releases", owns the levels, the number and the
+commands. Cutting a release and pushing its tag start in phase 3.
+
+- **After the owner merges a minor,** ask once: release it now, or leave it for the
+  next release? No answer means leave it. Don't ask for a major: it is always
+  released.
+- **Each release is a work item** with its own issue, key `release:v0.2.0`. Before it
+  is cut, ask there for one OK that names the exact version, what its level is based
+  on, and the tag push, which also publishes the GitHub Release.
+  If the owner answers in your session instead, record the answer on the issue. This
+  OK stands in for the plan that tier 1 work needs.
+- **The order:** the builder cuts the release branch, the reviewer clears it, the iOS
+  run passes, the builder pushes and opens the pull request, CI passes, the owner
+  merges, you tag.
+- **Before you tag,** check that main's latest commit is the merge of the release pull
+  request. If it isn't, stop and ask.
+- **Only you push the tag,** and only that one: `git push origin v0.2.0`. Then check
+  that the GitHub Release exists, and report it.
 
 ## Asking the owner
 
