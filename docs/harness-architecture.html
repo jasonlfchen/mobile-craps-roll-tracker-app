@@ -135,7 +135,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
           <text x="484" y="143" fill="#fff">Anthropic endpoint, own sessions</text>
           <rect x="470" y="192" width="260" height="50" rx="4" fill="var(--bg)" stroke="currentColor"/>
           <text x="484" y="213" fill="currentColor" font-weight="600">Reviewer: GPT-6.3 Astra</text>
-          <text x="484" y="231" fill="var(--soft)">OpenAI endpoint, own session</text>
+          <text x="484" y="231" fill="var(--soft)">ChatGPT login, own session</text>
           <line x1="540" y1="154" x2="540" y2="190" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
           <text x="548" y="177" fill="currentColor" font-size="12">diff only</text>
           <line x1="660" y1="192" x2="660" y2="156" stroke="currentColor" stroke-width="1.5" marker-end="url(#a)"/>
@@ -565,7 +565,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
 
   const hermes = [
     ['Agent loop: plan, call a tool, check, repeat', 'Runs the steps of each loop.', 'Stops at any gate it can\'t pass and asks.'],
-    ['Swappable models', 'Claude through the Anthropic endpoint builds; GPT-6.3 Astra through the OpenAI endpoint reviews, in its own session.', 'The reviewer never gets the builder\'s reasoning.'],
+    ['Swappable models', 'Claude through the Anthropic endpoint builds; GPT-6.3 Astra through a ChatGPT login (openai-codex) reviews, in its own session.', 'The reviewer never gets the builder\'s reasoning.'],
     ['Memory across sessions', 'Short, lasting facts. The queue and the triage verdicts, such as "domutils blocked on cheerio", are on the project board.', 'Memory informs; it never stands in for a fresh check.'],
     ['Skills it writes and refines', 'Each loop\'s procedure: security triage, the review hand-off, flake triage.', 'A new or changed skill is tier 1, so it can\'t learn its way around a gate.'],
     ['60+ tools and MCP servers', 'GitHub (alerts, PRs, runs), mobile-mcp for the devices, the shell.', 'Only the test devices; never the manual simulator.'],
