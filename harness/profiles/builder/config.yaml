@@ -1,0 +1,10 @@
+model:
+  provider: anthropic
+  default: claude-opus-5-6
+
+agent:
+  # No desktop control, no scheduled jobs and no hand-offs of its own.
+  disabled_toolsets: [computer_use, cronjob, delegation, image_gen, tts]
+
+skills:
+  write_approval: true

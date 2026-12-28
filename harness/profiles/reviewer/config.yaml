@@ -1,0 +1,11 @@
+# A different vendor from the builder, on purpose.
+model:
+  provider: openai-api
+  default: gpt-6.3-astra
+
+agent:
+  # memory is off so each review starts without earlier opinions.
+  disabled_toolsets: [computer_use, cronjob, delegation, browser, image_gen, tts, memory]
+
+skills:
+  write_approval: true

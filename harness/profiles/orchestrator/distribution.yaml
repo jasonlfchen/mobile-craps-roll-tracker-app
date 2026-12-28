@@ -1,0 +1,15 @@
+name: craps-orchestrator
+version: 0.1.0
+description: 'Triages and ranks maintenance work, hands it off, checks the evidence. One per repo.'
+hermes_requires: '>=1.1.1'
+author: Jason Chen
+license: MIT
+env_requires:
+  - name: ANTHROPIC_API_KEY
+    description: 'Runs the orchestrator model'
+    required: true
+distribution_owned:
+  - SOUL.md
+  - config.yaml
+  - skills
+  - distribution.yaml
