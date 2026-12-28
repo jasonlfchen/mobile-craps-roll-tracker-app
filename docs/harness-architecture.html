@@ -88,7 +88,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <p>A harness that keeps the craps roll tracker secure, tested and tidy on a schedule. Hermes Agent runs
       the loops on two machines: an always-on primary that schedules, and this Mac as a worker for the devices. Claude writes the fixes, and GPT-6.3 Astra reviews them. GitHub CI and branch protection decide
       what is promoted. From phase 4, low-risk changes merge themselves; everything else waits for you.</p>
-    <div class="ver">Version 0.4 · 28 Dec 2026 · draft, theoretical design</div>
+    <div class="ver">Version 0.4.1 · 28 Dec 2026 · draft, theoretical design</div>
   </div>
 </header>
 
@@ -254,7 +254,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
           <li><code>AGENTS.md</code>: the orchestrator's rules for this repo.</li>
           <li><code>profiles/</code>: the identity, model and tools of the orchestrator, planner, builder and reviewer, installed into Hermes from a checkout.</li>
           <li>One orchestrator per repo. Each developer installs only the planner, builder and reviewer.</li>
-          <li>Four phases, moved on by you: propose only, then plan (now), then build with PRs, then auto-merge for tier 0.</li>
+          <li>Four phases, moved on by you: propose only, then plan, then build with PRs (now), then auto-merge for tier 0.</li>
           <li>Keys, memory and sessions stay out of the repo.</li>
         </ul>
       </div>
@@ -475,6 +475,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <table class="stack">
       <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
       <tbody>
+        <tr><td><b>0.4.1</b></td><td>28 Dec 2026</td><td>The phase shown moves to phase 3, also build. The design is unchanged.</td></tr>
         <tr><td><b>0.4</b></td><td>28 Dec 2026</td><td><ul>
           <li>Every pull request states a version level. The tier still decides who merges, and a minor or a major is always tier 1.</li>
           <li>Tier 0 gains new unit tests, unit test helpers, the rest of the wdio test code and a few docs. The full list is in <code>harness/AGENTS.md</code>.</li>
