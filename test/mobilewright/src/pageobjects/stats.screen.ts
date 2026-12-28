@@ -111,7 +111,7 @@ export class StatsScreen extends BaseScreen {
   }
 
   async goToSessionsTab(): Promise<SessionsScreen> {
-    await this.tab('Sessions').tap();
+    await this.goToTab('Sessions');
     return new SessionsScreen(this.screen);
   }
 }
