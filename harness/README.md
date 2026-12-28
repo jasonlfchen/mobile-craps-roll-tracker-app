@@ -50,7 +50,13 @@ hermes -p craps-orchestrator plugins enable advanced-delegation
 hermes -p craps-orchestrator config set terminal.cwd "$PWD/harness"
 ```
 
-Then add the API keys each profile lists in its `.env.EXAMPLE`.
+Then add the API keys each profile lists in its `.env.EXAMPLE`. The reviewer has
+none: it uses a ChatGPT login, and its reviews count against that plan's limits.
+Sign in once:
+
+```bash
+hermes auth add openai-codex
+```
 
 Hermes may also turn on `gateway.multiplex_profiles` in your main `~/.hermes/config.yaml`,
 so that one gateway serves every profile.
