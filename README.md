@@ -195,6 +195,24 @@ npm run test:android -- --jasmineOpts.grep=@smoke                   # run only t
 
 Ported so far: Basic user flow 1.1. The full setup and the list of ported scenarios are in [test/wdio/README.md](test/wdio/README.md).
 
+## Maintenance harness
+
+The repo includes a harness for looking after itself: four AI agents, run with [Hermes Agent](https://hermes-agent.nousresearch.com/docs), that find maintenance work such as security alerts, flaky tests and dependency updates, and take it through to a reviewed pull request. It is being switched on in phases, and nothing in it runs on a schedule yet. The current phase is in [harness/README.md](harness/README.md).
+
+| Agent | Model | What it does |
+| --- | --- | --- |
+| Orchestrator | Claude | Triages and ranks the work, hands it out and checks the evidence. One per repo |
+| Planner | Claude | Writes a plan for one work item. No code |
+| Builder | Claude | Makes one fix on one branch, with proof |
+| Reviewer | GPT-6.3 Astra | Reviews the diff without seeing the builder's reasoning |
+
+- **Queue:** a public [project board](https://github.com/users/jasonlfchen/projects/1), with one issue per work item.
+- **Phases:** propose only, then plan, then build and open pull requests, then merge low-risk changes automatically. The owner decides when to move to the next one.
+- **Who merges:** the owner merges everything until the last phase. After that, only low-risk changes (tier 0) that pass every check can merge on their own. App code, production dependencies, workflows and releases always wait for the owner.
+- **Enforcement:** the harness files guide the agents but don't stop them. What is enforced is GitHub's ruleset for `main`, recorded in `.github/rulesets/main.json`: changes go through a pull request, with `checks` and CodeQL passing.
+
+To install the agents, see [harness/README.md](harness/README.md). Their rules are in [harness/AGENTS.md](harness/AGENTS.md), and the design and its revision history are in [docs/harness-architecture.html](docs/harness-architecture.html) (open it in a browser).
+
 ## Project layout
 
 ```
@@ -211,7 +229,11 @@ src/
   theme/        Colour and spacing tokens
   testUtils/    Shared test helpers
   __mocks__/    Jest mocks for third-party libraries
-docs/           Reference tables: bet minimums and craps payouts (docs/local/ is ignored)
+docs/           Reference tables (bet minimums, craps payouts) and the harness architecture page (docs/local/ is ignored)
+harness/        Maintenance harness: the orchestrator's rules, and the agent profiles in profiles/
+scripts/        Release, dependency audit and local iOS run scripts
+.githooks/      Pre-commit and pre-push hooks
+.github/        CI workflows, Dependabot config and a record of the ruleset for main
 test/
   eval/         Scored eval for the Dice Coach recap (run with npm run eval), its gates, judge, calibration and spend cap
   mobilewright/ Mobilewright UI tests (own package): specs, page objects, test data
