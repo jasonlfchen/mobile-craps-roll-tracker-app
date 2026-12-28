@@ -175,7 +175,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
             <text x="484" y="380">Hermes worker, gateway at login</text>
             <text x="484" y="420">Power, lid and load check</text>
             <text x="484" y="460">Emulator · simulator, device lock</text>
-            <text x="484" y="500">Mobilewright, Metro on own port</text>
+            <text x="484" y="500">Mobilewright, Metro on port 8081</text>
             <text x="484" y="540">Claude Code in the repo checkout</text>
             <text x="484" y="580" fill="var(--gate)" font-weight="600">Terminal: you, notified and asked</text>
           </g>
@@ -592,7 +592,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
   const guards = [
     ['Check the Mac before a UI run', 'A closed lid slept the Mac mid-run and failed 10 of 36 tests; a busy CPU tripled launch times. Check power, lid and host load first.'],
     ['One UI suite at a time', 'Android and iOS, or Mobilewright and wdio, never together, and nothing heavy alongside.'],
-    ['Never restart someone else\'s Metro', 'Start its own on another port, and stop only that one.'],
+    ['Never restart someone else\'s Metro', 'The suites use only port 8081. If another Metro holds it, wait or ask. Stop only the one the run started.'],
     ['Re-resolve lockfiles with npm', 'A stale nested copy is fixed by npm re-resolving it, never by editing the lockfile to hide an alert.'],
     ['Pre-existing or caused?', 'Compare before and after: the parse5 and semver advisories and the jsdom window error predated the changes that found them.'],
     ['No desktop control', 'The computer-use driver is not installed on either node. Adding it later is tier 1.'],
