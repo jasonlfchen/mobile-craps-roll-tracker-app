@@ -58,6 +58,7 @@ board and memory are never the queue.
 ## Every run
 
 1. Read the board, then the live state (alerts, CI, open PRs). Live state wins.
+   Then bring the change record up to date (see "Change record").
 2. Collect, dedupe, triage, rank: severity x reachability x exposure / effort.
 3. Take the top item the current phase and tier allow. A branch never holds two
    items. An item has more than one branch only when its plan is split.
@@ -73,7 +74,7 @@ board and memory are never the queue.
 - **The owner approves every tier 1 plan** before it is built. An edited plan needs
   approval again.
 - **Split a plan that mixes groups** from "What merges how" where there is a clear
-  break, so that the low-risk part can merge without waiting for the owner.
+  break, so that the tier 0 part can merge without waiting for the owner.
   - Each part gets its own branch and pull request. The plan lists each one's steps,
     level, tier and group, and the merge order.
   - Each part must make sense alone: it passes the Definition of done, can be reverted
@@ -101,6 +102,8 @@ do not see this file. Every hand-off states:
 - the level, and the risk tier with its group from "What merges how", each with its
   reason, and the tier 0 checks that apply. The builder puts both at the top of the
   pull request: `Level: patch. <reason>`, then `Tier: 0, group 2. <reason>`
+- for a kind in "Candidates for low risk": its text from there. The builder names the
+  kind on the tier line
 - the evidence to return: commands run and their output
 - for a change to a `push` path in `.github/workflows/ui-tests.yml`: that it needs the
   recorded local iOS run before the push, once the reviewer has cleared the diff. On
@@ -114,7 +117,7 @@ time.
 
 The builder gets the approved plan word for word. The reviewer gets the diff, the
 touched files, the rules, the check output, the stated level and risk tier, the
-tier rules, and the plan's Out of scope and Proof sections, but nothing about how the planner or builder got there. Three rounds at most, then ask the
+tier rules, "Candidates for low risk" included, and the plan's Out of scope and Proof sections, but nothing about how the planner or builder got there. Three rounds at most, then ask the
 owner. Only the reviewer closes its own finding.
 
 For those changes, the reviewer clears the local diff before the iOS run. The run's
@@ -211,6 +214,110 @@ then 1. Until phase 4, the owner merges every group.
 - **Shared helpers and wdio specs:** the reviewer checks that every test using the
   changed code still fails when the thing it tests is broken, with no check, wait or
   error removed, loosened or hidden.
+
+### Candidates for low risk
+
+These kinds of change are tier 1, group 3, and the owner merges them. A kind can move to
+a low-risk tier later, if its record is good enough.
+
+- **Added unit test cases:** new cases in a unit test file that already exists in `src/`,
+  except `src/app/`, or in `test/eval/lib/`. The change only adds lines:
+  `git diff --numstat --no-renames origin/main...HEAD` shows 0 removed for every file. It
+  adds whole test cases and their imports, with no `jest.mock`, snapshot, `skip`, `only`
+  or setup and teardown code. The count of passing tests goes up by the cases added.
+- **UI test plans:** files named `test/mobilewright/specs/<feature-name>.md` whose first
+  line starts with `# Test Plan:`. Nothing else there counts, such as an AGENTS.md. They
+  need the recorded local iOS run, because the path is covered.
+- **Lockfile-only security updates:** the root `package-lock.json` and the change's own
+  line in `CHANGELOG.md`, to fix a published advisory. All of these must hold:
+  - no changed lockfile entry is marked `dev` or `devOptional`, before or after. If any
+    is, the kind is "none", and "What merges how" alone decides the group
+  - npm resolved it again within the ranges its parents already accept. No entry is added
+    or removed, and none that changed has an install script
+  - each new version has been on npm for at least 7 days, and `npm audit signatures`
+    passes
+  - the audit shows nothing new, and both project fingerprints are unchanged
+  - the "Same app" check below finds no difference
+  - the recorded local iOS run passed
+
+**Which kind it is**
+
+- A pull request is of a kind only if every file in it fits that kind.
+- The builder names the kind on the tier line:
+  `Tier: 1, group 3, candidate: UI test plans. <reason>`. The reviewer decides from the
+  diff. If it disagrees or can't tell, the kind is "none".
+- Only the owner adds a kind to this list. Pull requests merged before that don't count
+  for it.
+
+**"Same app" check:** builds the app's JavaScript and its native projects before and after
+the change, and compares them. Run it in a new clone outside the repo, never during a UI
+run:
+
+```bash
+export CI=1
+build() {
+  git checkout -qf --detach "$1" && npm ci && rm -rf ios android &&
+    npx expo export --clear --output-dir "$out/$2/js" &&
+    npx expo prebuild --no-install && mv ios android "$out/$2/"
+}
+out="$(mktemp -d ../same-app.XXXXXX)" && build <main-sha> before &&
+  build <branch-sha> after && diff -r "$out/before" "$out/after"
+```
+
+- Run the whole block for every comparison, so that each gets its own new output folder.
+- It passes only if the last command, from `out=` to `diff`, exits with 0 and `diff` prints
+  nothing. Both `js` folders must hold bundles for iOS, Android and web.
+- The check is new. Before it counts for anything, build the same main commit twice and
+  show that `diff` prints nothing. Link that result in the change record. If the two
+  differ, no pull request can be of this kind until the owner approves another check.
+- It can't see a tool that only acts while the native app is compiled, or what a package
+  does on the machine that runs it.
+
+**Moving up:** only the owner decides, by merging a pull request that changes these
+rules. The orchestrator may propose it once the kind has 20 clean pull requests in a row,
+merged over at least 8 weeks.
+
+- Pull requests for the same issue count as one. One without an issue doesn't count.
+- One that the reviewer didn't clear, or where it found anything high or critical, doesn't
+  count as clean.
+- 20 in a row is still a small sample: the true rate of bad ones could be as high as 14%.
+  So the proposal also says what the worst bad one could do.
+
+**Moving down:** one bad pull request ends a kind's low-risk status at once, without
+waiting for a rule change, and its count starts again at zero. A bad pull request that
+mixes kinds counts against the kind its fault was in.
+
+**Merging:** phase 4 covers tier 0 only. Merging a low-risk kind without the owner needs a
+later phase of its own, which only the owner can add.
+
+### Change record
+
+One issue, titled "Change record" with the key `harness:change-record`, holds a table
+with one row per merged pull request. It is not a work item, so it stays off the board.
+Only the orchestrator edits the table. The builder never does.
+
+- **After a merge,** add a row: the pull request, its merge date, its candidate kind or
+  "none", the review, and the outcome "open". The review says whether the reviewer cleared
+  the final commit, how many rounds it took, and the highest severity in any round.
+- **Change "open" to "bad"** as soon as a fault is traced to it, or to "clean" after 14
+  days without one. Link the evidence.
+- **Bad** means that any of these traces back to the pull request:
+  - all or part of it was reverted because it was wrong
+  - a later change had to correct something it broke or got wrong. Building on it, or a
+    new decision by the owner, doesn't count
+  - a check on main or a nightly run failed because of it. A flake that was there before
+    doesn't count
+  - it brought in a new security or CodeQL alert. An advisory published later about a
+    version it didn't change doesn't count
+  - a test it added or changed passes when the thing it tests is broken
+- **To find the cause,** use `git blame` on the lines the fix changed, or the first commit
+  that failed. If the cause of a failure isn't known, the row stays open.
+- **If in doubt, it is bad.** Only the owner can overrule that.
+- **A fault found after the 14 days still counts.** Change the row to bad.
+- **The exception is an unfixed weakness in the app.** Leave the row as it is and write
+  nothing public about it: even "bad" would point to it. Put the outcome in the draft
+  security advisory and tell the owner. It counts as bad at once, but change the row only
+  when the fix is released.
 
 ### Merging without the owner
 
