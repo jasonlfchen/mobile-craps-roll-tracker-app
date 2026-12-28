@@ -222,7 +222,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
       <thead><tr><th>Hermes primary, always on</th><th>This Mac, Hermes worker</th></tr></thead>
       <tbody><tr>
         <td><ul><li>Schedules every loop; the only node that starts one</li><li>Security, refactor and upgrade planning</li><li>Review hand-offs to GPT-6.3 Astra</li><li>Alert checks after merge, branch and worktree cleanup</li><li>The weekly digest and the cost ledger</li></ul></td>
-        <td><ul><li>UI runs on the emulator and simulator, under the device lock</li><li>Flake-triage reruns on a fresh boot</li><li>Claude Code work that needs the local checkout or the devices</li><li>Terminal notifications and your approvals</li></ul></td>
+        <td><ul><li>UI runs on the test emulator and simulator, under the device lock, without asking you each time</li><li>Flake-triage reruns on a fresh boot</li><li>Claude Code work that needs the local checkout or the devices</li><li>Terminal notifications and your approvals</li></ul></td>
       </tr></tbody>
     </table>
     <h3 style="margin-top:24px">When a node is missing</h3>
@@ -481,6 +481,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
           <li>The orchestrator may push a tag after your OK for that exact version. Before, no agent could.</li>
           <li>Auto-merge is written down in full, and stays off until phase 4.</li>
           <li>A plan that mixes merge groups is split into separate pull requests where there is a clear break.</li>
+          <li>Agents may run the Android and iOS suites on the owner's Mac without asking each time. Before, every run needed an OK.</li>
           <li>The phase shown is corrected to phase 2, also plan.</li>
         </ul></td></tr>
         <tr><td><b>0.3</b></td><td>27 Dec 2026</td><td><ul>

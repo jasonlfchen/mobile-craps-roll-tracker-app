@@ -77,7 +77,7 @@ Report a failure with its output; never weaken or skip a test to get it green.
 ### 4. End-to-end UI tests (`test/mobilewright/`)
 
 - A separate package with its own `AGENTS.md` and README: follow those inside that folder. In CI, `.github/workflows/ui-tests.yml` builds the debug app and runs `test/mobilewright/scripts/ci-run-android.sh` on a fresh emulator, then `ci-run-ios.sh` on a fresh simulator.
-- Android emulator (`npm run test:android`, needs `ANDROID_AVD_NAME`) or iOS simulator (`npm run test:ios`, needs `IOS_SIMULATOR_NAME`; never touch the one in `IOS_MANUAL_NAME`). It clears the app's data on that device. Run it when the user asks, after a UI flow changes, or when "Changes to main" requires the iOS suite. Agents need the user's OK for each run; one that can't ask stops and reports.
+- Android emulator (`npm run test:android`, needs `ANDROID_AVD_NAME`) or iOS simulator (`npm run test:ios`, needs `IOS_SIMULATOR_NAME`; never touch the one in `IOS_MANUAL_NAME`). It clears the app's data on that device. Run it when the user asks, after a UI flow changes, or when "Changes to main" requires the iOS suite. On the owner's Mac, agents may run both suites, and the `test/wdio/` ones, without asking: only on the devices those variables name, and one suite at a time. On anyone else's machine, ask first; an agent that can't ask stops and reports.
 - It needs the dev build installed and Metro on 8081, serving the checkout under test; the suite uses no other port. Never stop or restart someone else's Metro: if one holds 8081, wait or ask. Stop only the one you started.
 - `test/wdio/` is an optional comparison suite: some of the same scenarios in WebdriverIO and Appium, on the same devices. It is not in CI or the Definition of done; follow its own `AGENTS.md`. Never run it at the same time as the Mobilewright suite.
 
@@ -90,7 +90,7 @@ Report a failure with its output; never weaken or skip a test to get it green.
 - **Run** `npm run test:ios:record` from `test/mobilewright/`, on exactly the files of the PR's final commit, up to date with main. It records a pass only if no test failed, was flaky or was skipped. Get the diff reviewed first: any later file change needs a new run.
 - **If a test fails,** report it and find the cause; don't re-run until it goes green, and never add retries. Only exception: if the only failure is the first-spec flake in #11, run the whole suite once more and report both runs.
 - **Put in the PR** the summary the command prints. No personal paths, device IDs or raw logs.
-- **Agents need the user's OK for each run.** An agent that can't ask, and wasn't given the OK, stops and reports. Without a passing run, the PR waits. GitHub can't check this, so whoever merges must.
+- **On the owner's Mac, agents don't need an OK for the run** (see Testing, layer 4). An agent that can't do the run stops and reports. Without a passing run, the PR waits. GitHub can't check this, so whoever merges must.
 - **The pre-push hook** stops a push that needs a run and has none; on `wip/` branches it only warns. Agents never use `--no-verify`, turn hooks off, write a record by hand, or use `wip/` to avoid the run.
 
 ## Commits

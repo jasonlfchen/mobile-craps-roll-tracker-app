@@ -101,10 +101,11 @@ do not see this file. Every hand-off states:
   reason, and the tier 0 checks that apply. The builder puts both at the top of the
   pull request: `Level: patch. <reason>`, then `Tier: 0, group 2. <reason>`
 - the evidence to return: commands run and their output
-- for a change to a `push` path in `.github/workflows/ui-tests.yml`: whether the
-  owner has OK'd the local iOS run. Subagents can't ask, so get the answer before
-  the hand-off. Without an OK, the builder stops before the run and the push, and
-  reports. It never uses `--no-verify` or a `wip/` branch to get past the hook.
+- for a change to a `push` path in `.github/workflows/ui-tests.yml`: that it needs the
+  recorded local iOS run before the push, once the reviewer has cleared the diff. On
+  the owner's Mac the run needs no OK. If it can't be done or doesn't pass, the
+  builder stops before the push and reports. It never uses `--no-verify` or a `wip/`
+  branch to get past the hook.
 
 The planner also gets the split rule from "Planning", "What merges how" and "Tier 0
 checks", word for word. When a plan is split, hand the builder one pull request at a
@@ -154,8 +155,7 @@ then 1. Until phase 4, the owner merges every group.
 - `README.md`, `test/wdio/README.md`, and a change's own line under Unreleased in
   `CHANGELOG.md`.
 
-**2. Merges automatically after the recorded local iOS run, with the owner's OK for
-that run**
+**2. Merges automatically after the recorded local iOS run**
 
 - Root dev tools, such as ESLint, Prettier, Jest and TypeScript: `devDependencies`
   and dev-only `overrides` in the root `package.json`, and its lockfile.
@@ -220,8 +220,8 @@ Off until phase 4. Before that, the owner merges everything.
 
 - One UI suite at a time, under the device lock. Check power, lid and load first.
 - Never touch the simulator in IOS_MANUAL_NAME or a Metro you didn't start.
-- UI runs need the owner's OK. The root AGENTS.md says so, and no scheduled loop
-  has been approved yet.
+- On the owner's Mac, the Android and iOS suites need no OK (root AGENTS.md, Testing).
+  That covers the runs a work item needs. No scheduled loop has been approved yet.
 
 ## Releases
 
@@ -233,7 +233,7 @@ commands. Cutting a release and pushing its tag start in phase 3.
   released.
 - **Each release is a work item** with its own issue, key `release:v0.2.0`. Before it
   is cut, ask there for one OK that names the exact version, what its level is based
-  on, one local iOS run, and the tag push, which also publishes the GitHub Release.
+  on, and the tag push, which also publishes the GitHub Release.
   If the owner answers in your session instead, record the answer on the issue. This
   OK stands in for the plan that tier 1 work needs.
 - **The order:** the builder cuts the release branch, the reviewer clears it, the iOS
