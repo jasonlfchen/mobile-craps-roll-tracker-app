@@ -4,7 +4,7 @@ The agents that look after this repo: their identity, rules and settings. The
 design and the reasons are in
 [docs/harness-architecture.html](../docs/harness-architecture.html).
 
-**Status: phase 1, propose only.** Nothing here runs by itself, and no scheduled
+**Status: phase 2, also plan.** Nothing here runs by itself, and no scheduled
 job ships with it.
 
 ## What is here
