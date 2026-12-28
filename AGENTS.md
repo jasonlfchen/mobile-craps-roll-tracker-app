@@ -108,8 +108,12 @@ Small commits, so each one can be added, reviewed or reverted on its own. This h
 
 ## Versioning and releases
 
-- One version for the app: `app.json` `expo.version`, with `package.json` `version` kept equal. The test packages keep their own versions. The Sessions screen shows it in its footer.
-- Semantic versioning, still 0.x. **Minor** (0.2.0): a new feature, or a breaking change such as a database migration that can't be undone or a changed data format. **Patch** (0.1.1): fixes, dependency updates, docs and CI. Moving to 1.0.0 is the user's call.
+- One version for the app: `app.json` `expo.version`, with `package.json` `version` kept equal. The test packages keep their own versions. The Sessions screen shows it in its footer. The number changes only when a release is cut, never in another pull request.
+- Semantic versioning, still 0.x. The level follows what changes for the app's users, not what a dependency calls its own update:
+  - **Patch** (0.1.1): fixes, and anything app users don't notice, such as dependency updates, tests, docs and CI.
+  - **Minor** (0.2.0): a new feature. While the version is 0.x, also a breaking change, such as a database migration that can't be undone or a changed data format.
+  - **Major**: only the user declares it. In 0.x it is the move to 1.0.0, whenever the user decides. From 1.0.0 on, a breaking change needs a major, so stop and ask before you open the pull request.
+- **Every pull request states its level** on the first line of its body, with the reason: `Level: patch. App users won't see this change.` For a breaking change in 0.x, write `Level: minor, breaking.` If in doubt between patch and minor, use minor. The reviewer checks it. For a pull request a bot opened, put the line in a comment instead.
 - Every user-visible change adds a line under `## [Unreleased]` in `CHANGELOG.md`, in the same commit, under Added, Changed, Fixed, Removed or Security ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)).
 - Cut a release only when the user asks: `npm run release -- patch|minor|major|x.y.z` (add `--dry-run` to preview). On a new `release/vX.Y.Z` branch it bumps both versions, moves the Unreleased notes under the new version and commits `Release vX.Y.Z`. After that branch is merged through a pull request, `npm run release -- --tag-current` on an up-to-date main creates the tag. It never pushes. Never push a tag without the user's OK; once pushed, `.github/workflows/release.yml` creates the GitHub Release from that version's changelog section.
 - Leave `ios.buildNumber` and `android.versionCode` unset until store builds go through EAS; then use EAS remote versioning (`appVersionSource: remote`, `autoIncrement`) as a separate change.
