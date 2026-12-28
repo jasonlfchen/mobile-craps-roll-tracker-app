@@ -77,13 +77,20 @@ Report a failure with its output; never weaken or skip a test to get it green.
 ### 4. End-to-end UI tests (`test/mobilewright/`)
 
 - A separate package with its own `AGENTS.md` and README: follow those inside that folder. In CI, `.github/workflows/ui-tests.yml` builds the debug app and runs `test/mobilewright/scripts/ci-run-android.sh` on a fresh emulator, then `ci-run-ios.sh` on a fresh simulator.
-- Android emulator (`npm run test:android`, needs `ANDROID_AVD_NAME`) or iOS simulator (`npm run test:ios`, needs `IOS_SIMULATOR_NAME`; never touch the one in `IOS_MANUAL_NAME`). It clears the app's data on that device. Run it only when the user asks, or after a UI flow changes and an emulator is set up.
-- It needs the dev build installed and Metro running. Never restart someone else's Metro on 8081: start your own on another port and stop only that one.
+- Android emulator (`npm run test:android`, needs `ANDROID_AVD_NAME`) or iOS simulator (`npm run test:ios`, needs `IOS_SIMULATOR_NAME`; never touch the one in `IOS_MANUAL_NAME`). It clears the app's data on that device. Run it when the user asks, after a UI flow changes, or when "Changes to main" requires the iOS suite. Agents need the user's OK for each run; one that can't ask stops and reports.
+- It needs the dev build installed and Metro on 8081, serving the checkout under test; the suite uses no other port. Never stop or restart someone else's Metro: if one holds 8081, wait or ask. Stop only the one you started.
 - `test/wdio/` is an optional comparison suite: some of the same scenarios in WebdriverIO and Appium, on the same devices. It is not in CI or the Definition of done; follow its own `AGENTS.md`. Never run it at the same time as the Mobilewright suite.
 
 ## Changes to main
 
 `main` only takes changes through a pull request, for everyone, with `checks` and CodeQL passing. The rules are in `.github/rulesets/main.json`; GitHub doesn't read that file, so a change to it must also be applied to the repo's ruleset. Never change the ruleset, or work around it, without the user's OK.
+
+**Local iOS run before merging.** A PR that touches a `push` path in `.github/workflows/ui-tests.yml` (UI source, the Mobilewright suite, `app.json`, the root lockfile or that workflow) merges only after the entire iOS UI suite passes locally. This includes Dependabot, release and `wip/` PRs.
+
+- **Run** `npm run test:ios:record` from `test/mobilewright/`, on exactly the files of the PR's final commit, up to date with main. It records a pass only if no test failed, was flaky or was skipped. Get the diff reviewed first: any later file change needs a new run.
+- **If a test fails,** report it and find the cause; don't re-run until it goes green, and never add retries. Only exception: if the only failure is the first-spec flake in #11, run the whole suite once more and report both runs.
+- **Put in the PR** the summary the command prints. No personal paths, device IDs or raw logs.
+- **Agents need the user's OK for each run.** An agent that can't ask, and wasn't given the OK, stops and reports. Without a passing run, the PR waits. GitHub can't check this, so whoever merges must.
 
 ## Commits
 
