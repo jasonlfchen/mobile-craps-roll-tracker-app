@@ -83,11 +83,19 @@ do not see this file. Every hand-off states:
   the root AGENTS.md first
 - what is out of scope
 - the evidence to return: commands run and their output
+- for a change to a `push` path in `.github/workflows/ui-tests.yml`: whether the
+  owner has OK'd the local iOS run. Subagents can't ask, so get the answer before
+  the hand-off. Without an OK, the builder stops before the run and the push, and
+  reports. It never uses `--no-verify` or a `wip/` branch to get past the hook.
 
 The builder gets the approved plan word for word. The reviewer gets the diff, the
 touched files, the rules, the check output, and the plan's Out of scope and Proof
 sections, but nothing about how the planner or builder got there. Three rounds at most, then ask the
 owner. Only the reviewer closes its own finding.
+
+For those changes, the reviewer clears the local diff before the iOS run. The run's
+summary is then evidence: check that its tree matches the PR's final commit, and
+give it to the reviewer. A later file change needs a new review and a new run.
 
 ## Risk tiers
 
@@ -96,6 +104,8 @@ Use the highest tier any part of the change touches.
 - **Tier 0, may auto-merge:** dev-only dependencies or overrides, and test-tooling
   helpers. Needs CI green, reviewer clean, no app source changed, project
   fingerprint unchanged, nothing new in the audit.
+  A change to a covered path, `test/mobilewright` included, can't auto-merge
+  without the recorded local iOS run.
 - **Tier 1, the owner merges:** app source, production dependencies, native
   config, workflows, Expo SDK upgrades, Hermes skills, anything in harness/.
 - **Tier 2, never an agent:** tags, releases, alert dismissals, audit allowlist
