@@ -10,10 +10,9 @@ on:
       - 'docs/**'
       - '**/*.md'
   # pull_request, never pull_request_target: code from forks runs without this repo's secrets.
+  # No paths-ignore here: main's ruleset (.github/rulesets/main.json) waits for a CodeQL result, so a
+  # docs-only pull request that skipped this workflow could never merge.
   pull_request:
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
   schedule:
     # Weekly, so new CodeQL queries run on unchanged code too.
     - cron: '0 10 * * 1'
