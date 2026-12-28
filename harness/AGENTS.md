@@ -220,7 +220,8 @@ Off until phase 4. Before that, the owner merges everything.
 - If main has moved, GitHub won't merge until the pull request's branch is updated
   from it. That makes a new commit with different files, so before merging it:
   - wait for CI again
-  - repeat the local iOS run if the pull request changes a covered path
+  - repeat the local iOS run if the pull request is in group 2 or changes a covered
+    path
   - have the reviewer clear the new commit. If the pull request's own diff is the
     same, it only needs to confirm that.
 - Update only the pull request's branch. Never push to main.
