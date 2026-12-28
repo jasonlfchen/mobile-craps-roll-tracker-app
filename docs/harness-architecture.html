@@ -361,7 +361,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
           <td><ul><li>Level patch</li><li>CI green, reviewer clean</li><li>No app code changed</li><li>The recorded local iOS run first, if a covered path changed</li><li>Project fingerprint unchanged</li><li>Audit shows nothing new</li></ul></td></tr>
         <tr><td><b>1</b></td><td class="gate">You merge</td>
           <td><ul><li>Every minor and major, and release pull requests</li><li>App code, production dependencies, native config</li><li>Changes to existing tests, mocks, fixtures and expected values</li><li>Workflows, hooks, scripts and test settings</li><li>Expo SDK upgrades</li><li>New or changed Hermes skills, and anything in <code>harness/</code></li></ul></td>
-          <td><ul><li>Everything tier 0 needs</li><li>Mobilewright on Android and iOS when UI code changed</li></ul></td></tr>
+          <td><ul><li>What tier 0 needs, except that the level, app code and project fingerprint may change</li><li>Mobilewright on Android and iOS when UI code changed</li></ul></td></tr>
         <tr><td><b>2</b></td><td class="gate">Never an agent</td>
           <td><ul><li>Alert dismissals and audit allowlist entries</li><li>Raising the live-eval budget</li><li>Wiping devices</li></ul></td>
           <td><ul><li>The harness may draft and explain, then ask in the terminal</li></ul></td></tr>
