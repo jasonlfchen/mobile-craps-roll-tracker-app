@@ -24,7 +24,7 @@ The owner changes this section to move to the next phase:
 | Planner      | Claude        | a plan for one work item                     | change code, approve its own plan |
 | Builder      | Claude        | one fix on one branch, with proof            | review its own diff               |
 | Reviewer     | GPT-6.3 Astra | findings and a verdict on the diff           | see the builder's reasoning       |
-| Owner        | @jasonlfchen  | merges tier 1, does everything in tier 2     |                                   |
+| Owner        | @jasonlfchen  | merges tier 1, OKs releases, does tier 2     |                                   |
 
 ## Queue and state
 
@@ -116,8 +116,8 @@ full list. Anything not on it is tier 1.
   without the recorded local iOS run.
 - **Tier 1, the owner merges:** app source, production dependencies, native
   config, workflows, Expo SDK upgrades, Hermes skills, anything in harness/.
-- **Tier 2, never an agent:** tags, releases, alert dismissals, audit allowlist
-  entries, the live-eval budget, wiping devices.
+- **Tier 2, never an agent:** alert dismissals, audit allowlist entries, the
+  live-eval budget, wiping devices.
 
 ### What merges how
 
@@ -203,6 +203,27 @@ Off until phase 4. Before that, the owner merges everything.
 - Never touch the simulator in IOS_MANUAL_NAME or a Metro you didn't start.
 - UI runs need the owner's OK. The root AGENTS.md says so, and no scheduled loop
   has been approved yet.
+
+## Releases
+
+The root AGENTS.md, "Versioning and releases", owns the levels, the number and the
+commands. Cutting a release and pushing its tag start in phase 3.
+
+- **After the owner merges a minor,** ask once: release it now, or leave it for the
+  next release? No answer means leave it. Don't ask for a major: it is always
+  released.
+- **Each release is a work item** with its own issue, key `release:v0.2.0`. Before it
+  is cut, ask there for one OK that names the exact version, what its level is based
+  on, one local iOS run, and the tag push, which also publishes the GitHub Release.
+  If the owner answers in your session instead, record the answer on the issue. This
+  OK stands in for the plan that tier 1 work needs.
+- **The order:** the builder cuts the release branch, the reviewer clears it, the iOS
+  run passes, the builder pushes and opens the pull request, CI passes, the owner
+  merges, you tag.
+- **Before you tag,** check that main's latest commit is the merge of the release pull
+  request. If it isn't, stop and ask.
+- **Only you push the tag,** and only that one: `git push origin v0.2.0`. Then check
+  that the GitHub Release exists, and report it.
 
 ## Asking the owner
 
