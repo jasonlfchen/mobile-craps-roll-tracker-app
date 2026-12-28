@@ -23,7 +23,7 @@ test.describe('Stats screen sections', () => {
     'collapses and expands all sections',
     { tag: '@smoke', annotation: { type: 'priority', description: 'P1' } },
     async ({ screen }) => {
-      // Collapsing and expanding all six sections takes longer than the default 30 s test timeout.
+      // Collapsing and expanding all six sections takes longer than Android's local 30 s test limit.
       test.setTimeout(120_000);
       const sessions = new SessionsScreen(screen);
       const roll = await sessions.startPresetSession(presetSession.name, presetSession.preset);
@@ -50,7 +50,7 @@ test.describe('Stats screen sections', () => {
     'collapses and expands all sections with 10 rolls logged',
     { tag: '@regression', annotation: { type: 'priority', description: 'P1' } },
     async ({ screen }) => {
-      // 10 rolls plus the collapse and expand steps take longer than the default 30 s test timeout.
+      // 10 rolls plus the collapse and expand steps take longer than Android's local 30 s test limit.
       test.setTimeout(180_000);
       const sessions = new SessionsScreen(screen);
       const roll = await sessions.startPresetSession(presetSession.name, presetSession.preset);

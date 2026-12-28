@@ -1,5 +1,7 @@
 import type { Locator, Screen } from 'mobilewright';
 
+import { isIos } from '../platform';
+
 export type TabName = 'Sessions' | 'Roll' | 'Stats' | 'Betting' | 'Dice Coach';
 
 export abstract class BaseScreen {
@@ -17,9 +19,32 @@ export abstract class BaseScreen {
     return this.screen.getByLabel(name, { exact: true }).last();
   }
 
-  /** Taps a tab in the bottom bar, from any screen. */
+  /**
+   * Taps a tab in the bottom bar, from any screen. Every tab tap goes through here.
+   *
+   * On iOS it taps the tab's bottom edge, not its centre. In dev builds any warning makes React Native show
+   * an "Open debugger to view warnings." toast over the tab bar. The toast isn't in the accessibility tree,
+   * so a test can't see or close it, and a tap at the centre opens the debugger instead of the tab. On an
+   * iPhone 16 the toast ends 14 points above the tabs' bottom edge, so this taps the middle of that strip.
+   *
+   * It taps once, then waits until the tab is selected, so a tap that did nothing fails here.
+   */
   async goToTab(name: TabName): Promise<void> {
-    await this.tab(name).tap();
+    const tab = this.tab(name);
+    if (!isIos) return tab.tap();
+    // tap() can't aim, so this is the wait tap() itself starts with: visible, enabled and not moving. It is
+    // private in Mobilewright 1.3.0; if an upgrade removes it, the typecheck fails here.
+    const { bounds } = await tab['resolveActionable']();
+    await this.screen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height - 7);
+    // As long as expect(tab).toBeSelected() would wait; screen classes don't call expect().
+    const timeout = tab.expectTimeout ?? 5_000;
+    const deadline = Date.now() + timeout;
+    while (!(await tab.isSelected())) {
+      if (Date.now() >= deadline) {
+        throw new Error(`goToTab: tapped the ${name} tab, but it was not selected within ${timeout} ms`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
   }
 
   /** Whether a tab is the selected one. */

@@ -63,7 +63,7 @@ The Sessions tab lists every session. One tap selects a session and shows it in 
 - **Assertions:**
   - Roll and Stats both follow the active session after a switch.
 - **Edge cases considered:**
-  - On iOS the tab bar has buttons named "Roll" and "Stats" as well as the quick actions; use the page objects' `tab()` for tabs and the quick-action locators for the buttons, as the existing specs do.
+  - On iOS the tab bar has buttons named "Roll" and "Stats" as well as the quick actions; use the page objects' `goToTab()` to tap tabs and the quick-action locators for the buttons, as the existing specs do.
 
 ### Scenario 1.4 — Delete asks to confirm, and Cancel keeps the session
 - **Priority:** P1

@@ -89,12 +89,12 @@ export class BettingScreen extends BaseScreen {
   }
 
   async goToRollTab(): Promise<RollScreen> {
-    await this.tab('Roll').tap();
+    await this.goToTab('Roll');
     return new RollScreen(this.screen);
   }
 
   async goToSessionsTab(): Promise<SessionsScreen> {
-    await this.tab('Sessions').tap();
+    await this.goToTab('Sessions');
     return new SessionsScreen(this.screen);
   }
 

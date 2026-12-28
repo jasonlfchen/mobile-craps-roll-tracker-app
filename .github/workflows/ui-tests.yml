@@ -1,7 +1,8 @@
-# The Mobilewright suite on an Android emulator, then on an iOS simulator: nightly, on UI changes to
-# main, and on demand. Each job builds the debug app on its runner (android/ and ios/ are generated
-# there and never committed), starts Metro on 8081 as the tests' preflight expects, and runs every
-# spec. The iOS job runs whether Android passed or failed, so one run reports both platforms.
+# The Mobilewright suite on an Android emulator, then on an iOS simulator: nightly and on demand. UI
+# changes to main run Android only: a local iOS run is required before they merge (AGENTS.md, "Changes
+# to main"). Each job builds the debug app on its runner (android/ and ios/ are generated there and
+# never committed), starts Metro on 8081 as the tests' preflight expects, and runs every spec. The iOS
+# job runs whether Android passed or failed, so a nightly or manual run reports both platforms.
 # No secrets, no API calls.
 name: ui-tests
 
@@ -120,9 +121,10 @@ jobs:
             metro.log
 
   ios:
-    # After Android, whatever its result (but not when the run is cancelled).
+    # After Android, whatever its result (but not when the run is cancelled). Not on pushes to main:
+    # GitHub sometimes has no free macOS runner, and those changes already had a local iOS run.
     needs: android
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.event_name != 'push' }}
     runs-on: macos-latest
     # The uncached pods install and Xcode build take about 32 minutes, and the specs about 20 to 30
     # on the runner, so 60 cut a run off mid-suite.

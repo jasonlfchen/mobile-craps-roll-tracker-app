@@ -16,6 +16,7 @@ this folder.
 npm install     # install mobilewright (this folder only)
 npm run test:android   # ../scripts/run-android.sh: fresh boot + clear app data, mobilewright test, shut the emulator down
 npm run test:ios       # ../scripts/boot-simulator.sh (boot and clear app data) && mobilewright test on iOS
+npm run test:ios:record   # test:ios on a clean commit, and records a pass (../../scripts/ios-run.ts); takes no arguments
 npm test        # runs `mobilewright test` on the emulator in ANDROID_AVD_NAME (no boot or reset)
 npx mobilewright test --grep @smoke          # filter by tag (regex, Playwright matching)
 npx mobilewright test --grep-invert @critical
@@ -24,6 +25,7 @@ npx mobilewright test --grep-invert @critical
 - HTML reports go to `mobilewright-report/` (gitignored).
 - The app must be installed on the target before tests run. From the repo root, run
   `npx expo run:android -d "$ANDROID_AVD_NAME"` or `npx expo run:ios --no-bundler --device "$IOS_SIMULATOR_NAME"`.
+- Only `npm run test:ios:record` counts as the pre-merge run (root `AGENTS.md`, "Changes to main"). Plain `npm run test:ios`, a filtered run, `test:ios:ci-sim` and any `test/wdio` run don't.
 
 ## Targets
 

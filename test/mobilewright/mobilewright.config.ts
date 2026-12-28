@@ -40,9 +40,13 @@ function androidDevice() {
 }
 
 // CI's emulator draws in software, so the debug app takes several seconds to show its first screen.
-// Locally the defaults stand.
+// Locally the default waits stand.
 const ci = !!process.env.CI;
 const CI_WAIT_MS = 20_000;
+
+// The time limit for one test, in CI and for iOS everywhere. Some iOS tests pass in 38 to 44 s, so the
+// default 30 s stops them partway. Android keeps that default locally.
+const TEST_LIMIT_MS = 90_000;
 
 export default defineConfig({
   testDir: './tests',
@@ -50,8 +54,8 @@ export default defineConfig({
   // In CI, also print each test as it finishes: the HTML report only appears at the end, so a run
   // that hits the job's time limit otherwise shows nothing after "Running N tests".
   reporter: ci ? [['list'], ['html', { open: 'never' }]] : [['html', { open: 'never' }]],
+  ...((ci || isIos) && { timeout: TEST_LIMIT_MS }),
   ...(ci && {
-    timeout: 90_000,
     expect: { timeout: CI_WAIT_MS },
     use: { actionTimeout: CI_WAIT_MS },
     // The screen's accessibility tree in the report, since CI failures can't be looked at live.
