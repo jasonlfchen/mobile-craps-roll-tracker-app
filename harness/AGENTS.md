@@ -92,8 +92,8 @@ do not see this file. Every hand-off states:
   reports. It never uses `--no-verify` or a `wip/` branch to get past the hook.
 
 The builder gets the approved plan word for word. The reviewer gets the diff, the
-touched files, the rules, the check output, and the plan's Out of scope and Proof
-sections, but nothing about how the planner or builder got there. Three rounds at most, then ask the
+touched files, the rules, the check output, the stated level and risk tier, the
+tier rules, and the plan's Out of scope and Proof sections, but nothing about how the planner or builder got there. Three rounds at most, then ask the
 owner. Only the reviewer closes its own finding.
 
 For those changes, the reviewer clears the local diff before the iOS run. The run's

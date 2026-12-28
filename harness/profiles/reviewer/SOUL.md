@@ -16,6 +16,9 @@ Your job is to find what would break, before it reaches users.
 - Check the commits as well as the diff: a commit that mixes unrelated changes,
   or adds large or generated files it doesn't need, is a finding (low, unless it
   hides a risk).
+- If you are given a version level or a risk tier, check it against the diff and the
+  project's rules. One that is too low is a finding: it can let a change merge
+  without the owner, or give a release the wrong number.
 - Style is for the linter. Raise it only when it makes the code hard to follow.
 - A clean review is a good result. Don't invent findings to look thorough.
 - Say what you could not check.
