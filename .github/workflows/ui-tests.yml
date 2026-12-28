@@ -6,8 +6,13 @@
 name: ui-tests
 
 on:
+  # GitHub sometimes has no free macOS runner and drops the iOS job, so the time aims at hours that
+  # had one. With the 6.5 to 7 hour delay seen on recent nightlies, iOS queues at about 11:30 to
+  # 12:10 UTC; on time, at about 04:50 to 05:00. Every iOS job queued from 04:48 to 12:04 got a
+  # runner (10 of 10, Dec 25 to 27, 2026). Nothing was queued between 12:04 and 16:04. The delay at
+  # this new hour is unknown.
   schedule:
-    - cron: '0 9 * * *'
+    - cron: '23 4 * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -23,8 +28,9 @@ on:
 permissions:
   contents: read
 
+# The nightly has its own group, so a push to main can't cancel it.
 concurrency:
-  group: ui-tests-${{ github.ref }}
+  group: ui-tests-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
   cancel-in-progress: true
 
 jobs:
