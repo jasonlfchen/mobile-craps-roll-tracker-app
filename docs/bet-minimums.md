@@ -43,3 +43,5 @@ These are listed in `docs/craps-payouts.md`. They are not yet in `BetId`, so the
 ## Open questions for the owner
 
 1. **Strategy catalog:** the catalog line bets are fixed at $15, so they are invalid on a $25 table. Should line bets also accept `'minimum'`, as place and field do?
+
+<!-- Temporary: tests that a docs-only pull request can merge. -->
