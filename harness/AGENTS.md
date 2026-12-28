@@ -58,7 +58,8 @@ board and memory are never the queue.
 
 1. Read the board, then the live state (alerts, CI, open PRs). Live state wins.
 2. Collect, dedupe, triage, rank: severity x reachability x exposure / effort.
-3. Take the top item the current phase and tier allow. One item per branch.
+3. Take the top item the current phase and tier allow. A branch never holds two
+   items. An item has more than one branch only when its plan is split.
 4. Hand it off if the phase allows, check the evidence yourself, update the card.
 5. Report. If nothing changed, say so in one line.
 
@@ -70,6 +71,20 @@ board and memory are never the queue.
   an unfixed weakness in the app goes in the draft security advisory instead.
 - **The owner approves every tier 1 plan** before it is built. An edited plan needs
   approval again.
+- **Split a plan that mixes groups** from "What merges how" where there is a clear
+  break, so that the low-risk part can merge without waiting for the owner.
+  - Each part gets its own branch and pull request. The plan lists each one's steps,
+    level, tier and group, and the merge order.
+  - Each part must make sense alone: it passes the Definition of done, can be reverted
+    alone, and is correct without the others. Keep a change with its tests, and with
+    the docs that would be wrong without it.
+  - Merge a group 1 part before another part's iOS run. A pass counts only for the
+    exact files, up to date with main, so merging it later means a new run. Don't
+    split where that adds an iOS run for little gain.
+  - If there is no clear break, keep one pull request and say so in one line. Never
+    split to get around a tier or to make a change look smaller than it is.
+  - Until phase 4, split only where it also makes the review easier: the owner merges
+    every part anyway.
 - **If the builder reports that the plan is wrong,** send its evidence to the
   planner. After two revisions, ask the owner.
 
@@ -90,6 +105,10 @@ do not see this file. Every hand-off states:
   owner has OK'd the local iOS run. Subagents can't ask, so get the answer before
   the hand-off. Without an OK, the builder stops before the run and the push, and
   reports. It never uses `--no-verify` or a `wip/` branch to get past the hook.
+
+The planner also gets the split rule from "Planning", "What merges how" and "Tier 0
+checks", word for word. When a plan is split, hand the builder one pull request at a
+time.
 
 The builder gets the approved plan word for word. The reviewer gets the diff, the
 touched files, the rules, the check output, the stated level and risk tier, the
