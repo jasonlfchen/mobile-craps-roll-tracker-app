@@ -195,6 +195,18 @@ npm run test:android -- --jasmineOpts.grep=@smoke                   # run only t
 
 Ported so far: Basic user flow 1.1. The full setup and the list of ported scenarios are in [test/wdio/README.md](test/wdio/README.md).
 
+## What runs on a schedule
+
+| What | When | Where |
+| --- | --- | --- |
+| UI tests, Android then iOS | Every night, 04:23 UTC | GitHub Actions |
+| CodeQL scan | Monday, 10:00 UTC | GitHub Actions |
+| Dependabot update pull requests | Weekly | GitHub |
+| Harness security check (`craps-security-check`) | Monday and Thursday, 11:00 | The orchestrator's Mac, in its own time zone |
+| Harness weekly digest (`craps-weekly-digest`) | Sunday, 11:00 | The orchestrator's Mac, in its own time zone |
+
+GitHub can start scheduled runs hours late. The two harness jobs only read and report (setup is in [harness/README.md](harness/README.md)), the loops that are still off are in [harness/scheduled-runs.md](harness/scheduled-runs.md), and the live model eval has no schedule.
+
 ## Maintenance harness
 
 The repo includes a harness for looking after itself: four AI agents, run with [Hermes Agent](https://hermes-agent.nousresearch.com/docs), that find maintenance work such as security alerts, flaky tests and dependency updates, and take it through to a reviewed pull request. It is being switched on in phases, and only two read-only reports run on a schedule. The current phase is in [harness/README.md](harness/README.md).
