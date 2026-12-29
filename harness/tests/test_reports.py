@@ -25,6 +25,7 @@ SCRIPTS = Path(__file__).resolve().parents[1] / "profiles" / "orchestrator" / "s
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(SCRIPTS))
 
+import flake_report  # noqa: E402
 import github_read  # noqa: E402
 import security_check  # noqa: E402
 import weekly_digest  # noqa: E402
@@ -32,6 +33,9 @@ import weekly_digest  # noqa: E402
 NOW = datetime(2026, 12, 28, 18, 0, tzinfo=timezone.utc)
 TOKEN = "made_up_for_this_test"
 KEY = "<!-- harness-key: npm:domutils:test/wdio/package-lock.json -->"
+# Where GitHub keeps logs, and the part of such an address that works like a password.
+STORE = "https://productionresultssa7.blob.core.windows.net/logs/"
+SECRET = "made_up_signature"
 
 
 def ago(days):
@@ -90,8 +94,21 @@ class Reply(io.BytesIO):
             self.headers["Link"] = link
 
 
-def http_error(code):
-    return urllib.error.HTTPError(github_read.API, code, "", email.message.Message(), io.BytesIO())
+def http_error(code, **headers):
+    error = urllib.error.HTTPError(github_read.API, code, "", email.message.Message(), io.BytesIO())
+    for name, value in headers.items():
+        error.headers[name] = value
+    return error
+
+
+def log_reply(body, length=None):
+    """A log as GitHub's storage sends it. length is what the reply says its length is."""
+    reply = Reply([])
+    reply.truncate(0)
+    reply.write(body)
+    reply.seek(0)
+    reply.headers["Content-Length"] = str(len(body) if length is None else length)
+    return reply
 
 
 def broken(item, paths):
@@ -143,6 +160,11 @@ class ReportTest(unittest.TestCase):
         if isinstance(reply, Exception):
             raise reply
         return reply if isinstance(reply, Reply) else Reply(reply)
+
+    def add_log(self, job_id, reply):
+        """GitHub answers a request for a log with a temporary address, and that one with the log."""
+        self.replies[f"actions/jobs/{job_id}/logs"] = http_error(302, Location=f"{STORE}{job_id}?sig={SECRET}")
+        self.replies[f"{STORE}{job_id}"] = reply
 
     def run_report(self, script):
         """What the report prints, errors included, and whether it succeeded."""
@@ -587,16 +609,114 @@ class ReadingTest(ReportTest):
         self.assertEqual(self.requests, [])
 
 
+class LogTest(ReportTest):
+    def assert_refused(self, reason):
+        with self.assertRaises(github_read.Unreadable) as caught:
+            github_read.get_log(1)
+        self.assertEqual(str(caught.exception), reason)
+        self.assertNotIn(SECRET, str(caught.exception))
+
+    def test_lines(self):
+        self.add_log(
+            1,
+            log_reply(
+                "\ufeff2026-12-28T10:00:00.1234567Z First\n"
+                "2026-12-28T10:00:01.1234567Z   \x1b[31m✘\x1b[39m  two\x1b]0;x\x07\r\n"
+                "\n"
+                "no time\u2028here".encode()
+            ),
+        )
+        self.assertEqual(github_read.get_log(1), ["First", "  ✘  two ]0;x ", "", "no time here"])
+
+    def test_the_token_goes_only_to_github(self):
+        self.add_log(1, log_reply(b"text"))
+        github_read.get_log(1)
+        api, store = self.requests
+        self.assertEqual(api.full_url, github_read.REPO + "actions/jobs/1/logs")
+        self.assertEqual(api.get_header("Authorization"), f"Bearer {TOKEN}")
+        self.assertEqual(store.full_url, f"{STORE}1?sig={SECRET}")
+        self.assertEqual(store.header_items(), [])
+        self.assertEqual({api.get_method(), store.get_method()}, {"GET"})
+
+    def test_other_addresses_are_refused(self):
+        for address in (
+            "https://example.com/",
+            "http://productionresultssa7.blob.core.windows.net/x",
+            "https://productionresultssa7.blob.core.windows.net.example.com/x",
+            "https://productionresultssa7.blob.core.windows.net@example.com/x",
+            "https://productionresultssa7.blob.core.windows.net:80/x",
+            "https://productionresultssa.blob.core.windows.net/x",
+            "https://otherresultssa7.blob.core.windows.net/x",
+            "https://productionresultssa7xblob.core.windows.net/x",
+            f"{STORE}1 x",
+            f"{STORE}\u00e9",
+            github_read.API,
+            "/logs/1",
+            "",
+        ):
+            with self.subTest(address=address):
+                self.requests.clear()
+                self.replies["actions/jobs/1/logs"] = http_error(302, Location=address)
+                self.assert_refused("refused an address that isn't where GitHub keeps logs")
+                self.assertEqual(len(self.requests), 1)
+
+    def test_no_address(self):
+        for reply in (http_error(302), log_reply(b"text")):
+            self.replies["actions/jobs/1/logs"] = reply
+            self.assert_refused("refused an address that isn't where GitHub keeps logs")
+
+    def test_a_second_redirect_is_refused(self):
+        self.add_log(1, http_error(302, Location=f"{STORE}2"))
+        self.assert_refused("HTTP 302")
+        self.assertEqual(len(self.requests), 2)
+
+    def test_errors(self):
+        for code in (403, 410):
+            self.replies["actions/jobs/1/logs"] = http_error(code)
+            self.assert_refused(f"HTTP {code}")
+            self.add_log(1, http_error(code))
+            self.assert_refused(f"HTTP {code}")
+        self.sleep.assert_not_called()
+
+    def test_size_limit(self):
+        with mock.patch.object(github_read, "LOG_LIMIT", 1_000_000):
+            self.add_log(1, log_reply(b"x" * 1_000_000))
+            self.assertEqual(len(github_read.get_log(1)[0]), 1_000_000)
+            self.add_log(1, log_reply(b"x" * 1_000_001))
+            self.assert_refused("the log is over 1 MB")
+
+    def test_a_log_that_stops_too_early(self):
+        self.add_log(1, log_reply(b"text", length=5))
+        with mock.patch.object(github_read, "waits", []):
+            self.assert_refused("no connection (IncompleteRead)")
+
+
 class ReadOnlyTest(ReportTest):
     def test_every_request_is_a_get_to_github(self):
-        for script in (security_check, weekly_digest):
+        self.replies["actions/workflows/ui-tests.yml/runs"] = {
+            "total_count": 1,
+            "workflow_runs": [{"id": 1, "created_at": ago(1), "conclusion": "success"}]
+        }
+        times = dict.fromkeys(("created_at", "started_at", "completed_at"), ago(1))
+        job = {"id": 1, "run_id": 1, "name": "ios", "status": "completed", "conclusion": "success", "steps": [{}]}
+        self.replies["actions/runs/1/jobs"] = {"total_count": 1, "jobs": [{**job, **times}]}
+        text = "Running 1 test using 1 worker\n  ✓  1 a.ts:1:1 › Form › opens (2.0s)\n  1 passed (2.0s)\n"
+        self.add_log(1, log_reply(text.encode()))
+        by_owner = {"user": {"login": "jasonlfchen"}, "comments": 0}
+        self.replies["issues"] = [issue(body="<!-- harness-key: flake:x -->", **by_owner), pull(1, **by_owner)]
+        self.replies["issues/8/comments"] = []
+        for script in (security_check, weekly_digest, flake_report):
             self.requests.clear()
-            self.assertTrue(self.run_report(script)[1])
+            text, ok = self.run_report(script)
+            self.assertTrue(ok, text)
             self.assertGreaterEqual(len(self.requests), 5)
             for request in self.requests:
                 self.assertEqual(request.get_method(), "GET")
                 self.assertIsNone(request.data)
-                self.assertTrue(request.full_url.startswith("https://api.github.com/"), request.full_url)
+                if script is flake_report and request.full_url.startswith(STORE):
+                    self.assertEqual(request.header_items(), [])
+                else:
+                    self.assertTrue(request.full_url.startswith("https://api.github.com/"), request.full_url)
 
     def test_next_page_elsewhere_is_refused(self):
         for elsewhere in ("https://example.com/", "https://api.github.com.example.com/", "http://api.github.com/"):
@@ -640,15 +760,19 @@ class StatusLineTest(unittest.TestCase):
         return done.stdout
 
     def test_no_report_yet(self):
-        self.assertEqual(self.line(), "Harness reports: security no report yet | digest no report yet\n")
+        self.assertEqual(
+            self.line(), "Harness reports: security no report yet | digest no report yet | flakes no report yet\n"
+        )
 
     def test_ok_and_failed(self):
         ok = self.save("craps-security-check", 1, "End of report")
         failed = self.save("craps-weekly-digest", 2, "NOT READ: Dependabot alerts: HTTP 401")
+        flakes = self.save("craps-flake-report", 3, "End of report")
         self.assertEqual(
             self.line(),
             time.strftime("Harness reports: security %a %H:%M ok", ok)
-            + time.strftime(" | digest %a %H:%M FAILED\n", failed),
+            + time.strftime(" | digest %a %H:%M FAILED", failed)
+            + time.strftime(" | flakes %a %H:%M ok\n", flakes),
         )
 
     def test_the_newest_report_counts(self):
@@ -656,26 +780,35 @@ class StatusLineTest(unittest.TestCase):
         self.save("craps-security-check", 1, "NOT READ: Dependabot alerts: HTTP 401")
         self.save("craps-weekly-digest", 3, "NOT READ: Dependabot alerts: HTTP 401")
         self.save("craps-weekly-digest", 1, "End of report")
-        self.assertRegex(self.line(), r"security \w+ [\d:]+ FAILED \| digest \w+ [\d:]+ ok\n")
+        self.save("craps-flake-report", 3, "End of report")
+        self.save("craps-flake-report", 1, "NOT READ: UI test runs: HTTP 401")
+        self.assertRegex(
+            self.line(), r"security \w+ [\d:]+ FAILED \| digest \w+ [\d:]+ ok \| flakes \w+ [\d:]+ FAILED\n"
+        )
 
     def test_overdue_after_5_and_8_days(self):
         self.save("craps-security-check", 4.9, "End of report")
         self.save("craps-weekly-digest", 7.9, "End of report")
-        self.assertRegex(self.line(), r"security .* ok \| digest .* ok\n")
+        self.save("craps-flake-report", 7.9, "End of report")
+        self.assertRegex(self.line(), r"security .* ok \| digest .* ok \| flakes .* ok\n")
         shutil.rmtree(self.profile / "cron")
         security = self.save("craps-security-check", 5.1, "End of report")
         digest = self.save("craps-weekly-digest", 8.1, "End of report")
+        flakes = self.save("craps-flake-report", 8.1, "End of report")
         self.assertEqual(
             self.line(),
             time.strftime("Harness reports: security OVERDUE, last %a %d %b", security)
-            + time.strftime(" | digest OVERDUE, last %a %d %b\n", digest),
+            + time.strftime(" | digest OVERDUE, last %a %d %b", digest)
+            + time.strftime(" | flakes OVERDUE, last %a %d %b\n", flakes),
         )
 
 
 class JobsTest(unittest.TestCase):
     def test_shipped_jobs_start_a_script_and_no_agent(self):
         jobs = json.loads((SCRIPTS.parent / "cron" / "jobs.json").read_text())["jobs"]
-        self.assertEqual([job["id"] for job in jobs], ["craps-security-check", "craps-weekly-digest"])
+        self.assertEqual(
+            [job["id"] for job in jobs], ["craps-security-check", "craps-weekly-digest", "craps-flake-report"]
+        )
         status_line = (SCRIPTS / "report_status.sh").read_text()
         for job in jobs:
             self.assertIs(job["no_agent"], True)

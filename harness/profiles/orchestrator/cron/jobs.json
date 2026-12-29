@@ -19,6 +19,16 @@
       "schedule_display": "0 11 * * 0",
       "deliver": "local",
       "catch_up": true
+    },
+    {
+      "id": "craps-flake-report",
+      "name": "Craps flake report",
+      "script": "flake_report.py",
+      "no_agent": true,
+      "schedule": { "kind": "cron", "expr": "0 11 * * 5", "display": "0 11 * * 5" },
+      "schedule_display": "0 11 * * 5",
+      "deliver": "local",
+      "catch_up": true
     }
   ]
 }

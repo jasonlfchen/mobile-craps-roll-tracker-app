@@ -24,4 +24,4 @@ status() {
   fi
 }
 
-echo "Harness reports: $(status security craps-security-check 5) | $(status digest craps-weekly-digest 8)"
+echo "Harness reports: $(status security craps-security-check 5) | $(status digest craps-weekly-digest 8) | $(status flakes craps-flake-report 8)"
