@@ -178,16 +178,33 @@ hermes -p craps-orchestrator config set terminal.env_passthrough \
 hermes gateway restart
 ```
 
-6. Check that the token can't write. Paste it from `.env` when `read` waits for it. All three lines
-   must say 403. A 422 means that it can write: stop and delete it. The token goes to `curl` through
-   a pipe, because other programs can read a command's arguments.
+6. Check that the token can't write. First look at its page on GitHub: it must list only the four
+   permissions from step 2 and Metadata, all read-only, for this repo only. Then run this second check,
+   which tries only three kinds of change. The label `bug` must exist. Paste the whole block, then paste
+   the token from `.env` when it asks. It passes only if all three requests say 403 with "Resource not
+   accessible by personal access token". On any 2xx or 422, treat the token as able to write: stop and
+   delete it. Anything else, such as 000 or 401, shows nothing: find out why and run it again. While the
+   label exists, none of the requests can change anything, because the commit doesn't exist and the
+   change to the alert is empty. The token goes to `curl` through a pipe, because other programs can
+   read a command's arguments. The block also turns tracing off and ignores your `curl` settings, so
+   that neither shows the token.
 
 ```bash
-read -rs T; api=https://api.github.com/repos/jasonlfchen/mobile-craps-roll-tracker-app
-for p in "POST issues" "POST git/refs" "PATCH dependabot/alerts/30"; do
-  printf 'Authorization: Bearer %s' "$T" |
-    curl -s -o /dev/null -w "$p %{http_code}\n" -X "${p% *}" -H @- -d '{}' "$api/${p#* }"
-done; unset T
+{
+  set +x
+  api=https://api.github.com/repos/jasonlfchen/mobile-craps-roll-tracker-app
+  try() {
+    echo "$1 $2"
+    printf 'Authorization: Bearer %s' "$T" |
+      curl -q -sS -w '\n%{http_code}\n' -X "$1" -H @- -d "$3" "$api/$2" |
+      grep -E '^[0-9]{3}$|"(message|code)"'
+  }
+  printf 'Token (stays hidden): '; read -rs T; echo
+  try POST labels '{"name":"bug","color":"d73a4a"}'
+  try POST git/refs '{"ref":"refs/heads/token-write-test","sha":"0000000000000000000000000000000000000000"}'
+  try PATCH dependabot/alerts/30 '{}'
+  unset T
+}
 ```
 
 7. Create a draft security advisory called "Test" in the repo's Security tab. Drafts are private. Don't
