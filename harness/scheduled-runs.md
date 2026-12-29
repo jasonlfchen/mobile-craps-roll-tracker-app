@@ -31,11 +31,14 @@ How often a loop runs and what it runs after come from `docs/harness-architectur
 | Upstream watcher            | Sunday, in the digest | -                        | Primary                 | 1                                                   | off                            | #45           |
 | Branch and worktree cleanup | Sunday                | -                        | Primary                 | 1 lists, 3 deletes                                  | off                            | #42           |
 | Refactor audit              | Wednesday             | -                        | Primary                 | 3, or 4 for UI code                                 | off                            | #41           |
-| Flake triage                | Friday                | The week's UI runs       | Primary, Mac for reruns | 1 reports, 2 opens issues, 4 reruns on a device     | off                            | #39           |
+| Flake triage                | Friday                | The week's UI runs       | Primary, Mac for reruns | 1 reports, 2 opens issues, 4 reruns on a device     | 1                              | #39           |
 | Dependency upgrades         | Saturday              | -                        | Mac                     | 4                                                   | off                            | #40           |
 | Live eval                   | Nightly               | -                        | Not set                 | None: needs the cap and the owner's OK for each run | off                            | #46           |
 
 Flake triage can run more often if the suite grows. A known problem test doesn't wait for it.
+A failure is worth an issue if the same error on the same platform hit two or more jobs, or if
+a test failed outright or failed in two or more jobs. A pass on a retry counts as a failed try.
+A job with no result doesn't count.
 
 Already running on GitHub: the eval dry run on every pull request, the nightly UI run, and
 Dependabot's weekly update pull requests, which skip Expo, React and React Native packages.

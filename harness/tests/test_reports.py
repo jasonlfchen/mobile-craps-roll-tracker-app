@@ -760,15 +760,19 @@ class StatusLineTest(unittest.TestCase):
         return done.stdout
 
     def test_no_report_yet(self):
-        self.assertEqual(self.line(), "Harness reports: security no report yet | digest no report yet\n")
+        self.assertEqual(
+            self.line(), "Harness reports: security no report yet | digest no report yet | flakes no report yet\n"
+        )
 
     def test_ok_and_failed(self):
         ok = self.save("craps-security-check", 1, "End of report")
         failed = self.save("craps-weekly-digest", 2, "NOT READ: Dependabot alerts: HTTP 401")
+        flakes = self.save("craps-flake-report", 3, "End of report")
         self.assertEqual(
             self.line(),
             time.strftime("Harness reports: security %a %H:%M ok", ok)
-            + time.strftime(" | digest %a %H:%M FAILED\n", failed),
+            + time.strftime(" | digest %a %H:%M FAILED", failed)
+            + time.strftime(" | flakes %a %H:%M ok\n", flakes),
         )
 
     def test_the_newest_report_counts(self):
@@ -776,26 +780,35 @@ class StatusLineTest(unittest.TestCase):
         self.save("craps-security-check", 1, "NOT READ: Dependabot alerts: HTTP 401")
         self.save("craps-weekly-digest", 3, "NOT READ: Dependabot alerts: HTTP 401")
         self.save("craps-weekly-digest", 1, "End of report")
-        self.assertRegex(self.line(), r"security \w+ [\d:]+ FAILED \| digest \w+ [\d:]+ ok\n")
+        self.save("craps-flake-report", 3, "End of report")
+        self.save("craps-flake-report", 1, "NOT READ: UI test runs: HTTP 401")
+        self.assertRegex(
+            self.line(), r"security \w+ [\d:]+ FAILED \| digest \w+ [\d:]+ ok \| flakes \w+ [\d:]+ FAILED\n"
+        )
 
     def test_overdue_after_5_and_8_days(self):
         self.save("craps-security-check", 4.9, "End of report")
         self.save("craps-weekly-digest", 7.9, "End of report")
-        self.assertRegex(self.line(), r"security .* ok \| digest .* ok\n")
+        self.save("craps-flake-report", 7.9, "End of report")
+        self.assertRegex(self.line(), r"security .* ok \| digest .* ok \| flakes .* ok\n")
         shutil.rmtree(self.profile / "cron")
         security = self.save("craps-security-check", 5.1, "End of report")
         digest = self.save("craps-weekly-digest", 8.1, "End of report")
+        flakes = self.save("craps-flake-report", 8.1, "End of report")
         self.assertEqual(
             self.line(),
             time.strftime("Harness reports: security OVERDUE, last %a %d %b", security)
-            + time.strftime(" | digest OVERDUE, last %a %d %b\n", digest),
+            + time.strftime(" | digest OVERDUE, last %a %d %b", digest)
+            + time.strftime(" | flakes OVERDUE, last %a %d %b\n", flakes),
         )
 
 
 class JobsTest(unittest.TestCase):
     def test_shipped_jobs_start_a_script_and_no_agent(self):
         jobs = json.loads((SCRIPTS.parent / "cron" / "jobs.json").read_text())["jobs"]
-        self.assertEqual([job["id"] for job in jobs], ["craps-security-check", "craps-weekly-digest"])
+        self.assertEqual(
+            [job["id"] for job in jobs], ["craps-security-check", "craps-weekly-digest", "craps-flake-report"]
+        )
         status_line = (SCRIPTS / "report_status.sh").read_text()
         for job in jobs:
             self.assertIs(job["no_agent"], True)

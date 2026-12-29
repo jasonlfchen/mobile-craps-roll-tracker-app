@@ -88,7 +88,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <p>A harness that keeps the craps roll tracker secure, tested and tidy on a schedule. Hermes Agent runs
       the loops on two machines: an always-on primary that schedules, and this Mac as a worker for the devices. Claude writes the fixes, and GPT-6.3 Astra reviews them. GitHub CI and branch protection decide
       what is promoted. From phase 4, tier 0 changes merge themselves; everything else waits for you.</p>
-    <div class="ver">Version 0.7 · 29 Dec 2026 · draft, theoretical design</div>
+    <div class="ver">Version 0.7.1 · 29 Dec 2026 · draft, theoretical design</div>
   </div>
 </header>
 
@@ -294,8 +294,8 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
       primary wakes for them. The rest run on the primary and in the cloud.</p>
     <div class="week" id="weekGrid"></div>
     <p class="always">After every merge: check that the alerts it targeted closed. On every PR: the eval dry
-      run. Nightly, later: the live eval, which stays off until you set a monthly cap and approve each run. Flake triage
-      isn't switched on yet.</p>
+      run. Nightly, later: the live eval, which stays off until you set a monthly cap and approve each run. For now,
+      flake triage only reports.</p>
   </div>
 </section>
 
@@ -507,6 +507,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <table class="stack">
       <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
       <tbody>
+        <tr><td><b>0.7.1</b></td><td>29 Dec 2026</td><td>Flake triage starts with step 1, a read-only report every Friday. The design is unchanged.</td></tr>
         <tr><td><b>0.7</b></td><td>29 Dec 2026</td><td><ul>
           <li>Four steps say what a scheduled run may do. Each loop has its own step, in <code>harness/scheduled-runs.md</code>.</li>
           <li>Flake triage moves from nightly to weekly, on Friday. It reviews the week's failed tests before it opens an issue.</li>

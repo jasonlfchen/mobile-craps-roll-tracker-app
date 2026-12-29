@@ -205,13 +205,14 @@ Ported so far: Basic user flow 1.1. The full setup and the list of ported scenar
 | CodeQL scan | Monday, 10:00 UTC | GitHub Actions |
 | Dependabot update pull requests | Weekly | GitHub |
 | Harness security check (`craps-security-check`) | Monday and Thursday, 11:00 | The orchestrator's Mac, in its own time zone |
+| Harness flake report (`craps-flake-report`) | Friday, 11:00 | The orchestrator's Mac, in its own time zone |
 | Harness weekly digest (`craps-weekly-digest`) | Sunday, 11:00 | The orchestrator's Mac, in its own time zone |
 
-GitHub can start scheduled runs hours late. The two harness jobs only read and report (setup is in [harness/README.md](harness/README.md)), the loops that are still off are in [harness/scheduled-runs.md](harness/scheduled-runs.md), and the live model eval has no schedule.
+GitHub can start scheduled runs hours late. The three harness jobs only read and report (setup is in [harness/README.md](harness/README.md)), the loops that are still off are in [harness/scheduled-runs.md](harness/scheduled-runs.md), and the live model eval has no schedule.
 
 ## Maintenance harness
 
-The repo includes a harness for looking after itself: four AI agents, run with [Hermes Agent](https://hermes-agent.nousresearch.com/docs), that find maintenance work such as security alerts, flaky tests and dependency updates, and take it through to a reviewed pull request. It is being switched on in phases, and only two read-only reports run on a schedule. The current phase is in [harness/README.md](harness/README.md).
+The repo includes a harness for looking after itself: four AI agents, run with [Hermes Agent](https://hermes-agent.nousresearch.com/docs), that find maintenance work such as security alerts, flaky tests and dependency updates, and take it through to a reviewed pull request. It is being switched on in phases, and only three read-only reports run on a schedule. The current phase is in [harness/README.md](harness/README.md).
 
 ![Diagram of the harness: an always-on primary machine schedules the work, Claude plans and builds, GPT-6.3 Astra reviews, a Mac runs the UI tests, and GitHub checks every change. The owner merges tier 1 changes and approves releases.](docs/images/harness-diagram.png)
 
