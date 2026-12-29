@@ -235,7 +235,7 @@ src/
   __mocks__/    Jest mocks for third-party libraries
 docs/           Reference tables (bet minimums, craps payouts), the release steps and the harness architecture page (docs/local/ is ignored)
 harness/        Maintenance harness: the orchestrator's rules, and the agent profiles in profiles/
-scripts/        Release, dependency audit and local iOS run scripts
+scripts/        Release, dependency audit, local iOS run and iOS retry scripts
 .githooks/      Pre-commit and pre-push hooks
 .github/        CI workflows, Dependabot config and a record of the ruleset for main
 test/
