@@ -99,7 +99,39 @@ if [ "$bundled" != 1 ]; then
   echo "(screenshots and the app log) in the job artifact." >&2
   exit 1
 fi
-xcrun simctl terminate "$IOS_SIMULATOR_NAME" "$BUNDLE_ID" > /dev/null 2>&1 || true
 
+# The rest is `npm run test:ios` with the agent check in the middle. If that script changes, change
+# this too. boot-simulator.sh closes the app, clears its data and opens the Simulator window, so it
+# runs before the check: after it, it would disturb what was just checked (#11).
 cd "$PKG_DIR"
-npm run test:ios
+bash ../scripts/boot-simulator.sh
+
+# Install and start the test agent now. On a new simulator that can take longer than the limits
+# inside the first spec (20 s for the agent, 60 s for the connection), and that spec could then fail
+# while launching the app (#11). The specs reuse the running agent, so keep this right before them.
+bash scripts/start-ios-agent.sh
+specs_start="$(date +%s)"
+status=0
+MOBILEWRIGHT_PLATFORM=ios npm test || status=$?
+
+# Save what the agent and the app logged in the first 5 minutes of the specs, to show which was slow
+# if the first spec failed in its setup (#11). It runs in the background with a limit of 60 s, so that
+# neither a failure nor a hang here can change the specs' result.
+# SIGTERM first, because only that also stops the process `simctl spawn` started in the simulator.
+xcrun simctl spawn "$IOS_SIMULATOR_NAME" log show --start "@$specs_start" --end "@$((specs_start + 300))" \
+  --style compact --predicate 'process == "devicekit-iosUITests-Runner" OR process == "crapsrolltracker"' \
+  > "$RESULTS_DIR/first-spec.log" 2> /dev/null &
+log_pid=$!
+for _ in $(seq 1 60); do
+  kill -0 "$log_pid" 2> /dev/null || break
+  sleep 1
+done
+if kill -TERM "$log_pid" 2> /dev/null; then
+  sleep 2
+  kill -KILL "$log_pid" 2> /dev/null || true
+  wait "$log_pid" 2> /dev/null || true
+  echo "Saving ios-launch/first-spec.log took over 60 s and was stopped." >&2
+elif ! wait "$log_pid"; then
+  echo "ios-launch/first-spec.log could not be saved." >&2
+fi
+exit "$status"
