@@ -51,6 +51,10 @@ jobs:
       - name: Jest
         run: npm test -- --ci
 
+      # The harness's scheduled reports, with canned replies: no network and no token.
+      - name: Harness tests
+        run: python3 -m unittest discover -s harness/tests
+
       # Fails on a high or critical advisory in the app's production dependencies, unless
       # scripts/audit-allowlist.json lists it with the reason the app isn't affected. Dev
       # dependencies (Jest, ESLint, the test packages) never ship, so they are left out.
