@@ -88,7 +88,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <p>A harness that keeps the craps roll tracker secure, tested and tidy on a schedule. Hermes Agent runs
       the loops on two machines: an always-on primary that schedules, and this Mac as a worker for the devices. Claude writes the fixes, and GPT-6.3 Astra reviews them. GitHub CI and branch protection decide
       what is promoted. From phase 4, tier 0 changes merge themselves; everything else waits for you.</p>
-    <div class="ver">Version 0.5.1 · 28 Dec 2026 · draft, theoretical design</div>
+    <div class="ver">Version 0.6 · 28 Dec 2026 · draft, theoretical design</div>
   </div>
 </header>
 
@@ -255,11 +255,23 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
           <li><code>merge-rules.md</code> and <code>change-record.md</code>: longer rules, read when a step needs them.</li>
           <li><code>profiles/</code>: the identity, model and tools of the orchestrator, planner, builder and reviewer, installed into Hermes from a checkout.</li>
           <li>One orchestrator per repo. Each developer installs only the planner, builder and reviewer.</li>
-          <li>Four phases, moved on by you: propose only, then plan, then build with PRs (now), then auto-merge for tier 0.</li>
           <li>Keys, memory and sessions stay out of the repo.</li>
         </ul>
       </div>
     </div>
+    <h3 style="margin-top:24px">Four phases, moved on by you</h3>
+    <table class="stack">
+      <thead><tr><th>Phase</th><th>Name</th><th>What it adds</th><th>Who merges</th></tr></thead>
+      <tbody>
+        <tr><td><b>1</b></td><td>Propose only</td><td>Triage, ranking and reports.</td><td>You</td></tr>
+        <tr><td><b>2</b></td><td>Also plan</td><td>The planner writes plans. No code.</td><td>You</td></tr>
+        <tr><td><b>3, current</b></td><td>Also build</td><td>The builder builds approved plans and opens pull requests.</td><td>You</td></tr>
+        <tr><td><b>4</b></td><td>Also auto-merge tier 0</td><td>The harness merges tier 0 changes that the reviewer cleared and CI passed.</td><td>The harness for tier 0, you for the rest</td></tr>
+      </tbody>
+    </table>
+    <p class="note" style="margin-top:12px">The full definitions are in <code>harness/AGENTS.md</code>, under "Current phase". What
+      should be true before phase 4, and what leads back to phase 3, is in <code>harness/merge-rules.md</code>, under
+      "Moving to phase 4" and "Moving back to phase 3". Meeting the criteria never moves the phase: only you do.</p>
   </div>
 </section>
 
@@ -480,6 +492,10 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <table class="stack">
       <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
       <tbody>
+        <tr><td><b>0.6</b></td><td>28 Dec 2026</td><td><ul>
+          <li>Moving to phase 4 gets written criteria, and so does moving back to phase 3. You still decide both.</li>
+          <li>A table shows the four phases and marks the current one. The phase doesn't change.</li>
+        </ul></td></tr>
         <tr><td><b>0.5.1</b></td><td>28 Dec 2026</td><td>The merge rules and the full change record rules move to their own files in <code>harness/</code>. No rule changes.</td></tr>
         <tr><td><b>0.5</b></td><td>28 Dec 2026</td><td><ul>
           <li>The outcome of every merged pull request is recorded in one public issue.</li>
