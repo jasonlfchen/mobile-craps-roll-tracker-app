@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 # Install Mobilewright's on-device agent (DeviceKit, the helper app that reads and taps the screen)
-# on the simulator in IOS_SIMULATOR_NAME, start it, and check that it sees our app in front.
-# ci-run-ios.sh runs it before the specs. The simulator must be booted, with the app installed.
+# on the simulator in IOS_SIMULATOR_NAME, start it, and check that it sees our app in front after a
+# cold start. ci-run-ios.sh runs it right before the specs. The simulator must be booted, with the
+# app installed.
 #
-# The rounds below are setup, not test retries: mobilecli gives the agent 20 s to answer and then
-# stops it, which a new simulator on a slow runner can exceed. Every failed round is printed, and if
-# no round works this exits 1 and leaves a screenshot and mobilecli's daemon.log in ios-launch/.
+# Each round does what the first spec's setup does: close the app, ask the agent what is in front,
+# launch the app and ask again. With the app already open the check proves too little, because a
+# launch then only brings it forward (#11). Two rounds in a row must work, so that one lucky start
+# isn't enough.
+#
+# The rounds are setup, not test retries: mobilecli gives the agent 20 s to answer and then stops it,
+# which a new simulator on a slow runner can exceed. Every failed round is printed, and if two in a
+# row never work this exits 1 and leaves a screenshot and mobilecli's daemon.log in ios-launch/.
 # It never touches the simulator in IOS_MANUAL_NAME (kept for manual testing).
 set -euo pipefail
 
@@ -15,12 +21,15 @@ REPO_ROOT="$(cd "$PKG_DIR/../.." && pwd)"
 MOBILECLI="$PKG_DIR/node_modules/.bin/mobilecli"
 RESULTS_DIR="$REPO_ROOT/ios-launch"
 ROUNDS=5
+GOOD_ROUNDS=2    # how many must work in a row
 FRONT_TIMEOUT=20 # seconds for our app to come to the front after a launch
 
 # Limits in seconds for one command, because mobilecli waits for its daemon without a limit. Each is
 # above the slowest CI time seen for its step (#11), so that a slow start isn't cut off. If all of
-# them run out, the script takes about 23 minutes of the job's 90.
+# them run out, the script takes about 25 minutes of the job's 90.
 INSTALL_LIMIT=180 # the install took up to about 66 s, and the whole first device setup up to 154 s
+CLOSE_LIMIT=30
+RUNNING_LIMIT=5
 START_LIMIT=120   # setups that worked were done at most 80 s after the install, this start included
 LAUNCH_LIMIT=60   # Mobilewright's whole launch step took up to 20 s
 POLL_LIMIT=30     # the agent has just answered; if it stopped since, the next round starts it again
@@ -78,44 +87,75 @@ run_limited() {
   return "$status"
 }
 
-# Succeeds only if mobilecli did, and its whole output is one "ok" answer that names our app.
-# Otherwise puts what it said in $front.
+# Returns 0 only if mobilecli succeeded, and its whole output is one "ok" answer that names our app.
+# Returns 1 if that answer names another app, which it puts in $front. Returns 2, with the reason in
+# $error, if the call failed or the answer is anything else.
 app_in_front() {
-  if ! run_limited "$POLL_LIMIT" "$MOBILECLI" apps foreground --device "$IOS_SIMULATOR_NAME"; then
-    front="unknown, the check failed: $error"
-    return 1
-  fi
+  run_limited "$POLL_LIMIT" "$MOBILECLI" apps foreground --device "$IOS_SIMULATOR_NAME" || return 2
   if jq -es --arg app "$BUNDLE_ID" 'length == 1 and .[0].status == "ok" and .[0].data.packageName == $app' \
     "$OUTPUT_DIR/out" > /dev/null 2>&1; then
     return 0
   fi
-  front="$(jq -ers 'select(length == 1 and .[0].status == "ok") | .[0].data.packageName' \
-    "$OUTPUT_DIR/out" 2> /dev/null)" || front="unknown, unexpected answer: $(cat "$OUTPUT_DIR/out")"
-  return 1
+  if front="$(jq -ers 'select(length == 1 and .[0].status == "ok") | .[0].data.packageName |
+    select(type == "string" and length > 0)' "$OUTPUT_DIR/out" 2> /dev/null)"; then
+    return 1
+  fi
+  error="unexpected answer: $(cat "$OUTPUT_DIR/out")"
+  return 2
 }
 
-# Runs one round. Prints why it failed and returns 1, or returns 0 once our app is in front.
+# Runs one round and prints the seconds each step took. Returns 0 once our app is in front after a
+# cold start. Otherwise prints why the round failed and returns 1.
 try_round() {
-  local round="$1" start=$SECONDS deadline
-  # Asking for the foreground app starts the agent if it isn't running.
-  if ! run_limited "$START_LIMIT" "$MOBILECLI" apps foreground --device "$IOS_SIMULATOR_NAME"; then
-    echo "Round $round of $ROUNDS: the agent did not start after $((SECONDS - start)) s: $error"
-    return 1
+  local name="Round $1 of $ROUNDS" start=$SECONDS answer running close_error
+  if ! run_limited "$CLOSE_LIMIT" xcrun simctl terminate "$IOS_SIMULATOR_NAME" "$BUNDLE_ID"; then
+    # This also fails when the app wasn't running, with a text that could differ between Xcode
+    # versions. So look for the app's process on the Mac instead: pgrep exits 1 if there is none.
+    close_error="$error"
+    running=0
+    run_limited "$RUNNING_LIMIT" pgrep -f "/$IOS_SIMULATOR_NAME/.*/crapsrolltracker[.]app/" || running=$?
+    if [ "$running" != 1 ]; then
+      if [ "$running" = 0 ]; then error="it is still running"; fi
+      echo "$name: the app did not close after $((SECONDS - start)) s: $close_error (then checked: $error)"
+      return 1
+    fi
   fi
-  echo "Round $round of $ROUNDS: the agent answered after $((SECONDS - start)) s."
+  echo "$name: the app was closed after $((SECONDS - start)) s."
 
-  # Starting the agent can leave it in front of our app, so bring the app back and check.
-  if ! run_limited "$LAUNCH_LIMIT" "$MOBILECLI" apps launch "$BUNDLE_ID" --device "$IOS_SIMULATOR_NAME"; then
-    echo "Round $round of $ROUNDS: the app did not launch after $((SECONDS - start)) s: $error"
+  # Asking for the foreground app starts the agent if it isn't running. Mobilewright also does this
+  # before it launches the app, because a starting agent would push the app to the back.
+  start=$SECONDS
+  if ! run_limited "$START_LIMIT" "$MOBILECLI" apps foreground --device "$IOS_SIMULATOR_NAME"; then
+    echo "$name: the agent did not answer after $((SECONDS - start)) s: $error"
     return 1
   fi
-  deadline=$((SECONDS + FRONT_TIMEOUT))
+  echo "$name: the agent answered after $((SECONDS - start)) s."
+
+  start=$SECONDS
+  if ! run_limited "$LAUNCH_LIMIT" "$MOBILECLI" apps launch "$BUNDLE_ID" --device "$IOS_SIMULATOR_NAME"; then
+    echo "$name: the app did not launch after $((SECONDS - start)) s: $error"
+    return 1
+  fi
+  echo "$name: the app launched after $((SECONDS - start)) s."
+
+  # As in Mobilewright: if another app is in front it asks again, but a failed call ends the launch at
+  # once. Asking again after a failed call would hide the failure that broke the first spec (#11).
+  start=$SECONDS
   while :; do
-    if app_in_front; then return 0; fi
-    if [ "$SECONDS" -ge "$deadline" ]; then break; fi
+    answer=0
+    app_in_front || answer=$?
+    if [ "$answer" = 0 ]; then
+      echo "$name: the app was in front after $((SECONDS - start)) s."
+      return 0
+    fi
+    if [ "$answer" = 2 ]; then
+      echo "$name: the agent did not say what is in front after $((SECONDS - start)) s: $error"
+      return 1
+    fi
+    if [ $((SECONDS - start)) -ge "$FRONT_TIMEOUT" ]; then break; fi
     sleep 1
   done
-  echo "Round $round of $ROUNDS: $BUNDLE_ID was not in front after $((SECONDS - start)) s. In front: $front"
+  echo "$name: $BUNDLE_ID was not in front after $((SECONDS - start)) s. In front: $front"
   return 1
 }
 
@@ -137,13 +177,19 @@ fi
 install_time=$((SECONDS - install_start))
 
 rounds_start=$SECONDS
+good=0
 for round in $(seq 1 "$ROUNDS"); do
   if try_round "$round"; then
-    echo "Agent ready: round $round, $((SECONDS - rounds_start)) s (install: $install_time s)"
+    good=$((good + 1))
+  else
+    good=0
+  fi
+  if [ "$good" = "$GOOD_ROUNDS" ]; then
+    echo "Agent ready: $good cold starts in a row (round $round, $((SECONDS - rounds_start)) s, install: $install_time s)"
     exit 0
   fi
 done
 
-echo "The test agent was not ready after $ROUNDS rounds, $((SECONDS - rounds_start)) s (install: $install_time s)." >&2
+echo "The test agent never had $GOOD_ROUNDS good rounds in a row in $ROUNDS rounds, $((SECONDS - rounds_start)) s (install: $install_time s)." >&2
 save_diagnostics
 exit 1
