@@ -4,8 +4,8 @@ The agents that look after this repo: their identity, rules and settings. The
 design and the reasons are in
 [docs/harness-architecture.html](../docs/harness-architecture.html).
 
-**Status: phase 3, also build.** Nothing here runs by itself, and no scheduled
-job ships with it.
+**Status: phase 3, also build.** Only two read-only reports run on a schedule, once
+the owner switches them on (see "Scheduled reports").
 
 ## What is here
 
@@ -15,13 +15,15 @@ job ships with it.
 | `merge-rules.md`         | Merge groups, tier checks, low-risk candidates, plan splits | When the orchestrator reads it     |
 | `change-record.md`       | How merged pull requests are recorded                       | When the orchestrator reads it     |
 | `scheduled-runs.md`      | What each scheduled loop may do, and its current step       | When the orchestrator reads it     |
-| `profiles/orchestrator/` | One per repo. Triage, ranking, hand-offs                    | After install or update            |
+| `profiles/orchestrator/` | One per repo. Triage, ranking, hand-offs, scheduled reports | After install or update            |
 | `profiles/planner/`      | Turns one work item into a plan. No code                    | After install or update            |
 | `profiles/builder/`      | Writes one fix, with proof                                  | After install or update            |
 | `profiles/reviewer/`     | Reviews a diff, from a second model vendor                  | After install or update            |
+| `tests/`                 | Tests of the scheduled reports                              | In CI. Not installed               |
 
 Each profile has a `SOUL.md` (who it is and its hard limits), a `config.yaml`
-(model and tools) and a `distribution.yaml` (what Hermes installs). The limits are
+(model and tools) and a `distribution.yaml` (what Hermes installs). The orchestrator
+also has `scripts/` and `cron/`, the scheduled reports. The limits are
 in `SOUL.md` because a hand-off, or a job with no working directory, never loads
 `AGENTS.md`.
 
@@ -89,7 +91,9 @@ it back, run `gh auth switch --user <your account>` in your own terminal.
 
 **2. Set up git and the profiles.** Do this also for profiles you installed earlier,
 because an ordinary update doesn't add the last setting. It skips profiles you don't have,
-and it is safe to run again. The restart ends running sessions.
+and it is safe to run again, but it replaces each profile's list of variables for scripts. Look at the
+orchestrator's list first and restore it after (steps 4 and 5 of "Switch on" under "Scheduled
+reports"). The restart ends running sessions.
 
 ```bash
 login="$HOME/.config/gh-craps-harness"
@@ -135,6 +139,112 @@ hermes profile update craps-builder
 
 This keeps your own `config.yaml`. Add `--force-config` to take the repo's version,
 then set `terminal.cwd` again on the orchestrator.
+
+## Scheduled reports
+
+Two jobs that ship with the orchestrator. They start a script, no agent, and only read GitHub.
+What a scheduled run may do is in `scheduled-runs.md`.
+
+| Job                    | When                    | What it reports                                      |
+| ---------------------- | ----------------------- | ---------------------------------------------------- |
+| `craps-security-check` | Monday, Thursday, 11:00 | Every open alert and draft advisory, and what is new |
+| `craps-weekly-digest`  | Sunday, 11:00           | Merges, alerts, workflow results, open pull requests |
+
+11:00 is the Mac's own time. If the Mac is asleep, the job runs once after it wakes.
+
+**Switch on,** on the orchestrator host. The jobs arrive paused.
+
+1. As the owner, check in the repo's security settings on GitHub that secret scanning is on. If it is
+   off, every security check ends as FAILED.
+2. On GitHub, as the owner, create a fine-grained token for this repo only, with read access to
+   Dependabot alerts, Code scanning alerts, Secret scanning alerts and Repository security
+   advisories. Give it nothing with write access, and an expiry date.
+3. Add it as `CRAPS_REPORT_TOKEN` to `~/.hermes/profiles/craps-orchestrator/.env`. Never paste it in
+   a chat or an issue.
+4. From a clean checkout of `main`, update the profile and see which variables its scripts get now.
+   This prints names, not values.
+
+```bash
+hermes profile update craps-orchestrator
+hermes -p craps-orchestrator config get terminal.env_passthrough --json
+```
+
+5. Let the scripts see the token. The first command replaces the whole list, so add any other names
+   that step 4 printed. The restart ends running sessions.
+
+```bash
+hermes -p craps-orchestrator config set terminal.env_passthrough \
+  '["GH_CONFIG_DIR","GIT_CONFIG_GLOBAL","CRAPS_REPORT_TOKEN"]'
+hermes gateway restart
+```
+
+6. Check that the token can't write. Paste it from `.env` when `read` waits for it. All three lines
+   must say 403. A 422 means that it can write: stop and delete it. The token goes to `curl` through
+   a pipe, because other programs can read a command's arguments.
+
+```bash
+read -rs T; api=https://api.github.com/repos/jasonlfchen/mobile-craps-roll-tracker-app
+for p in "POST issues" "POST git/refs" "PATCH dependabot/alerts/30"; do
+  printf 'Authorization: Bearer %s' "$T" |
+    curl -s -o /dev/null -w "$p %{http_code}\n" -X "${p% *}" -H @- -d '{}' "$api/${p#* }"
+done; unset T
+```
+
+7. Create a draft security advisory called "Test" in the repo's Security tab. Drafts are private. Don't
+   publish it or request a CVE.
+8. Switch the jobs on, run each one once and read its report. Hermes doesn't run a paused job. Only a
+   report from this run is shown, not an older one.
+
+```bash
+out=~/.hermes/profiles/craps-orchestrator/cron/output; start="$(mktemp)"
+for job in craps-security-check craps-weekly-digest; do
+  hermes -p craps-orchestrator cron resume "$job"
+  report=
+  hermes -p craps-orchestrator cron run "$job" &&
+    report="$(find "$out/$job" -name '*.md' -newer "$start" -exec cat {} + 2>/dev/null)"
+  printf '%s\n' "${report:-NO NEW REPORT: $job failed or did not run. The reason may be in $out/$job}"
+done; rm "$start"
+```
+
+9. Both reports must end with "End of report", and the security check must list the draft, by its GHSA
+   number and link, not its title. If it says "None visible to this token", the token can't see drafts:
+   correct its access and repeat step 8. Then close the draft.
+10. Add the status line to your shell startup file, such as `~/.zshrc`:
+
+```bash
+bash ~/.hermes/profiles/craps-orchestrator/scripts/report_status.sh
+```
+
+**New token,** for example when the old one expires: pause both jobs first, so that neither uses the
+token before its write test. Then repeat steps 2 to 9. Step 8 switches the jobs on again.
+
+```bash
+for job in craps-security-check craps-weekly-digest; do
+  hermes -p craps-orchestrator cron pause "$job"
+done
+```
+
+**Read.** Each new terminal window then prints a line such as
+`Harness reports: security Mon 11:00 ok | digest OVERDUE, last Sun 20 Dec`. The reports are in
+`~/.hermes/profiles/craps-orchestrator/cron/output/<job>/`, the newest 50 of each. Keep them private:
+they can name unfixed weaknesses.
+
+- **ok:** every source was read, secret scanning included. It doesn't mean that there are no alerts. It
+  also can't tell whether the token sees draft advisories: steps 7 to 9 check that.
+- **FAILED:** at least one source wasn't read. The report says which one. "HTTP 401" means that the
+  token has expired. The job doesn't try again until its next time, but you can run it by hand.
+- **OVERDUE:** no report for 5 days (security) or 8 days (digest). Check that Hermes is running.
+
+**Pause:** `hermes -p craps-orchestrator cron pause <job>`. The line says OVERDUE after a while.
+
+**Undo:** run `hermes -p craps-orchestrator cron remove <job>` for both, delete the token on GitHub,
+take the line out of your shell startup file, then revert the pull request. Reverting alone doesn't
+remove installed jobs, and until it is reverted, a profile update brings removed jobs back, paused.
+
+**Move to another machine:** remove both jobs on the old one first. Then install the orchestrator on
+the new one and follow "Switch on" there.
+
+**Test** the scripts from the repo root with `python3 -m unittest discover -s harness/tests`.
 
 ## Changing the harness
 

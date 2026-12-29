@@ -1,5 +1,5 @@
 name: craps-orchestrator
-version: 0.1.2
+version: 0.2.0
 description: 'Triages and ranks maintenance work, hands it off, checks the evidence. One per repo.'
 hermes_requires: '>=1.1.1'
 author: Jason Chen
@@ -8,8 +8,13 @@ env_requires:
   - name: ANTHROPIC_API_KEY
     description: 'Runs the orchestrator model'
     required: true
+  - name: CRAPS_REPORT_TOKEN
+    description: 'Read-only GitHub token for the scheduled reports (harness/README.md, "Scheduled reports")'
+    required: false
 distribution_owned:
   - SOUL.md
   - config.yaml
   - skills
+  - scripts
+  - cron
   - distribution.yaml

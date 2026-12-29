@@ -25,6 +25,6 @@ delegation:
           description: Reviews a diff and its check output. Never send it the builder's reasoning.
 
 # The harness's GitHub login (harness/README.md, "GitHub login"). Without this, scripts run by execute_code
-# don't get it.
+# don't get it. CRAPS_REPORT_TOKEN is the read-only token of the scheduled reports.
 terminal:
-  env_passthrough: [GH_CONFIG_DIR, GIT_CONFIG_GLOBAL]
+  env_passthrough: [GH_CONFIG_DIR, GIT_CONFIG_GLOBAL, CRAPS_REPORT_TOKEN]
