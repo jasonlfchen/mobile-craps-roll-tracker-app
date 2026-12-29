@@ -23,6 +23,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import github_read  # noqa: E402
 import security_check  # noqa: E402
+import weekly_digest  # noqa: E402
 
 NOW = datetime(2026, 12, 28, 18, 0, tzinfo=timezone.utc)
 TOKEN = "made_up_for_this_test"
@@ -58,6 +59,23 @@ def issue(number=8, body=KEY + "\nOne work item.", **fields):
 def pull(number=50, body="Refs #8", merged=1, **fields):
     merged_at = None if merged is None else ago(merged)
     return issue(number, body, state="closed", pull_request={"merged_at": merged_at}, **fields)
+
+
+def run(name="checks", created=1.0, conclusion="success", minutes=2, event="push"):
+    start = NOW - timedelta(days=created)
+    return {
+        "path": f".github/workflows/{name}.yml",
+        "event": event,
+        "status": "completed" if conclusion else "in_progress",
+        "conclusion": conclusion,
+        "created_at": ago(created),
+        "run_started_at": ago(created),
+        "updated_at": f"{start + timedelta(minutes=minutes):%Y-%m-%dT%H:%M:%SZ}",
+    }
+
+
+def check(name="checks", conclusion="success"):
+    return {"name": name, "status": "completed" if conclusion else "in_progress", "conclusion": conclusion}
 
 
 class Reply(io.BytesIO):
@@ -100,6 +118,9 @@ class ReportTest(unittest.TestCase):
             "code-scanning/analyses": [{"created_at": ago(1)}],
             "secret-scanning/alerts": [],
             "security-advisories": [],
+            "actions/runs": {"workflow_runs": [run()]},
+            "pulls": [{"number": 60, "title": "Open", "draft": False, "head": {"sha": "abc"}}],
+            "commits/abc/check-runs": {"check_runs": [check(), check("CodeQL")]},
         }
         self.sleep = mock.Mock()
         for patch in (
@@ -219,6 +240,141 @@ class SecurityCheckTest(ReportTest):
         self.assertNotIn("the-secret", text)
         self.assertNotIn("the-hole", text)
         self.assertTrue(any("hide_secret=true" in r.full_url for r in self.requests))
+
+
+class WeeklyDigestTest(ReportTest):
+    def test_merged_pulls(self):
+        self.replies["issues"] = [
+            issue(8, state="closed", title="Not a pull request"),
+            pull(50, title="Merged this week"),
+            pull(51, merged=8, title="Merged earlier"),
+            pull(52, merged=None, title="Closed only"),
+        ]
+        text, ok = self.run_report(weekly_digest)
+        self.assertTrue(ok)
+        self.assertIn("Merged in the last 7 days\n- #50 Merged this week\n\n", text)
+
+    def test_alerts(self):
+        self.replies["dependabot/alerts"] = [
+            alert(created=20),
+            alert(created=1),
+            alert(created=20, state="fixed", fixed_at=ago(2)),
+            alert(created=20, state="fixed", fixed_at=ago(9)),
+            alert(created=2, state="auto_dismissed", auto_dismissed_at=ago(2)),
+        ]
+        text, ok = self.run_report(weekly_digest)
+        self.assertTrue(ok)
+        self.assertIn("- Dependabot: 2 opened, 1 fixed, 1 dismissed; 2 open now\n", text)
+        self.assertIn("- CodeQL: 0 opened, 0 fixed, 0 dismissed; 0 open now\n", text)
+
+    def test_workflows(self):
+        self.replies["actions/runs"]["workflow_runs"] = [
+            run(minutes=1),
+            run(minutes=4, conclusion="failure"),
+            run(minutes=90, conclusion="cancelled"),
+            run(minutes=90, conclusion=None),
+            run(minutes=90, event="pull_request"),
+            run(created=8, minutes=3),
+            run(created=9, minutes=3),
+            run("codeql", minutes=65),
+        ]
+        text, ok = self.run_report(weekly_digest)
+        self.assertTrue(ok)
+        self.assertIn(
+            "- checks: 1 passed, 1 failed, 1 cancelled\n"
+            "  average 2m 30s, slowest 4m 0s\n"
+            "  change: -1 passed, +1 failed, +1 cancelled, average -0m 30s\n"
+            "- codeql: 1 passed, 0 failed, 0 cancelled\n"
+            "  average 1h 5m, slowest 1h 5m\n"
+            "  no runs the week before\n",
+            text,
+        )
+
+    def test_nightly(self):
+        self.replies["actions/runs"]["workflow_runs"] = [
+            run("ui-tests", created=1, conclusion="failure", event="schedule"),
+            run("ui-tests", created=2, event="schedule"),
+            run("ui-tests", created=3),
+        ]
+        text = self.run_report(weekly_digest)[0]
+        self.assertIn("- Fri 25 Dec: did not run\n- Sat 26 Dec: success\n- Sun 27 Dec: failure\n", text)
+        self.assertIn("- Mon 28 Dec: not started yet\n", text)
+
+    def test_more_runs_than_github_lists(self):
+        with mock.patch.object(weekly_digest, "MOST_RUNS", 1):
+            text, ok = self.run_report(weekly_digest)
+        self.assertFalse(ok)
+        self.assertIn("NOT READ: some workflow runs", text)
+
+    def test_open_pulls(self):
+        codeql = check("CodeQL")
+        for checks, expected in (
+            ([check(), codeql], "checks: passed, CodeQL: passed"),
+            ([check(), codeql, check("extra", "skipped")], "checks: passed, CodeQL: passed"),
+            ([check(), codeql, check("extra", "failure")], "checks: passed, CodeQL: passed, extra: failed"),
+            ([check(conclusion=None), check("CodeQL", "failure")], "checks: running, CodeQL: failed"),
+            ([check(conclusion="skipped"), codeql], "checks: skipped, CodeQL: passed"),
+            ([check(), check(conclusion="failure"), codeql], "checks: failed and passed, CodeQL: passed"),
+            ([check()], "checks: passed, CodeQL: missing"),
+            ([], "checks: missing, CodeQL: missing"),
+        ):
+            with self.subTest(expected=expected):
+                self.replies["commits/abc/check-runs"] = {"check_runs": checks}
+                self.assertIn(f"- #60 Open ({expected})\n", self.run_report(weekly_digest)[0])
+        self.replies["pulls"][0]["draft"] = True
+        self.assertIn("- #60 Open (draft, checks: missing", self.run_report(weekly_digest)[0])
+
+    def test_required_checks_are_those_of_the_ruleset(self):
+        rules = json.loads((SCRIPTS.parents[3] / ".github" / "rulesets" / "main.json").read_text())["rules"]
+        parameters = {rule["type"]: rule.get("parameters") for rule in rules}
+        names = [c["context"] for c in parameters["required_status_checks"]["required_status_checks"]]
+        names += [tool["tool"] for tool in parameters["code_scanning"]["code_scanning_tools"]]
+        self.assertEqual(sorted(weekly_digest.REQUIRED_CHECKS), sorted(names))
+
+    def test_unexpected_replies(self):
+        for place, key, source in (
+            ("issues", None, "merged pull requests"),
+            ("dependabot/alerts", None, "Dependabot alerts"),
+            ("code-scanning/alerts", None, "CodeQL alerts"),
+            ("actions/runs", "workflow_runs", "workflow runs"),
+            ("pulls", None, "open pull requests"),
+            ("commits/abc/check-runs", "check_runs", "checks of #60"),
+        ):
+            replies = [{}, {"message": "Hi"}, "text", None, 5]
+            replies += [{key: None}, {key: {}}, {key: [None]}, []] if key else [[None], ["x"]]
+            self.assert_unexpected(weekly_digest, place, replies, source)
+
+    def test_odd_fields(self):
+        for place, key, item, paths, source in (
+            ("issues", None, pull(), "number title pull_request.merged_at", "merged pull requests"),
+            ("dependabot/alerts", None, alert(), "created_at fixed_at dismissed_at state", "Dependabot alerts"),
+            (
+                "actions/runs",
+                "workflow_runs",
+                run(),
+                "path event conclusion created_at run_started_at updated_at",
+                "workflow runs",
+            ),
+            ("pulls", None, self.replies["pulls"][0], "number title draft head head.sha", "open pull requests"),
+            ("commits/abc/check-runs", "check_runs", check(), "name status conclusion", "checks of #60"),
+        ):
+            for path, changed in broken(item, paths):
+                with self.subTest(place=place, path=path):
+                    self.assert_unexpected(weekly_digest, place, ({key: [changed]} if key else [changed],), source)
+
+    def test_alerts_read_only_in_part_are_not_counted(self):
+        self.replies["dependabot/alerts"] = Reply([alert()], f'<{github_read.API}page2>; rel="next"')
+        self.replies[github_read.API + "page2"] = http_error(403)
+        text, ok = self.run_report(weekly_digest)
+        self.assertFalse(ok)
+        self.assertIn("NOT READ: the rest of Dependabot alerts: HTTP 403\n- CodeQL: ", text)
+
+    def test_each_unreadable_source_fails_the_report(self):
+        for source in ("issues", "dependabot/alerts", "actions/runs", "pulls", "commits/abc/check-runs"):
+            with mock.patch.dict(self.replies, {source: http_error(403)}):
+                text, ok = self.run_report(weekly_digest)
+            self.assertFalse(ok, source)
+            self.assertIn(": HTTP 403\n", text)
 
 
 class ReadingTest(ReportTest):
@@ -429,7 +585,7 @@ class ReadingTest(ReportTest):
 
 class ReadOnlyTest(ReportTest):
     def test_every_request_is_a_get_to_github(self):
-        for script in (security_check,):
+        for script in (security_check, weekly_digest):
             self.requests.clear()
             self.assertTrue(self.run_report(script)[1])
             self.assertGreaterEqual(len(self.requests), 5)
