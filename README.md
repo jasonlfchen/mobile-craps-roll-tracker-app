@@ -9,7 +9,7 @@ A mobile and web app for logging dice rolls and reviewing the results. You set u
 - **Unit tests (Jest)**: sit next to the code they test. The craps logic is checked against exact values worked out by hand from the payout and minimum tables, under both standard and crapless rules; screens, hooks and model calls are tested with mocks and fake clients, with no network.
 - **Property tests**: check rules that must hold for every session, such as caps, ordering, round trips and roll-order independence, over many seeded random sessions. A failure names the seed that caused it.
 - **Statistical tests**: check detection and false-alarm rates, such as how often fair dice get flagged for dice influence, on fixed seeds within loose fixed bounds.
-- **Model evals**: score the Dice Coach recap and strategy ideas from a real model, with fixed checks first and then a judge calibrated against human scores. They run only by hand, since a live run costs money; a dry run checks the wiring for free.
+- **Model evals**: score the Dice Coach recap and strategy ideas from a real model, with fixed checks first and then a judge that isn't calibrated against human scores yet (see [test/eval/README.md](test/eval/README.md)). They run only by hand, since a live run costs money; a dry run checks the wiring for free.
 - **End-to-end UI tests (Mobilewright)**: drive the real app through its main flows on an Android emulator and an iOS simulator. See [UI tests (Mobilewright)](#ui-tests-mobilewright).
 - **UI comparison suite (WebdriverIO + Appium)**: some of the same scenarios written with WebdriverIO, to compare the two frameworks, on the same Android emulator and iOS simulator. Run by hand, not in CI. See [UI tests (WebdriverIO)](#ui-tests-webdriverio).
 - **Security scanning**: CodeQL checks the app's TypeScript and the CI workflows on every pull request, on pushes to main that change more than docs, and weekly. A dependency audit in CI fails on high or critical npm advisories in the app's production dependencies (exceptions, with reasons, in `scripts/audit-allowlist.json`). Dependabot raises security alerts and weekly update PRs, and a gitleaks pre-commit hook blocks committed secrets.
@@ -110,7 +110,9 @@ For production, set `ANTHROPIC_API_KEY` as a secret in EAS environment variables
 
 `npm run eval` runs nine fixtures (five seeded, four from the BoneTracker sessions) several times and scores the results. A recap fails outright on a banned phrase, too many sentences, markdown, or a number that isn't in the prompt or the findings. Passing recaps are scored by a Claude judge on five weighted dimensions, and each score comes with a quote and a one-sentence reason. A judge accuracy score of 2 or lower is a wrong claim: the recap scores 0, because a wrong claim confuses users even when the rest reads well. The run passes if the mean is at least 4.0, the 5th percentile is at least 3.0, and failures (gate failures or wrong claims, each run counted once) are at most 2%.
 
-Live runs call the API and cost money, so set `RUN_EVAL=1` to start one. A live run is capped at `EVAL_BUDGET_USD` (default $3): it refuses to start if its worst case is over the cap, and it stops before a call that would take spend past it. The judge is checked against a person's pass/fail scores, and disagreements go to a second look. The commands and the calibration steps are in [test/eval/README.md](test/eval/README.md).
+Live runs call the API and cost money, so set `RUN_EVAL=1` to start one. A live run is capped at `EVAL_BUDGET_USD` (default $3): it refuses to start if its worst case is over the cap, and it stops before a call that would take spend past it. The judge isn't calibrated against a person's scores yet, so read its reasons before trusting a verdict. The commands and the calibration steps are in [test/eval/README.md](test/eval/README.md).
+
+A first calibration on 30 recaps (Dec 19, 2026) [missed the target](test/eval/README.md#results-so-far).
 
 ### Edge finder
 
@@ -194,6 +196,18 @@ npm run test:android -- --jasmineOpts.grep=@smoke                   # run only t
 ```
 
 Ported so far: Basic user flow 1.1. The full setup and the list of ported scenarios are in [test/wdio/README.md](test/wdio/README.md).
+
+## What runs on a schedule
+
+| What | When | Where |
+| --- | --- | --- |
+| UI tests, Android then iOS | Every night, 04:23 UTC | GitHub Actions |
+| CodeQL scan | Monday, 10:00 UTC | GitHub Actions |
+| Dependabot update pull requests | Weekly | GitHub |
+| Harness security check (`craps-security-check`) | Monday and Thursday, 11:00 | The orchestrator's Mac, in its own time zone |
+| Harness weekly digest (`craps-weekly-digest`) | Sunday, 11:00 | The orchestrator's Mac, in its own time zone |
+
+GitHub can start scheduled runs hours late. The two harness jobs only read and report (setup is in [harness/README.md](harness/README.md)), the loops that are still off are in [harness/scheduled-runs.md](harness/scheduled-runs.md), and the live model eval has no schedule.
 
 ## Maintenance harness
 
