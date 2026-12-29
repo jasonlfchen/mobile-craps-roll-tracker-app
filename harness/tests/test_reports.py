@@ -32,6 +32,9 @@ import weekly_digest  # noqa: E402
 NOW = datetime(2026, 12, 28, 18, 0, tzinfo=timezone.utc)
 TOKEN = "made_up_for_this_test"
 KEY = "<!-- harness-key: npm:domutils:test/wdio/package-lock.json -->"
+# Where GitHub keeps logs, and the part of such an address that works like a password.
+STORE = "https://productionresultssa7.blob.core.windows.net/logs/"
+SECRET = "made_up_signature"
 
 
 def ago(days):
@@ -90,8 +93,21 @@ class Reply(io.BytesIO):
             self.headers["Link"] = link
 
 
-def http_error(code):
-    return urllib.error.HTTPError(github_read.API, code, "", email.message.Message(), io.BytesIO())
+def http_error(code, **headers):
+    error = urllib.error.HTTPError(github_read.API, code, "", email.message.Message(), io.BytesIO())
+    for name, value in headers.items():
+        error.headers[name] = value
+    return error
+
+
+def log_reply(body, length=None):
+    """A log as GitHub's storage sends it. length is what the reply says its length is."""
+    reply = Reply([])
+    reply.truncate(0)
+    reply.write(body)
+    reply.seek(0)
+    reply.headers["Content-Length"] = str(len(body) if length is None else length)
+    return reply
 
 
 def broken(item, paths):
@@ -143,6 +159,11 @@ class ReportTest(unittest.TestCase):
         if isinstance(reply, Exception):
             raise reply
         return reply if isinstance(reply, Reply) else Reply(reply)
+
+    def add_log(self, job_id, reply):
+        """GitHub answers a request for a log with a temporary address, and that one with the log."""
+        self.replies[f"actions/jobs/{job_id}/logs"] = http_error(302, Location=f"{STORE}{job_id}?sig={SECRET}")
+        self.replies[f"{STORE}{job_id}"] = reply
 
     def run_report(self, script):
         """What the report prints, errors included, and whether it succeeded."""
@@ -585,6 +606,88 @@ class ReadingTest(ReportTest):
             self.assertIn("CRAPS_REPORT_TOKEN is missing or isn't a token\n", text)
             self.assertNotIn("broken", text)
         self.assertEqual(self.requests, [])
+
+
+class LogTest(ReportTest):
+    def assert_refused(self, reason):
+        with self.assertRaises(github_read.Unreadable) as caught:
+            github_read.get_log(1)
+        self.assertEqual(str(caught.exception), reason)
+        self.assertNotIn(SECRET, str(caught.exception))
+
+    def test_lines(self):
+        self.add_log(
+            1,
+            log_reply(
+                "\ufeff2026-12-28T10:00:00.1234567Z First\n"
+                "2026-12-28T10:00:01.1234567Z   \x1b[31m✘\x1b[39m  two\x1b]0;x\x07\r\n"
+                "\n"
+                "no time\u2028here".encode()
+            ),
+        )
+        self.assertEqual(github_read.get_log(1), ["First", "  ✘  two ]0;x ", "", "no time here"])
+
+    def test_the_token_goes_only_to_github(self):
+        self.add_log(1, log_reply(b"text"))
+        github_read.get_log(1)
+        api, store = self.requests
+        self.assertEqual(api.full_url, github_read.REPO + "actions/jobs/1/logs")
+        self.assertEqual(api.get_header("Authorization"), f"Bearer {TOKEN}")
+        self.assertEqual(store.full_url, f"{STORE}1?sig={SECRET}")
+        self.assertEqual(store.header_items(), [])
+        self.assertEqual({api.get_method(), store.get_method()}, {"GET"})
+
+    def test_other_addresses_are_refused(self):
+        for address in (
+            "https://example.com/",
+            "http://productionresultssa7.blob.core.windows.net/x",
+            "https://productionresultssa7.blob.core.windows.net.example.com/x",
+            "https://productionresultssa7.blob.core.windows.net@example.com/x",
+            "https://productionresultssa7.blob.core.windows.net:80/x",
+            "https://productionresultssa.blob.core.windows.net/x",
+            "https://otherresultssa7.blob.core.windows.net/x",
+            "https://productionresultssa7xblob.core.windows.net/x",
+            f"{STORE}1 x",
+            f"{STORE}\u00e9",
+            github_read.API,
+            "/logs/1",
+            "",
+        ):
+            with self.subTest(address=address):
+                self.requests.clear()
+                self.replies["actions/jobs/1/logs"] = http_error(302, Location=address)
+                self.assert_refused("refused an address that isn't where GitHub keeps logs")
+                self.assertEqual(len(self.requests), 1)
+
+    def test_no_address(self):
+        for reply in (http_error(302), log_reply(b"text")):
+            self.replies["actions/jobs/1/logs"] = reply
+            self.assert_refused("refused an address that isn't where GitHub keeps logs")
+
+    def test_a_second_redirect_is_refused(self):
+        self.add_log(1, http_error(302, Location=f"{STORE}2"))
+        self.assert_refused("HTTP 302")
+        self.assertEqual(len(self.requests), 2)
+
+    def test_errors(self):
+        for code in (403, 410):
+            self.replies["actions/jobs/1/logs"] = http_error(code)
+            self.assert_refused(f"HTTP {code}")
+            self.add_log(1, http_error(code))
+            self.assert_refused(f"HTTP {code}")
+        self.sleep.assert_not_called()
+
+    def test_size_limit(self):
+        with mock.patch.object(github_read, "LOG_LIMIT", 1_000_000):
+            self.add_log(1, log_reply(b"x" * 1_000_000))
+            self.assertEqual(len(github_read.get_log(1)[0]), 1_000_000)
+            self.add_log(1, log_reply(b"x" * 1_000_001))
+            self.assert_refused("the log is over 1 MB")
+
+    def test_a_log_that_stops_too_early(self):
+        self.add_log(1, log_reply(b"text", length=5))
+        with mock.patch.object(github_read, "waits", []):
+            self.assert_refused("no connection (IncompleteRead)")
 
 
 class ReadOnlyTest(ReportTest):
