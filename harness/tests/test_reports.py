@@ -8,7 +8,11 @@ import email.message
 import io
 import json
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -608,6 +612,64 @@ class ReadOnlyTest(ReportTest):
         self.assertEqual([type(h) for h in handlers], [github_read.NoRedirect])
         request = urllib.request.Request(github_read.API)
         self.assertIsNone(handlers[0].redirect_request(request, None, 302, "", {}, "https://example.com/"))
+
+
+class StatusLineTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.profile = Path(folder.name)
+        (self.profile / "scripts").mkdir()
+        shutil.copy(SCRIPTS / "report_status.sh", self.profile / "scripts")
+
+    def save(self, job, days, ending):
+        """Save a report as Hermes does, and return when it was saved."""
+        saved = time.time() - days * 86400
+        folder = self.profile / "cron" / "output" / job
+        folder.mkdir(parents=True, exist_ok=True)
+        file = folder / time.strftime("%Y-%m-%d_%H-%M-%S.md", time.localtime(saved))
+        file.write_text(f"# Cron Job: {job}\n\n---\n\nTHE REPORT\n{ending}\n")
+        os.utime(file, (saved, saved))
+        return time.localtime(saved)
+
+    def line(self):
+        script = self.profile / "scripts" / "report_status.sh"
+        done = subprocess.run(["bash", script], capture_output=True, text=True, check=True)
+        self.assertEqual(done.stderr, "")
+        self.assertNotIn("THE REPORT", done.stdout)
+        return done.stdout
+
+    def test_no_report_yet(self):
+        self.assertEqual(self.line(), "Harness reports: security no report yet | digest no report yet\n")
+
+    def test_ok_and_failed(self):
+        ok = self.save("craps-security-check", 1, "End of report")
+        failed = self.save("craps-weekly-digest", 2, "NOT READ: Dependabot alerts: HTTP 401")
+        self.assertEqual(
+            self.line(),
+            time.strftime("Harness reports: security %a %H:%M ok", ok)
+            + time.strftime(" | digest %a %H:%M FAILED\n", failed),
+        )
+
+    def test_the_newest_report_counts(self):
+        self.save("craps-security-check", 3, "End of report")
+        self.save("craps-security-check", 1, "NOT READ: Dependabot alerts: HTTP 401")
+        self.save("craps-weekly-digest", 3, "NOT READ: Dependabot alerts: HTTP 401")
+        self.save("craps-weekly-digest", 1, "End of report")
+        self.assertRegex(self.line(), r"security \w+ [\d:]+ FAILED \| digest \w+ [\d:]+ ok\n")
+
+    def test_overdue_after_5_and_8_days(self):
+        self.save("craps-security-check", 4.9, "End of report")
+        self.save("craps-weekly-digest", 7.9, "End of report")
+        self.assertRegex(self.line(), r"security .* ok \| digest .* ok\n")
+        shutil.rmtree(self.profile / "cron")
+        security = self.save("craps-security-check", 5.1, "End of report")
+        digest = self.save("craps-weekly-digest", 8.1, "End of report")
+        self.assertEqual(
+            self.line(),
+            time.strftime("Harness reports: security OVERDUE, last %a %d %b", security)
+            + time.strftime(" | digest OVERDUE, last %a %d %b\n", digest),
+        )
 
 
 if __name__ == "__main__":
