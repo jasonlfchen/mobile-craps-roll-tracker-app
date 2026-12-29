@@ -672,5 +672,16 @@ class StatusLineTest(unittest.TestCase):
         )
 
 
+class JobsTest(unittest.TestCase):
+    def test_shipped_jobs_start_a_script_and_no_agent(self):
+        jobs = json.loads((SCRIPTS.parent / "cron" / "jobs.json").read_text())["jobs"]
+        self.assertEqual([job["id"] for job in jobs], ["craps-security-check", "craps-weekly-digest"])
+        status_line = (SCRIPTS / "report_status.sh").read_text()
+        for job in jobs:
+            self.assertIs(job["no_agent"], True)
+            self.assertTrue((SCRIPTS / job["script"]).is_file())
+            self.assertIn(f" {job['id']} ", status_line)
+
+
 if __name__ == "__main__":
     unittest.main()

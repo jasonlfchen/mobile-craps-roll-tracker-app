@@ -1,0 +1,24 @@
+{
+  "jobs": [
+    {
+      "id": "craps-security-check",
+      "name": "Craps security check",
+      "script": "security_check.py",
+      "no_agent": true,
+      "schedule": { "kind": "cron", "expr": "0 11 * * 1,4", "display": "0 11 * * 1,4" },
+      "schedule_display": "0 11 * * 1,4",
+      "deliver": "local",
+      "catch_up": true
+    },
+    {
+      "id": "craps-weekly-digest",
+      "name": "Craps weekly digest",
+      "script": "weekly_digest.py",
+      "no_agent": true,
+      "schedule": { "kind": "cron", "expr": "0 11 * * 0", "display": "0 11 * * 0" },
+      "schedule_display": "0 11 * * 0",
+      "deliver": "local",
+      "catch_up": true
+    }
+  ]
+}
