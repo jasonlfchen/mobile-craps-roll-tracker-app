@@ -1,4 +1,4 @@
-"""Reads GitHub for the scheduled reports. get() is the only code in this folder that uses the network:
+"""Reads GitHub for the scheduled reports. fetch() is the only code in this folder that uses the network:
 it sends GET, only to https://api.github.com. Python standard library only, and it writes no files.
 The token comes from CRAPS_REPORT_TOKEN and is never printed.
 """
@@ -97,8 +97,8 @@ def next_page(url, header):
     return None
 
 
-def get(url):
-    """The JSON reply and its Link header."""
+def fetch(url, pick):
+    """What pick() takes from the reply. Tries again if GitHub can't be reached."""
     if not url.startswith(API):
         raise Unreadable("refused an address outside api.github.com")
     # Checked here because Python's own error for a malformed header would print the token.
@@ -110,7 +110,7 @@ def get(url):
     while True:
         try:
             with urllib.request.urlopen(request, timeout=20) as reply:
-                return clean(json.loads(reply.read())), ", ".join(reply.headers.get_all("Link") or [])
+                return pick(reply)
         except urllib.error.HTTPError as error:
             hint = ", this is off or the token can't see this repo" if error.code == 404 else ""
             problem = Unreadable(f"HTTP {error.code}{hint}")
@@ -118,11 +118,19 @@ def get(url):
                 raise problem from None
         except (OSError, http.client.HTTPException) as error:
             problem = Unreadable(f"no connection ({type(getattr(error, 'reason', error)).__name__})")
-        except ValueError:
-            raise Unreadable("the reply isn't JSON") from None
         if not waits:
             raise problem
         time.sleep(waits.pop(0))
+
+
+def get(url):
+    """The JSON reply and its Link header."""
+    try:
+        return fetch(
+            url, lambda reply: (clean(json.loads(reply.read())), ", ".join(reply.headers.get_all("Link") or []))
+        )
+    except ValueError:
+        raise Unreadable("the reply isn't JSON") from None
 
 
 class Report:
