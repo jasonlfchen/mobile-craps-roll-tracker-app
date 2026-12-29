@@ -36,6 +36,9 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# python (harness/tests)
+__pycache__/
+
 example
 
 # local reference docs (workbooks and personal references)
