@@ -24,8 +24,8 @@ How often a loop runs and what it runs after come from `docs/harness-architectur
 
 | Loop                        | How often             | Runs after               | Machine                 | Steps                                               | Now                            | Ticket        |
 | --------------------------- | --------------------- | ------------------------ | ----------------------- | --------------------------------------------------- | ------------------------------ | ------------- |
-| Security loop               | Mon and Thu           | -                        | Primary                 | 1 reports, 2 opens issues, 3 hands off fixes        | 1, being built                 | #37, then #38 |
-| Weekly digest               | Sunday                | Cleanup, once that is on | Primary                 | 1                                                   | 1, being built                 | #37           |
+| Security loop               | Mon and Thu           | -                        | Primary                 | 1 reports, 2 opens issues, 3 hands off fixes        | 1                              | #37, then #38 |
+| Weekly digest               | Sunday                | Cleanup, once that is on | Primary                 | 1                                                   | 1                              | #37           |
 | Trend store and cost ledger | Every run             | The run it measures      | Primary                 | 1                                                   | off                            | #44           |
 | Alert check                 | Every merge           | The merge                | Primary                 | 1                                                   | partly, in the security report | #43           |
 | Upstream watcher            | Sunday, in the digest | -                        | Primary                 | 1                                                   | off                            | #45           |
