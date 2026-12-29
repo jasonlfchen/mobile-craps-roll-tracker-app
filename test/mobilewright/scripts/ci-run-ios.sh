@@ -100,11 +100,14 @@ if [ "$bundled" != 1 ]; then
   exit 1
 fi
 
+# The rest is `npm run test:ios` with the agent check in the middle. If that script changes, change
+# this too. boot-simulator.sh closes the app, clears its data and opens the Simulator window, so it
+# runs before the check: after it, it would disturb what was just checked (#11).
+cd "$PKG_DIR"
+bash ../scripts/boot-simulator.sh
+
 # Install and start the test agent now. On a new simulator that can take longer than the limits
 # inside the first spec (20 s for the agent, 60 s for the connection), and that spec could then fail
-# while launching the app (#11). Once the agent has worked, the specs reuse it.
-bash "$PKG_DIR/scripts/start-ios-agent.sh"
-xcrun simctl terminate "$IOS_SIMULATOR_NAME" "$BUNDLE_ID" > /dev/null 2>&1 || true
-
-cd "$PKG_DIR"
-npm run test:ios
+# while launching the app (#11). The specs reuse the running agent, so keep this right before them.
+bash scripts/start-ios-agent.sh
+MOBILEWRIGHT_PLATFORM=ios npm test
