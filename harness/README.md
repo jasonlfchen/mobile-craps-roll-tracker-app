@@ -118,6 +118,10 @@ It passes only if the first three lines are `jasonlfchen-hermes` and the fourth,
 other line, starts with `https://github.com/`. Never run `git credential fill` without the
 `sed` part: it prints the token.
 
+The orchestrator's host needs this login. A developer without it can still use the planner
+and reviewer, which only read; they then run with that person's own GitHub rights. The
+builder stops before its first write to GitHub.
+
 ## Update
 
 After pulling a change to a profile:
