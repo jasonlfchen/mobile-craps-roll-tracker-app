@@ -99,6 +99,11 @@ if [ "$bundled" != 1 ]; then
   echo "(screenshots and the app log) in the job artifact." >&2
   exit 1
 fi
+
+# Install and start the test agent now. On a new simulator that can take longer than the limits
+# inside the first spec (20 s for the agent, 60 s for the connection), and that spec could then fail
+# while launching the app (#11). Once the agent has worked, the specs reuse it.
+bash "$PKG_DIR/scripts/start-ios-agent.sh"
 xcrun simctl terminate "$IOS_SIMULATOR_NAME" "$BUNDLE_ID" > /dev/null 2>&1 || true
 
 cd "$PKG_DIR"
