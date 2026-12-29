@@ -12,8 +12,8 @@ A mobile and web app for logging dice rolls and reviewing the results. You set u
 - **Model evals**: score the Dice Coach recap and strategy ideas from a real model, with fixed checks first and then a judge calibrated against human scores. They run only by hand, since a live run costs money; a dry run checks the wiring for free.
 - **End-to-end UI tests (Mobilewright)**: drive the real app through its main flows on an Android emulator and an iOS simulator. See [UI tests (Mobilewright)](#ui-tests-mobilewright).
 - **UI comparison suite (WebdriverIO + Appium)**: some of the same scenarios written with WebdriverIO, to compare the two frameworks, on the same Android emulator and iOS simulator. Run by hand, not in CI. See [UI tests (WebdriverIO)](#ui-tests-webdriverio).
-- **Security scanning**: CodeQL checks the app's TypeScript and the CI workflows on every push, pull request and weekly. A dependency audit in CI fails on high or critical npm advisories in the app's production dependencies (exceptions, with reasons, in `scripts/audit-allowlist.json`). Dependabot raises security alerts and weekly update PRs, and a gitleaks pre-commit hook blocks committed secrets.
-- **CI**: every push and pull request runs type checking, lint, the format check and the Jest suite. The UI tests run nightly on Android and then on iOS, and on UI changes to main on Android only. Those changes need a local iOS run before they merge.
+- **Security scanning**: CodeQL checks the app's TypeScript and the CI workflows on every pull request, on pushes to main that change more than docs, and weekly. A dependency audit in CI fails on high or critical npm advisories in the app's production dependencies (exceptions, with reasons, in `scripts/audit-allowlist.json`). Dependabot raises security alerts and weekly update PRs, and a gitleaks pre-commit hook blocks committed secrets.
+- **CI**: every pull request and every push to main runs type checking, lint, the format check and the Jest suite. The UI tests run nightly on Android and then on iOS, and on UI changes to main on Android only. Those changes need a local iOS run before they merge.
 
 `npm test` runs the unit, property and statistical tests in about 10 seconds.
 
@@ -229,7 +229,7 @@ src/
   theme/        Colour and spacing tokens
   testUtils/    Shared test helpers
   __mocks__/    Jest mocks for third-party libraries
-docs/           Reference tables (bet minimums, craps payouts) and the harness architecture page (docs/local/ is ignored)
+docs/           Reference tables (bet minimums, craps payouts), the release steps and the harness architecture page (docs/local/ is ignored)
 harness/        Maintenance harness: the orchestrator's rules, and the agent profiles in profiles/
 scripts/        Release, dependency audit and local iOS run scripts
 .githooks/      Pre-commit and pre-push hooks
