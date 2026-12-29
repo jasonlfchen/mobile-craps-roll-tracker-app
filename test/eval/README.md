@@ -67,10 +67,30 @@ HUMAN_SCORES=human-scores.v2.csv RUN_CALIBRATION=score npm run eval -- --no-watc
 
 Set aside about 30 to 45 minutes for the scoring.
 
+### Results so far
+
+- **What was scored:** 30 recaps from the live run of Dec 18, 2026, seed 1, scored blind by one person on Dec 19, 2026. This is v1.
+- **Result: not calibrated.** Every dimension misses the 0.6 target for quadratic kappa.
+
+With a person passing at 5 and the judge at 4 and up:
+
+| Dimension  | Both pass | Both fail | Judge fails, person passes | Judge passes, person fails | Agreement | Quadratic kappa |
+| ---------- | --------- | --------- | -------------------------- | -------------------------- | --------- | --------------- |
+| Accuracy   | 25        | 0         | 5                          | 0                          | 83%       | n/a             |
+| Honesty    | 30        | 0         | 0                          | 0                          | 100%      | n/a             |
+| Usefulness | 10        | 3         | 2                          | 15                         | 43%       | 0.05            |
+| Clarity    | 23        | 0         | 7                          | 0                          | 77%       | n/a             |
+| Framing    | 30        | 0         | 0                          | 0                          | 100%      | n/a             |
+
+- **n/a:** the person gave 5 on every recap, so kappa is 0 by arithmetic and says nothing about the judge. The agreement there isn't evidence of calibration either.
+- **Usefulness** is the only informative dimension: the judge passed 15 recaps that the person failed. With the judge passing at 5 only, that falls to 2, agreement is 70% and pass/fail kappa is 0.33.
+- **Second look, unfinished:** 14 scores differed by 2 or more. The person agreed with the judge on 3 of them, all accuracy, and 11 are open. So there is no v2.
+- **Out of date:** the accuracy anchor and the recap prompt changed after this run. It is a baseline, not a measure of today's judge. A new calibration needs a new live run and new scores.
+
 ## Known limits
 
 - **The judge is a Claude model.** It is a different tier from the generator (Haiku 5.5), but the same family. A judge from another family would remove that self-preference risk, and needs a second provider's key.
-- **The judge is not calibrated yet.** Before trusting a verdict, hand-score about 30 recaps and check agreement with the judge (the plan's target is Cohen's kappa of at least 0.6).
+- **The judge is not calibrated yet.** Before trusting a verdict, hand-score about 30 recaps and check agreement with the judge (the plan's target is Cohen's kappa of at least 0.6). The first try is in [Results so far](#results-so-far).
 - **The "is 6 due?" case** is tested through the `cold-six` fixture, because the product has no question box.
 
 # Edge finder calibration
