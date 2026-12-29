@@ -1,0 +1,37 @@
+# Queues the nightly's iOS job again when GitHub had no macOS runner for it, at most twice per run.
+# scripts/ios-retry-lib.ts decides, and a failed test is never retried. A rerun ends in this trigger too,
+# so each new attempt is judged again. To stop all retries, disable this workflow in the Actions tab.
+# No secrets beyond the job's own token, no API calls outside GitHub.
+name: ui-tests-retry
+
+on:
+  workflow_run:
+    workflows: [ui-tests]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  ios:
+    if: ${{ github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write # Read the run and its jobs, and rerun the iOS job.
+      checks: read # Read the iOS job's annotations.
+      contents: read # Check out main.
+    steps:
+      # No ref, so this is main's code, never the triggering run's.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Retry the iOS job if it got no runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ios-retry.ts "$RUN_ID" --rerun
