@@ -14,6 +14,7 @@ job ships with it.
 | `AGENTS.md`              | The orchestrator's rules for this repo                      | Next session started in `harness/` |
 | `merge-rules.md`         | Merge groups, tier checks, low-risk candidates, plan splits | When the orchestrator reads it     |
 | `change-record.md`       | How merged pull requests are recorded                       | When the orchestrator reads it     |
+| `scheduled-runs.md`      | What each scheduled loop may do, and its current step       | When the orchestrator reads it     |
 | `profiles/orchestrator/` | One per repo. Triage, ranking, hand-offs                    | After install or update            |
 | `profiles/planner/`      | Turns one work item into a plan. No code                    | After install or update            |
 | `profiles/builder/`      | Writes one fix, with proof                                  | After install or update            |

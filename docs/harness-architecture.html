@@ -88,7 +88,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <p>A harness that keeps the craps roll tracker secure, tested and tidy on a schedule. Hermes Agent runs
       the loops on two machines: an always-on primary that schedules, and this Mac as a worker for the devices. Claude writes the fixes, and GPT-6.3 Astra reviews them. GitHub CI and branch protection decide
       what is promoted. From phase 4, tier 0 changes merge themselves; everything else waits for you.</p>
-    <div class="ver">Version 0.6 · 28 Dec 2026 · draft, theoretical design</div>
+    <div class="ver">Version 0.7 · 29 Dec 2026 · draft, theoretical design</div>
   </div>
 </header>
 
@@ -227,6 +227,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     </table>
     <h3 style="margin-top:24px">When a node is missing</h3>
     <ul class="tight">
+      <li><b>Only one machine:</b> until there are two machines again, this Mac starts the approved loops.</li>
       <li><b>Primary down:</b> nothing new starts. The worker finishes its current job and waits.</li>
       <li><b>Mac doesn't wake or answer:</b> the job is retried once, then waits and shows in the digest.</li>
       <li><b>Skills:</b> only the primary changes the shared skills. A changed skill is tier 1, and reaches the worker once you approve it.</li>
@@ -272,24 +273,36 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <p class="note" style="margin-top:12px">The full definitions are in <code>harness/AGENTS.md</code>, under "Current phase". What
       should be true before phase 4, and what leads back to phase 3, is in <code>harness/merge-rules.md</code>, under
       "Moving to phase 4" and "Moving back to phase 3". Meeting the criteria never moves the phase: only you do.</p>
+    <h3 style="margin-top:24px">Four steps for scheduled runs, one loop at a time</h3>
+    <ul class="tight">
+      <li><b>Step 1, report:</b> read, and report to you.</li>
+      <li><b>Step 2, keep the board current:</b> open and update issues and their board fields.</li>
+      <li><b>Step 3, plan and build:</b> hand work to the planner and builder, up to a pull request.</li>
+      <li><b>Step 4, use the devices:</b> run the UI suites, under the device rules.</li>
+    </ul>
+    <p class="note" style="margin-top:12px">Each step includes the ones before it. Each loop's current step is in
+      <code>harness/scheduled-runs.md</code>, and only you move it.</p>
   </div>
 </section>
 
 <section class="band zone" id="week">
   <div class="in">
     <h2>The week: security twice, everything else once</h2>
+    <p class="lead">How often each loop runs, and in what order, is fixed. Only 11:00 is a real time. The other
+      clock times are placeholders until that loop is approved.</p>
     <p class="lead">Times are in the Mac's local time zone. The dark blue jobs run on the Mac worker, which the
       primary wakes for them. The rest run on the primary and in the cloud.</p>
     <div class="week" id="weekGrid"></div>
     <p class="always">After every merge: check that the alerts it targeted closed. On every PR: the eval dry
-      run. Nightly, later: the live eval, which stays off until a monthly cap is set.</p>
+      run. Nightly, later: the live eval, which stays off until you set a monthly cap and approve each run. Flake triage
+      isn't switched on yet.</p>
   </div>
 </section>
 
 <section class="band" id="security">
   <div class="in">
     <h2>The security loop asks the questions a person asked by hand</h2>
-    <p class="lead">Mon and Thu at 06:00. Each step below is a Hermes skill. The triage questions are the
+    <p class="lead">Mon and Thu at 11:00. For now it only collects and reports. Each step below is a Hermes skill. The triage questions are the
       ones this repo's alerts actually turned on: what is reachable, who pulls it in, and whether a fixed
       version exists.</p>
     <ol class="flow" id="secFlow"></ol>
@@ -401,7 +414,9 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <h2>Housekeeping keeps the loops honest</h2>
     <div class="two">
       <div>
-        <h3>Weekly digest, Sunday 18:00, in the terminal</h3>
+        <h3>Weekly digest, Sunday 11:00, in the terminal</h3>
+        <p class="note">Some of these numbers wait for
+          <a href="https://github.com/jasonlfchen/mobile-craps-roll-tracker-app/issues/44">#44</a>.</p>
         <ul class="tight">
           <li>Average and slowest run times: Jest, Mobilewright per platform, CI jobs, Gradle and iOS builds, each with the change from last week.</li>
           <li>App launch-time trend, from Android's own first-frame log.</li>
@@ -419,7 +434,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
           <li><b>Alert check after merge:</b> poll Dependabot and CodeQL and flag any alert the change meant to close that is still open.</li>
           <li><b>Branch and worktree cleanup</b> before the digest: remove merged or abandoned ones the harness made; list yours, never delete them.</li>
           <li><b>Trend store:</b> suite duration and launch time from every run, so the digest has history.</li>
-          <li><b>Upstream watcher:</b> new Expo SDK releases, and fixes that unblock parked alerts, such as cheerio supporting domutils 4.</li>
+          <li><b>Upstream watcher:</b> weekly, in the Sunday digest. New Expo SDK releases, and fixes that unblock parked alerts, such as cheerio supporting domutils 4.</li>
           <li><b>Cost ledger:</b> model and CI spend per loop.</li>
         </ul>
         <p class="note" style="margin-top:12px">Left out for now: judge-rubric calibration, and the SBOM and license check.</p>
@@ -492,6 +507,13 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <table class="stack">
       <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
       <tbody>
+        <tr><td><b>0.7</b></td><td>29 Dec 2026</td><td><ul>
+          <li>Four steps say what a scheduled run may do. Each loop has its own step, in <code>harness/scheduled-runs.md</code>.</li>
+          <li>Flake triage moves from nightly to weekly, on Friday. It reviews the week's failed tests before it opens an issue.</li>
+          <li>The upstream watcher gets a frequency: weekly, in the Sunday digest.</li>
+          <li>The security loop and the digest move to 11:00. Every other loop keeps its frequency.</li>
+          <li>Until there are two machines again, this Mac starts the approved loops.</li>
+        </ul></td></tr>
         <tr><td><b>0.6</b></td><td>28 Dec 2026</td><td><ul>
           <li>Moving to phase 4 gets written criteria, and so does moving back to phase 3. You still decide both.</li>
           <li>A table shows the four phases and marks the current one. The phase doesn't change.</li>
@@ -546,13 +568,13 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
 <script>
 {
   const week = [
-    ['Mon', [['Security loop, 06:00'], ['Flake triage, 02:00', 1]]],
-    ['Tue', [['Flake triage, 02:00', 1]]],
-    ['Wed', [['Refactor audit, 06:00'], ['Flake triage, 02:00', 1]]],
-    ['Thu', [['Security loop, 06:00'], ['Flake triage, 02:00', 1]]],
-    ['Fri', [['Flake triage, 02:00', 1]]],
-    ['Sat', [['Dependency upgrades, 06:00', 1], ['Flake triage, 02:00', 1]]],
-    ['Sun', [['Branch and worktree cleanup, 17:00'], ['Weekly digest, 18:00'], ['Flake triage, 02:00', 1]]],
+    ['Mon', [['Security loop, 11:00']]],
+    ['Tue', []],
+    ['Wed', [['Refactor audit, 06:00']]],
+    ['Thu', [['Security loop, 11:00']]],
+    ['Fri', [['Flake triage, 11:00']]],
+    ['Sat', [['Dependency upgrades, 06:00', 1]]],
+    ['Sun', [['Branch and worktree cleanup, before the digest'], ['Weekly digest, 11:00']]],
   ];
   document.getElementById('weekGrid').innerHTML = week.map(([d, jobs]) =>
     `<div class="day"><b>${d}</b>${jobs.map(([t, k]) => `<span class="job${k ? ' k' : ''}">${t}</span>`).join('')}</div>`).join('');
@@ -585,19 +607,19 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     `<div class="rung${g ? ' g' : ''}"><h3>${h}</h3><p>${p}</p><div class="who${g ? ' gate' : ''}">${w}</div></div>`).join('');
 
   const loops = [
-    ['Flake triage', 'Nightly, 02:00, after the nightly UI run',
-      'Rerun each failure on a fresh boot. Sort flake from bug by its seed and error signature.',
+    ['Flake triage', 'Friday, 11:00',
+      'Review the week\'s failed tests, then open an issue for each new problem. Later step: rerun each failure on a fresh boot. Sort flake from bug by its seed and error signature.',
       'Same failure twice is a bug; once is a flake.', 'An issue and a quarantine entry, or a fix branch.'],
-    ['Dependency upgrades', 'Saturday, 06:00',
+    ['Dependency upgrades', 'Saturday',
       '<code>npx expo install --fix</code>, then npm updates within range.',
       'Full Definition of done and UI runs on both platforms. Tier 1 if the Expo SDK changes.', 'One PR per upgrade group.'],
     ['Eval dry run', 'Every PR',
       'Recap and strategy-ideas evals with no API calls, checking the wiring.',
       'Required check on PRs that touch prompts or payloads.', 'Pass or fail on the PR.'],
-    ['Live eval (later)', 'Nightly, once a cap is set',
+    ['Live eval (later)', 'Nightly, once you set a cap and approve each run',
       'The live recap eval within a hard spend cap; stops at the budget.',
-      'Off until you set the monthly cap. Raising it is tier 2.', 'Scores and cost in the digest.'],
-    ['Refactor audit', 'Wednesday, 06:00',
+      'Off until then. Raising the monthly cap is tier 2.', 'Scores and cost in the digest.'],
+    ['Refactor audit', 'Wednesday',
       'Find duplication, dead code, long functions and needless indirection in src/ and the test page objects. Propose small refactors, one branch each.',
       'Tests untouched: a diff that changes *.test.ts(x), *.spec.ts or test data is rejected. Fewer lines, still readable. The unchanged Jest suite, lint, tsc and Prettier pass; Mobilewright on both platforms when UI code changed. The reviewer can veto on readability. Tier 1 for app source, tier 0 for test tooling.',
       'Lines saved, in the digest.'],

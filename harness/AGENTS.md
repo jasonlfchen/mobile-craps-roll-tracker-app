@@ -146,8 +146,12 @@ not on it is tier 1.
 
 - One UI suite at a time, under the device lock. Check power, lid and load first.
 - Never touch the simulator in `IOS_MANUAL_NAME` or a Metro you didn't start.
-- The root file's OK for the owner's Mac covers the runs a work item needs. No scheduled loop has been
-  approved yet.
+- The root file's OK for the owner's Mac covers the runs a work item needs, not scheduled ones.
+
+## Scheduled runs
+
+`harness/scheduled-runs.md` holds each loop's current step and what it allows. Read it before you
+touch a scheduled job, and first in any run a schedule started. Only the owner moves a step.
 
 ## Releases
 
