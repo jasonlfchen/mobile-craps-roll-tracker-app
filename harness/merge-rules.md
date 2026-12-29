@@ -232,3 +232,14 @@ The owner then says to go on, or moves back to phase 3 by changing "Current phas
 orchestrator recommends moving back if the tier, the review or a check was wrong or
 skipped, or if it is the second wrong merge since phase 4 began. After a move back, the
 count for phase 4 starts again at zero.
+
+### Changing the phase
+
+One pull request changes the phase everywhere it is stated: "Current phase" in
+`harness/AGENTS.md`, the status in `harness/README.md`, and the row marked "current" in
+the phase table of `docs/harness-architecture.html`, with a line in its revision history.
+This must print three lines that name the same phase:
+
+```bash
+git grep -nE '^## Current phase:|^\*\*Status: phase|<b>[0-9], current</b>' -- harness docs
+```
