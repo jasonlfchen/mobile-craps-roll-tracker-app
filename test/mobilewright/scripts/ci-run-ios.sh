@@ -110,4 +110,28 @@ bash ../scripts/boot-simulator.sh
 # inside the first spec (20 s for the agent, 60 s for the connection), and that spec could then fail
 # while launching the app (#11). The specs reuse the running agent, so keep this right before them.
 bash scripts/start-ios-agent.sh
-MOBILEWRIGHT_PLATFORM=ios npm test
+specs_start="$(date +%s)"
+status=0
+MOBILEWRIGHT_PLATFORM=ios npm test || status=$?
+
+# Save what the agent and the app logged in the first 5 minutes of the specs, to show which was slow
+# if the first spec failed in its setup (#11). It runs in the background with a limit of 60 s, so that
+# neither a failure nor a hang here can change the specs' result.
+# SIGTERM first, because only that also stops the process `simctl spawn` started in the simulator.
+xcrun simctl spawn "$IOS_SIMULATOR_NAME" log show --start "@$specs_start" --end "@$((specs_start + 300))" \
+  --style compact --predicate 'process == "devicekit-iosUITests-Runner" OR process == "crapsrolltracker"' \
+  > "$RESULTS_DIR/first-spec.log" 2> /dev/null &
+log_pid=$!
+for _ in $(seq 1 60); do
+  kill -0 "$log_pid" 2> /dev/null || break
+  sleep 1
+done
+if kill -TERM "$log_pid" 2> /dev/null; then
+  sleep 2
+  kill -KILL "$log_pid" 2> /dev/null || true
+  wait "$log_pid" 2> /dev/null || true
+  echo "Saving ios-launch/first-spec.log took over 60 s and was stopped." >&2
+elif ! wait "$log_pid"; then
+  echo "ios-launch/first-spec.log could not be saved." >&2
+fi
+exit "$status"

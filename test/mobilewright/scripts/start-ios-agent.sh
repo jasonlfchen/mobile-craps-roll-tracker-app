@@ -10,8 +10,9 @@
 # isn't enough.
 #
 # The rounds are setup, not test retries: mobilecli gives the agent 20 s to answer and then stops it,
-# which a new simulator on a slow runner can exceed. Every failed round is printed, and if two in a
-# row never work this exits 1 and leaves a screenshot and mobilecli's daemon.log in ios-launch/.
+# which a new simulator on a slow runner can exceed. Every failed round is printed, with the agent's
+# and the app's logs in ios-launch/agent-round-N.log. If two in a row never work, this exits 1 and also
+# leaves a screenshot and mobilecli's daemon.log there.
 # It never touches the simulator in IOS_MANUAL_NAME (kept for manual testing).
 set -euo pipefail
 
@@ -26,13 +27,14 @@ FRONT_TIMEOUT=20 # seconds for our app to come to the front after a launch
 
 # Limits in seconds for one command, because mobilecli waits for its daemon without a limit. Each is
 # above the slowest CI time seen for its step (#11), so that a slow start isn't cut off. If all of
-# them run out, the script takes about 25 minutes of the job's 90.
+# them run out, the script takes about 30 minutes of the job's 90.
 INSTALL_LIMIT=180 # the install took up to about 66 s, and the whole first device setup up to 154 s
 CLOSE_LIMIT=30
 RUNNING_LIMIT=5
 START_LIMIT=120   # setups that worked were done at most 80 s after the install, this start included
 LAUNCH_LIMIT=60   # Mobilewright's whole launch step took up to 20 s
 POLL_LIMIT=30     # the agent has just answered; if it stopped since, the next round starts it again
+LOG_LIMIT=60
 SCREENSHOT_LIMIT=30
 
 if [ -z "${IOS_SIMULATOR_NAME:-}" ]; then
@@ -49,12 +51,18 @@ OUTPUT_DIR="$(mktemp -d)"
 pid=""   # the running command, which leads its own process group
 error="" # why the last command failed
 front="" # what was in front, when it wasn't our app
+term_first=0 # 1 while the running command needs SIGTERM before SIGKILL
 
 # SIGKILL, because mobilecli answers SIGTERM by waiting up to 60 s more for its daemon. The whole
 # group, because node_modules/.bin/mobilecli is only a launcher, and the real binary would live on.
 # The daemon, which the specs reuse, runs in its own session, so this doesn't reach it.
+# `simctl spawn` is the exception: only SIGTERM also stops the process it started in the simulator.
 kill_command() {
   if [ -z "$pid" ]; then return 0; fi
+  if [ "$term_first" = 1 ]; then
+    kill -TERM -- "-$pid" 2> /dev/null || true
+    sleep 2
+  fi
   kill -KILL -- "-$pid" 2> /dev/null || true
   wait "$pid" 2> /dev/null || true
   pid=""
@@ -159,12 +167,25 @@ try_round() {
   return 1
 }
 
+# Saves what the agent and the app logged in the last 2 minutes, to show which of them was slow (#11).
+# A log that can't be saved is reported, and doesn't fail anything.
+save_round_log() {
+  local log="agent-round-$1.log"
+  mkdir -p "$RESULTS_DIR" || return 0
+  term_first=1
+  run_limited "$LOG_LIMIT" xcrun simctl spawn "$IOS_SIMULATOR_NAME" log show --last 2m --style compact \
+    --predicate 'process == "devicekit-iosUITests-Runner" OR process == "crapsrolltracker"' ||
+    echo "ios-launch/$log is missing or incomplete: $error" >&2
+  term_first=0
+  cp "$OUTPUT_DIR/out" "$RESULTS_DIR/$log" || true
+}
+
 save_diagnostics() {
   mkdir -p "$RESULTS_DIR"
   cp "${MOBILECLI_HOME:-$HOME/.mobilecli}/daemon.log" "$RESULTS_DIR/mobilecli-daemon.log" || true
   run_limited "$SCREENSHOT_LIMIT" xcrun simctl io "$IOS_SIMULATOR_NAME" screenshot "$RESULTS_DIR/ios-agent.png" ||
     echo "No screenshot: $error" >&2
-  echo "See ios-launch/ (a screenshot and mobilecli's daemon.log) in the job artifact." >&2
+  echo "See ios-launch/ (a screenshot, mobilecli's daemon.log and a log per failed round) in the job artifact." >&2
 }
 
 echo "Installing the test agent..."
@@ -183,6 +204,7 @@ for round in $(seq 1 "$ROUNDS"); do
     good=$((good + 1))
   else
     good=0
+    save_round_log "$round"
   fi
   if [ "$good" = "$GOOD_ROUNDS" ]; then
     echo "Agent ready: $good cold starts in a row (round $round, $((SECONDS - rounds_start)) s, install: $install_time s)"
