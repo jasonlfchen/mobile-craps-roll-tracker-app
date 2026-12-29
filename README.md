@@ -229,7 +229,7 @@ src/
   theme/        Colour and spacing tokens
   testUtils/    Shared test helpers
   __mocks__/    Jest mocks for third-party libraries
-docs/           Reference tables (bet minimums, craps payouts) and the harness architecture page (docs/local/ is ignored)
+docs/           Reference tables (bet minimums, craps payouts), the release steps and the harness architecture page (docs/local/ is ignored)
 harness/        Maintenance harness: the orchestrator's rules, and the agent profiles in profiles/
 scripts/        Release, dependency audit and local iOS run scripts
 .githooks/      Pre-commit and pre-push hooks

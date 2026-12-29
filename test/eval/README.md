@@ -41,6 +41,8 @@ Set the key in the shell for the run. Do not put it in a file that gets committe
 
 The judge is only worth trusting if its scores agree with a person's. No API calls are made in any of these steps.
 
+When you change a judge's rubric, run the calibration against human scores again before you trust new scores.
+
 The accuracy anchor changed in the wrong-claim commit: a 2 now means one claim contradicts the findings, and a 3 means one loose claim with none wrong. Scores from before that change were given against the old anchor, so compare new scores with a fresh sheet rather than the v1 file.
 
 ```bash
