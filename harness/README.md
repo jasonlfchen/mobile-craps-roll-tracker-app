@@ -9,13 +9,15 @@ job ships with it.
 
 ## What is here
 
-| File                     | What it is                                 | Takes effect                       |
-| ------------------------ | ------------------------------------------ | ---------------------------------- |
-| `AGENTS.md`              | The orchestrator's rules for this repo     | Next session started in `harness/` |
-| `profiles/orchestrator/` | One per repo. Triage, ranking, hand-offs   | After install or update            |
-| `profiles/planner/`      | Turns one work item into a plan. No code   | After install or update            |
-| `profiles/builder/`      | Writes one fix, with proof                 | After install or update            |
-| `profiles/reviewer/`     | Reviews a diff, from a second model vendor | After install or update            |
+| File                     | What it is                                                  | Takes effect                       |
+| ------------------------ | ----------------------------------------------------------- | ---------------------------------- |
+| `AGENTS.md`              | The orchestrator's rules for this repo                      | Next session started in `harness/` |
+| `merge-rules.md`         | Merge groups, tier checks, low-risk candidates, plan splits | When the orchestrator reads it     |
+| `change-record.md`       | How merged pull requests are recorded                       | When the orchestrator reads it     |
+| `profiles/orchestrator/` | One per repo. Triage, ranking, hand-offs                    | After install or update            |
+| `profiles/planner/`      | Turns one work item into a plan. No code                    | After install or update            |
+| `profiles/builder/`      | Writes one fix, with proof                                  | After install or update            |
+| `profiles/reviewer/`     | Reviews a diff, from a second model vendor                  | After install or update            |
 
 Each profile has a `SOUL.md` (who it is and its hard limits), a `config.yaml`
 (model and tools) and a `distribution.yaml` (what Hermes installs). The limits are
