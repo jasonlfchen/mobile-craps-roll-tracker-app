@@ -186,3 +186,49 @@ Off until phase 4. Before that, the owner merges everything.
 - Update only the pull request's branch. Never push to main.
 - If a merge turns out wrong, open a pull request that reverts it and tell the
   owner. Merge nothing else on your own until the owner says so.
+
+### Moving to phase 4
+
+Only the owner moves the phase, by changing "Current phase" in `harness/AGENTS.md`.
+Meeting these criteria never moves it. The orchestrator may propose the move on an issue
+once all four hold, with a link to the evidence for each:
+
+1. **Five clean tier 0 pull requests in a row,** merged by the owner in phase 3, with at
+   least one from group 1 and one from group 2. For this count, clean means 7 days since
+   the merge with no fault traced to it, even if its row still says "open". Pull requests
+   for the same issue count as one.
+2. **The orchestrator would have been right each time.** Before each of the five was
+   merged, it commented `[harness] Would merge <sha>` on the pull request, with the
+   evidence for every tier 0 condition. The reviewer had cleared that commit and agreed
+   with the tier and group, and the owner merged that same commit.
+3. **Both commands were rehearsed.** The owner merged one of the five with the merge
+   command above. The builder reverted one of the five in a throwaway clone, with
+   `git revert -m 1 <merge-sha>`, and the Definition of done passed there. Nothing from
+   the clone is pushed.
+4. **No unexplained failure** since the first of the five was merged: not in `checks` or
+   CodeQL on main or on a tier 0 pull request, nor in a recorded local iOS run for tier 0
+   work. The record keeps only passes, so the orchestrator notes every such run that
+   doesn't pass on the issue or pull request when it happens. A failure is explained once
+   its cause is known and linked.
+
+The count starts again at zero if a tier 0 pull request turns out bad, or if anyone finds
+after a "Would merge" comment that the commit should not have been merged.
+
+Five in a row shows that the steps work, not that bad changes are rare: the true rate of
+bad ones could still be as high as 45%. The worst one could make a test miss a bug in the
+app, or bring in a harmful dev package that runs on a developer's machine and in CI.
+
+The first merge in phase 4 is also the first real test that the harness's GitHub account
+can merge. Do it in a session with the owner.
+
+### Moving back to phase 3
+
+A merge is wrong if its row in the change record turns bad, if it wasn't tier 0, if the
+reviewer hadn't cleared that commit, or if any other check it needed was skipped or hadn't
+passed. The stop above then applies at once. It also applies when a check that these
+merges rely on turns out to pass when it should fail.
+
+The owner then says to go on, or moves back to phase 3 by changing "Current phase". The
+orchestrator recommends moving back if the tier, the review or a check was wrong or
+skipped, or if it is the second wrong merge since phase 4 began. After a move back, the
+count for phase 4 starts again at zero.

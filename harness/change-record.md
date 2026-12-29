@@ -12,9 +12,13 @@ One issue, titled "Change record" with the key `harness:change-record`, holds a 
 with one row per merged pull request. It is not a work item, so it stays off the board.
 Only the orchestrator edits the table. The builder never does.
 
-- **After a merge,** add a row: the pull request, its merge date, its candidate kind or
-  "none", the review, and the outcome "open". The review says whether the reviewer cleared
-  the final commit, how many rounds it took, and the highest severity in any round.
+- **After a merge,** add a row: the pull request, its merge date, its tier and group, its
+  candidate kind or "none", the review, and the outcome "open". The review says whether
+  the reviewer cleared the final commit and agreed with the tier and group, how many
+  rounds it took, and the highest severity in any round.
+- **Tier 0 rows count towards phase 4.** When one has gone 7 days without a fault, or
+  turns bad, read "Moving to phase 4" in `harness/merge-rules.md`. In phase 4, a bad one
+  stops merging: read "Moving back to phase 3" there.
 - **Change "open" to "bad"** as soon as a fault is traced to it, or to "clean" after 14
   days without one. Link the evidence.
 - **Bad** means that any of these traces back to the pull request:
