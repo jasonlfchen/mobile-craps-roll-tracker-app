@@ -197,7 +197,7 @@ Ported so far: Basic user flow 1.1. The full setup and the list of ported scenar
 
 ## Maintenance harness
 
-The repo includes a harness for looking after itself: four AI agents, run with [Hermes Agent](https://hermes-agent.nousresearch.com/docs), that find maintenance work such as security alerts, flaky tests and dependency updates, and take it through to a reviewed pull request. It is being switched on in phases, and nothing in it runs on a schedule yet. The current phase is in [harness/README.md](harness/README.md).
+The repo includes a harness for looking after itself: four AI agents, run with [Hermes Agent](https://hermes-agent.nousresearch.com/docs), that find maintenance work such as security alerts, flaky tests and dependency updates, and take it through to a reviewed pull request. It is being switched on in phases, and only two read-only reports run on a schedule. The current phase is in [harness/README.md](harness/README.md).
 
 ![Diagram of the harness: an always-on primary machine schedules the work, Claude plans and builds, GPT-6.3 Astra reviews, a Mac runs the UI tests, and GitHub checks every change. The owner merges tier 1 changes and approves releases.](docs/images/harness-diagram.png)
 
