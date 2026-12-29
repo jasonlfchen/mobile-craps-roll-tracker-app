@@ -61,6 +61,67 @@ hermes auth add openai-codex
 Hermes may also turn on `gateway.multiplex_profiles` in your main `~/.hermes/config.yaml`,
 so that one gateway serves every profile.
 
+## GitHub login
+
+The agents use the harness's own GitHub account, `jasonlfchen-hermes`. It can push
+branches, but it isn't an admin. Without these steps, they use the login of whoever runs
+Hermes.
+
+**1. Log in,** once per machine. In the browser, sign in as `jasonlfchen-hermes`. If `gh`
+asks whether to authenticate Git, answer no: yes would change the login that your own
+`git push` uses.
+
+```bash
+GH_CONFIG_DIR="$HOME/.config/gh-craps-harness" gh auth login --hostname github.com \
+  --git-protocol https --insecure-storage --scopes project,workflow
+```
+
+`--insecure-storage` keeps the token in a file that only your user can read, not in the
+system keyring. In the keyring, `gh` could fall back to your own login. `project` is for
+the board, and `workflow` is for pushing changes to `.github/workflows/`.
+
+The login also removes the keyring's shared entry for github.com. Your own `gh` uses the
+entry under your name and keeps working, but `gh` extensions can lose your login. To put
+it back, run `gh auth switch --user <your account>` in your own terminal.
+
+**2. Set up git and the profiles.** Do this also for profiles you installed earlier,
+because an ordinary update doesn't add the last setting. It skips profiles you don't have,
+and it is safe to run again. The restart ends running sessions.
+
+```bash
+login="$HOME/.config/gh-craps-harness"
+git config --file "$login/gitconfig" include.path '~/.gitconfig'
+git config --file "$login/gitconfig" --replace-all credential.helper ''
+git config --file "$login/gitconfig" --add credential.helper '!gh auth git-credential'
+git config --file "$login/gitconfig" credential.https://github.com.username jasonlfchen-hermes
+for p in planner builder reviewer orchestrator; do
+  dir="$HOME/.hermes/profiles/craps-$p"
+  [ -d "$dir" ] || continue
+  printf '\n%s\n' 'GH_CONFIG_DIR=${HOME}/.config/gh-craps-harness' \
+    'GIT_CONFIG_GLOBAL=${HOME}/.config/gh-craps-harness/gitconfig' >>"$dir/.env"
+  chmod 600 "$dir/.env"
+  hermes -p "craps-$p" config set terminal.env_passthrough '["GH_CONFIG_DIR","GIT_CONFIG_GLOBAL"]'
+done
+hermes gateway restart
+```
+
+**3. Check it** in a new session of each profile, from the checkout:
+
+```bash
+gh api user --jq .login
+git config credential.https://github.com.username
+printf 'protocol=https\nhost=github.com\n\n' | GIT_TERMINAL_PROMPT=0 git credential fill | sed -n 's/^username=//p'
+git remote get-url --push --all origin | sed 's#//.*@#//***@#'
+```
+
+It passes only if the first three lines are `jasonlfchen-hermes` and the fourth, the only
+other line, starts with `https://github.com/`. Never run `git credential fill` without the
+`sed` part: it prints the token.
+
+The orchestrator's host needs this login. A developer without it can still use the planner
+and reviewer, which only read; they then run with that person's own GitHub rights. The
+builder stops before its first write to GitHub.
+
 ## Update
 
 After pulling a change to a profile:
