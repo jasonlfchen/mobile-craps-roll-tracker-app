@@ -25,6 +25,7 @@ SCRIPTS = Path(__file__).resolve().parents[1] / "profiles" / "orchestrator" / "s
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(SCRIPTS))
 
+import flake_report  # noqa: E402
 import github_read  # noqa: E402
 import security_check  # noqa: E402
 import weekly_digest  # noqa: E402
@@ -692,14 +693,30 @@ class LogTest(ReportTest):
 
 class ReadOnlyTest(ReportTest):
     def test_every_request_is_a_get_to_github(self):
-        for script in (security_check, weekly_digest):
+        self.replies["actions/workflows/ui-tests.yml/runs"] = {
+            "total_count": 1,
+            "workflow_runs": [{"id": 1, "created_at": ago(1), "conclusion": "success"}]
+        }
+        times = dict.fromkeys(("created_at", "started_at", "completed_at"), ago(1))
+        job = {"id": 1, "run_id": 1, "name": "ios", "status": "completed", "conclusion": "success", "steps": [{}]}
+        self.replies["actions/runs/1/jobs"] = {"total_count": 1, "jobs": [{**job, **times}]}
+        text = "Running 1 test using 1 worker\n  ✓  1 a.ts:1:1 › Form › opens (2.0s)\n  1 passed (2.0s)\n"
+        self.add_log(1, log_reply(text.encode()))
+        by_owner = {"user": {"login": "jasonlfchen"}, "comments": 0}
+        self.replies["issues"] = [issue(body="<!-- harness-key: flake:x -->", **by_owner), pull(1, **by_owner)]
+        self.replies["issues/8/comments"] = []
+        for script in (security_check, weekly_digest, flake_report):
             self.requests.clear()
-            self.assertTrue(self.run_report(script)[1])
+            text, ok = self.run_report(script)
+            self.assertTrue(ok, text)
             self.assertGreaterEqual(len(self.requests), 5)
             for request in self.requests:
                 self.assertEqual(request.get_method(), "GET")
                 self.assertIsNone(request.data)
-                self.assertTrue(request.full_url.startswith("https://api.github.com/"), request.full_url)
+                if script is flake_report and request.full_url.startswith(STORE):
+                    self.assertEqual(request.header_items(), [])
+                else:
+                    self.assertTrue(request.full_url.startswith("https://api.github.com/"), request.full_url)
 
     def test_next_page_elsewhere_is_refused(self):
         for elsewhere in ("https://example.com/", "https://api.github.com.example.com/", "http://api.github.com/"):

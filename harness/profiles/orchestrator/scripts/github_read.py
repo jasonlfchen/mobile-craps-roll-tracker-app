@@ -184,15 +184,18 @@ class Report:
         self.complete = False
         print(f"NOT READ: {text}")
 
-    def read(self, source, url, pick, key=None, first_page=False):
+    def read(self, source, url, pick, key=None, first_page=False, counts=None):
         """What pick() takes from each item of all pages, and whether that is everything. If it isn't, the
-        report says so, and the caller must not conclude anything from what is missing."""
+        report says so, and the caller must not conclude anything from what is missing. A list given as
+        counts gets the total that GitHub states on each page. Comparing it is up to the caller."""
         items = []
         odd = 0
         name = source
         try:
             for _ in range(PAGE_LIMIT):
                 data, link = get(url)
+                if counts is not None:
+                    counts.append(data.get("total_count") if isinstance(data, dict) else None)
                 if key:
                     data = data.get(key) if isinstance(data, dict) else None
                 if not isinstance(data, list):
