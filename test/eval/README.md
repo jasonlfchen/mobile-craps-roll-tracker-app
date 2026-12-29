@@ -84,7 +84,7 @@ With a person passing at 5 and the judge at 4 and up:
 
 - **n/a:** the person gave 5 on every recap, so kappa is 0 by arithmetic and says nothing about the judge. The agreement there isn't evidence of calibration either.
 - **Usefulness** is the only informative dimension: the judge passed 15 recaps that the person failed. With the judge passing at 5 only, that falls to 2, agreement is 70% and pass/fail kappa is 0.33.
-- **Second look, unfinished:** 14 accuracy and usefulness scores differed by 2 or more. Another 7 clarity scores did too, but the second look doesn't cover clarity. The person agreed with the judge on 3 of them, all accuracy, and 11 are open. So there is no v2.
+- **Second look, unfinished:** 14 accuracy and usefulness scores differed by 2 or more. Another 7 clarity scores did too, but the second look doesn't cover clarity. The person agreed with the judge on 3 of the 14, all accuracy, and 11 are open. So there is no v2.
 - **Out of date:** the accuracy anchor and the recap prompt changed after this run. It is a baseline, not a measure of today's judge. A new calibration needs a new live run and new scores.
 
 ## Known limits
