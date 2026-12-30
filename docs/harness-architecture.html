@@ -88,7 +88,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <p>A harness that keeps the craps roll tracker secure, tested and tidy on a schedule. Hermes Agent runs
       the loops on two machines: an always-on primary that schedules, and this Mac as a worker for the devices. Claude writes the fixes, and GPT-6.3 Astra reviews them. GitHub CI and branch protection decide
       what is promoted. From phase 4, tier 0 changes merge themselves; everything else waits for you.</p>
-    <div class="ver">Version 0.8.2 · 29 Dec 2026 · draft, theoretical design</div>
+    <div class="ver">Version 0.9 · 30 Dec 2026 · draft, theoretical design</div>
   </div>
 </header>
 
@@ -179,7 +179,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
           <rect x="470" y="558" width="260" height="34" rx="4" fill="var(--bg)" stroke="var(--gate)"/>
           <g fill="currentColor">
             <text x="484" y="380">Hermes worker, gateway at login</text>
-            <text x="484" y="420">Power, lid and load check</text>
+            <text x="484" y="420">Lid and load check</text>
             <text x="484" y="460">Emulator · simulator, device lock</text>
             <text x="484" y="500">Mobilewright, Metro on port 8081</text>
             <text x="484" y="540">Claude Code in the repo checkout</text>
@@ -514,6 +514,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <table class="stack">
       <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
       <tbody>
+        <tr><td><b>0.9</b></td><td>30 Dec 2026</td><td>Agents no longer check the power before a UI run: the owner manages the battery. The lid and load checks stay.</td></tr>
         <tr><td><b>0.8.2</b></td><td>29 Dec 2026</td><td>A test showed that the lock on <code>PRINCIPLES.md</code> and <code>.github/CODEOWNERS</code> works. Pull requests that the owner opens himself don't need his approval.</td></tr>
         <tr><td><b>0.8.1</b></td><td>29 Dec 2026</td><td>GitHub requires the owner's approval for a change to <code>PRINCIPLES.md</code> or <code>.github/CODEOWNERS</code>. The copies in the profiles aren't locked.</td></tr>
         <tr><td><b>0.8</b></td><td>29 Dec 2026</td><td>The mission and ten principles are in <code>PRINCIPLES.md</code>. Each profile holds a copy of the ones it needs, and CI compares the copies.</td></tr>
@@ -652,7 +653,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
   document.getElementById('hermesRows').innerHTML = hermes.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
 
   const guards = [
-    ['Check the Mac before a UI run', 'A closed lid slept the Mac mid-run and failed 10 of 36 tests; a busy CPU tripled launch times. Check power, lid and host load first.'],
+    ['Check the Mac before a UI run', 'A closed lid slept the Mac mid-run and failed 10 of 36 tests; a busy CPU tripled launch times. Check the lid and host load first. The owner manages the battery.'],
     ['One UI suite at a time', 'Android and iOS, or Mobilewright and wdio, never together, and nothing heavy alongside.'],
     ['Never restart someone else\'s Metro', 'The suites use only port 8081. If another Metro holds it, wait or ask. Stop only the one the run started.'],
     ['Re-resolve lockfiles with npm', 'A stale nested copy is fixed by npm re-resolving it, never by editing the lockfile to hide an alert.'],
