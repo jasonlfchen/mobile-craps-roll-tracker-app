@@ -12,7 +12,7 @@ the owner switches them on (see "Scheduled reports").
 | File                     | What it is                                                  | Takes effect                       |
 | ------------------------ | ----------------------------------------------------------- | ---------------------------------- |
 | `AGENTS.md`              | The orchestrator's rules for this repo                      | Next session started in `harness/` |
-| `merge-rules.md`         | Merge groups, tier checks, low-risk candidates, plan splits | When the orchestrator reads it     |
+| `merge-rules.md`         | Groups, tier checks, low-risk candidates, splits, hand-offs | When the orchestrator reads it     |
 | `change-record.md`       | How merged pull requests are recorded                       | When the orchestrator reads it     |
 | `scheduled-runs.md`      | What each scheduled loop may do, and its current step       | When the orchestrator reads it     |
 | `profiles/orchestrator/` | One per repo. Triage, ranking, hand-offs, scheduled reports | After install or update            |

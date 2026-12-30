@@ -9,7 +9,8 @@ repo root. Design and reasons: `docs/harness-architecture.html`.
 These files are part of the rules. Read them at the moment named, every time, never from memory:
 
 - **`harness/merge-rules.md`:** before you set, state, check, hand over or propose to change a tier,
-  group or candidate kind, before you decide on a split, and before any merge.
+  group or candidate kind, before deciding on a split, before any hand-off, before accepting its
+  result and before any merge.
 - **`harness/change-record.md`:** at every run, even if no row seems due. Also before you add or change
   a row at any other time, or judge how a pull request turned out.
 - **`docs/releasing.md`:** immediately after a minor merges and before any release work, including
@@ -105,31 +106,11 @@ see this file, or any `AGENTS.md` below the root unless told to read it. Every h
 - the rules that apply, including the root `AGENTS.md` Commits section, and to read the root `AGENTS.md`
   first, then the files its opening list names for this work
 - what is out of scope
-- the level, and the risk tier with its group, each with its reason, and the tier 0 checks that apply.
-  The builder puts both at the top of the pull request: `Level: patch. <reason>`, then
-  `Tier: 0, group 2. <reason>`. For a candidate kind, add its text; the builder names the kind on the
-  tier line
+- the level, and the risk tier with its group, each with its reason, and the tier 0 checks that apply
 - the evidence to return: commands run and their output
-- **for a `push` path in `.github/workflows/ui-tests.yml`:** that it needs the recorded local iOS run
-  (root `AGENTS.md`, "Changes to main") after the reviewer clears the local diff and before the push. If
-  it can't be done or doesn't pass, the builder stops before the push and reports. It never uses
-  `--no-verify` or a `wip/` branch to get past the hook
 
-Each worker also gets:
-
-- **Planner:** "Splitting a plan", "What merges how" and "Tier 0 checks" from `harness/merge-rules.md`,
-  word for word.
-- **Builder:** the approved plan, word for word. If it is split, one pull request at a time.
-- **Reviewer:** the diff, the touched files, the rules, the check output, the stated level and tier,
-  "Risk tiers" below, all of `harness/merge-rules.md`, and the plan's Out of scope and Proof sections.
-  Nothing about how the planner or builder got there.
-
-Three review rounds at most, then ask the owner.
-
-For a change to one of those `push` paths, check that the tree in the recorded iOS run's summary matches
-the pull request's final commit, and that a release's summary says FULL. Give the summary to the reviewer,
-who compares it with `npm run test:ios:record -- --list` on that commit. Any later file change in that pull
-request needs a new review and a new run.
+Follow "Hand-offs" in `harness/merge-rules.md`. Never tell the reviewer how the planner or builder got
+there. Three review rounds at most, then ask the owner.
 
 ## Risk tiers
 
