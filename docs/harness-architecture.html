@@ -88,7 +88,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <p>A harness that keeps the craps roll tracker secure, tested and tidy on a schedule. Hermes Agent runs
       the loops on two machines: an always-on primary that schedules, and this Mac as a worker for the devices. Claude writes the fixes, and GPT-6.3 Astra reviews them. GitHub CI and branch protection decide
       what is promoted. From phase 4, tier 0 changes merge themselves; everything else waits for you.</p>
-    <div class="ver">Version 0.7.2 · 29 Dec 2026 · draft, theoretical design</div>
+    <div class="ver">Version 0.8 · 29 Dec 2026 · draft, theoretical design</div>
   </div>
 </header>
 
@@ -101,6 +101,12 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
 
 <section class="band" id="system">
   <div class="in">
+    <p class="lead"><b>Mission.</b> The goal is trust. This harness should find the right work, make good changes, and
+      prove both, so that we can be highly confident in what it pushes. Good means more than working: the code, the
+      rules and the docs stay true to their purpose and to each other, and no longer than they need to be, while a
+      person can still read them easily. It earns more freedom through measured results, not time. Every check has a
+      clear purpose that no other check covers, and runs without a person wherever possible. People set the goals, the
+      rules and the checks that judge the agents.</p>
     <figure class="fig">
       <svg id="arch" viewBox="0 0 1200 620" role="img" aria-label="The Hermes primary on an always-on machine sends tasks to the builder model, which hands its diff to a separate reviewer model, then pushes a branch to GitHub. The primary reads alert and CI state from GitHub, wakes this Mac and assigns device jobs to the Hermes worker running there, which reports results and a heartbeat back. You are asked in the Mac's terminal, merge tier 1 changes and approve each release.">
         <defs>
@@ -252,6 +258,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
       <div>
         <h3>The files: <code>harness/</code></h3>
         <ul class="tight">
+          <li><code>PRINCIPLES.md</code>, at the top of the repo: the mission and ten principles that bind every agent. Each profile holds a copy of the ones it needs.</li>
           <li><code>AGENTS.md</code>: the orchestrator's rules for this repo.</li>
           <li><code>merge-rules.md</code> and <code>change-record.md</code>: longer rules, read when a step needs them.</li>
           <li><code>profiles/</code>: the identity, model and tools of the orchestrator, planner, builder and reviewer, installed into Hermes from a checkout.</li>
@@ -507,6 +514,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <table class="stack">
       <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
       <tbody>
+        <tr><td><b>0.8</b></td><td>29 Dec 2026</td><td>The mission and ten principles are in <code>PRINCIPLES.md</code>. Each profile holds a copy of the ones it needs, and CI compares the copies.</td></tr>
         <tr><td><b>0.7.2</b></td><td>29 Dec 2026</td><td>The alert check after a merge is part of the security report, and the terminal shows how many alerts to check. The design is unchanged.</td></tr>
         <tr><td><b>0.7.1</b></td><td>29 Dec 2026</td><td>Flake triage starts with step 1, a read-only report every Friday. The design is unchanged.</td></tr>
         <tr><td><b>0.7</b></td><td>29 Dec 2026</td><td><ul>

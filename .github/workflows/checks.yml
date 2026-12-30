@@ -51,7 +51,8 @@ jobs:
       - name: Jest
         run: npm test -- --ci
 
-      # The harness's scheduled reports, with canned replies: no network and no token.
+      # The harness's scheduled reports, with canned replies: no network and no token. Also compares
+      # the copies of the principles with PRINCIPLES.md.
       - name: Harness tests
         run: python3 -m unittest discover -s harness/tests
 

@@ -1,5 +1,5 @@
 name: craps-builder
-version: 0.1.1
+version: 0.1.2
 description: 'Fixes one work item on one branch, with proof.'
 hermes_requires: '>=1.1.1'
 author: Jason Chen

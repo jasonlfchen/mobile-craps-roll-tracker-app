@@ -19,13 +19,13 @@ the owner switches them on (see "Scheduled reports").
 | `profiles/planner/`      | Turns one work item into a plan. No code                    | After install or update            |
 | `profiles/builder/`      | Writes one fix, with proof                                  | After install or update            |
 | `profiles/reviewer/`     | Reviews a diff, from a second model vendor                  | After install or update            |
-| `tests/`                 | Tests of the scheduled reports                              | In CI. Not installed               |
+| `tests/`                 | Tests of the scheduled reports and the principles' copies   | In CI. Not installed               |
 
-Each profile has a `SOUL.md` (who it is and its hard limits), a `config.yaml`
-(model and tools) and a `distribution.yaml` (what Hermes installs). The orchestrator
-also has `scripts/` and `cron/`, the scheduled reports. The limits are
-in `SOUL.md` because a hand-off, or a job with no working directory, never loads
-`AGENTS.md`.
+Each profile has a `SOUL.md` (who it is, its hard limits and a copy of the principles it
+needs from `PRINCIPLES.md`), a `config.yaml` (model and tools) and a `distribution.yaml`
+(what Hermes installs). The orchestrator also has `scripts/` and `cron/`, the scheduled
+reports. The limits are in `SOUL.md` because a hand-off, or a job with no working
+directory, never loads `AGENTS.md`.
 
 ## Who installs what
 
@@ -298,6 +298,9 @@ the new one and follow "Switch on" there.
 
 Everything here is tier 1: a pull request that the owner merges. Raise `version` in
 a profile's `distribution.yaml` when you change that profile.
+
+To change a principle, change `PRINCIPLES.md` and every copy in the same pull request. CI
+fails otherwise.
 
 These files guide the agents; they don't stop them. What is enforced is GitHub's
 ruleset for `main`, recorded in `.github/rulesets/main.json`.
