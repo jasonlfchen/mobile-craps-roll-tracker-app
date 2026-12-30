@@ -7,6 +7,10 @@ release may include breaking changes (such as a data migration that can't be und
 
 ## [Unreleased]
 
+### Changed
+
+- Maintenance only: no visible changes.
+
 ### Security
 
 - The release scripts find changelog sections by plain text instead of building a regular expression from
