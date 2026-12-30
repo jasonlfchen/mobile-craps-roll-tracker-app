@@ -305,6 +305,30 @@ class SecurityCheckTest(ReportTest):
         self.assertFalse(ok)
         self.assertIn("alerts\nNOT READ: Dependabot alerts: HTTP 403\n\nOpen CodeQL alerts\n", text)
 
+    def test_every_open_codeql_alert_is_marked(self):
+        place = {"location": {"path": "a.ts"}}
+        rule = {"id": "js/x", "severity": "error"}
+        alerts = [
+            {"number": number, "created_at": ago(created), "rule": rule, "most_recent_instance": place}
+            for number, created in ((5, 1), (4, 30))
+        ]
+        self.replies["code-scanning/alerts"] = alerts
+        text, ok = self.run_report(security_check)
+        self.assertTrue(ok)
+        mark = "  TO CHECK: still open on main\n"
+        self.assertIn(f"- #5 error: js/x in a.ts, NEW\n{mark}- #4 error: js/x in a.ts\n{mark}Last analysis", text)
+        # One that can't be read doesn't hide the mark of the other.
+        self.replies["code-scanning/alerts"] = [alerts[0], {}]
+        text, ok = self.run_report(security_check)
+        self.assertFalse(ok)
+        self.assertIn(f"- #5 error: js/x in a.ts, NEW\n{mark}Last analysis", text)
+
+    def test_codeql_alerts_not_read(self):
+        self.replies["code-scanning/alerts"] = http_error(403)
+        text, ok = self.run_report(security_check)
+        self.assertFalse(ok)
+        self.assertIn("alerts\nNOT READ: CodeQL alerts: HTTP 403\nLast analysis", text)
+
     def test_old_or_missing_codeql_analysis(self):
         self.replies["code-scanning/analyses"] = [{"created_at": ago(9)}]
         self.assertIn("2026-12-19, OLDER THAN 8 DAYS\n", self.run_report(security_check)[0])

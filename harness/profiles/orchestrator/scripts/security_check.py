@@ -115,6 +115,8 @@ def codeql(report):
             f"- #{alert['number']} {alert['severity']}: {alert['rule']} in {alert['path']}"
             f"{mark_new(report, alert['created'])}"
         )
+        # Main has no open ones as a rule, so each deserves a look, and no pull request has to name it.
+        print("  TO CHECK: still open on main")
     analyses, read = report.read(
         "CodeQL analyses",
         REPO + "code-scanning/analyses?tool_name=CodeQL&ref=refs/heads/main&per_page=1",
