@@ -1,8 +1,9 @@
 # Releasing
 
-Read this before you plan, ask for, cut, review or tag a release, work out its level, or change the
-app's version or a build number. The root `AGENTS.md`, "Versioning and releases", defines the levels. In
-the maintenance harness, `harness/AGENTS.md`, "Releases", also applies.
+Read this before any release work: planning, asking for approval, cutting, reviewing or tagging a
+release, working out its level, or changing the app's version or a build number. In the maintenance
+harness, read it immediately after a minor merges too. The root `AGENTS.md`, "Versioning and releases",
+defines the levels.
 
 ## The version
 
@@ -48,3 +49,20 @@ Merge nothing else between cutting the release and tagging it: the tag goes on m
    things, because pushing the tag makes `.github/workflows/release.yml` publish the GitHub Release from
    that version's changelog section.
 3. Never move or reuse a pushed tag: fix a bad release with a new one.
+
+## In the maintenance harness
+
+The user is the owner. The orchestrator follows these rules:
+
+- **After the owner merges a minor,** ask once: release it now, or leave it for the next release? No
+  answer means leave it. Don't ask for a major: it is always released.
+- **Each release is a work item** with its own issue, key `release:v0.2.0`. Before it is cut, ask there
+  for one OK that names the exact version, what its level is based on, and the tag push, which also
+  publishes the GitHub Release. If the owner answers in the orchestrator's session, record it on the
+  issue. This OK stands in for the plan.
+- **The order:** the builder cuts the release branch, the reviewer clears it, the iOS run passes, the
+  builder pushes and opens the pull request, CI passes, the owner merges, the orchestrator tags.
+- **Before the orchestrator tags,** check that main's latest commit is the merge of the release pull request.
+  If it isn't, stop and ask.
+- **Only the orchestrator pushes the tag,** and only that one: `git push origin v0.2.0`. Then check that
+  the GitHub Release exists, and report it.

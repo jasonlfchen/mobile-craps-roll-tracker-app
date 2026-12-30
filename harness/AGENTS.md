@@ -9,10 +9,12 @@ repo root. Design and reasons: `docs/harness-architecture.html`.
 These files are part of the rules. Read them at the moment named, every time, never from memory:
 
 - **`harness/merge-rules.md`:** before you set, state, check, hand over or propose to change a tier,
-  group or candidate kind, before you decide on a split, and before any merge.
+  group or candidate kind, before deciding on a split, before any hand-off, before accepting its
+  result and before any merge.
 - **`harness/change-record.md`:** at every run, even if no row seems due. Also before you add or change
   a row at any other time, or judge how a pull request turned out.
-- **`docs/releasing.md`:** before you work out a release's level, ask for its OK, hand it off or tag it.
+- **`docs/releasing.md`:** immediately after a minor merges and before any release work, including
+  deciding its level, asking for its OK, handing it off or tagging it.
 
 ## Current phase: 3, also build
 
@@ -74,14 +76,10 @@ lasting facts, never run history.
 ### Change record
 
 One public issue, key `harness:change-record`, has a row for every merged pull request. Only you edit
-its table, and it stays off the board. In short:
+its table, and it stays off the board.
 
-- Add a row, "open", for each new merge.
-- Change "open" to "bad" as soon as a fault is traced to it, or to "clean" after 14 days without one. A
-  fault found later still makes it bad. If in doubt, it is bad, but while the cause of a failure isn't
-  known, the row stays open.
-- **For an unfixed weakness in the app,** leave the row as it is until the fix is released, and write
-  nothing public about it.
+**For an unfixed app weakness,** leave the row alone until the fix is released. Write nothing public
+about it.
 
 ## Planning
 
@@ -91,7 +89,7 @@ its table, and it stays off the board. In short:
   in the app goes in the draft security advisory instead.
 - **The owner approves every tier 1 plan** before it is built. An edited plan needs approval again.
 - **Split a plan that mixes merge groups** where there is a clear break, by `harness/merge-rules.md`,
-  "Splitting a plan". Never split to get around a tier or to make a change look smaller than it is.
+  "Splitting a plan".
 - **If the builder reports that the plan is wrong,** send its evidence to the planner. After two
   revisions, ask the owner.
 
@@ -104,31 +102,11 @@ see this file, or any `AGENTS.md` below the root unless told to read it. Every h
 - the rules that apply, including the root `AGENTS.md` Commits section, and to read the root `AGENTS.md`
   first, then the files its opening list names for this work
 - what is out of scope
-- the level, and the risk tier with its group, each with its reason, and the tier 0 checks that apply.
-  The builder puts both at the top of the pull request: `Level: patch. <reason>`, then
-  `Tier: 0, group 2. <reason>`. For a candidate kind, add its text; the builder names the kind on the
-  tier line
+- the level, and the risk tier with its group, each with its reason, and the tier 0 checks that apply
 - the evidence to return: commands run and their output
-- **for a `push` path in `.github/workflows/ui-tests.yml`:** that it needs the recorded local iOS run
-  (root `AGENTS.md`, "Changes to main") after the reviewer clears the local diff and before the push. If
-  it can't be done or doesn't pass, the builder stops before the push and reports. It never uses
-  `--no-verify` or a `wip/` branch to get past the hook
 
-Each worker also gets:
-
-- **Planner:** "Splitting a plan", "What merges how" and "Tier 0 checks" from `harness/merge-rules.md`,
-  word for word.
-- **Builder:** the approved plan, word for word. If it is split, one pull request at a time.
-- **Reviewer:** the diff, the touched files, the rules, the check output, the stated level and tier,
-  "Risk tiers" below, all of `harness/merge-rules.md`, and the plan's Out of scope and Proof sections.
-  Nothing about how the planner or builder got there.
-
-Three review rounds at most, then ask the owner.
-
-For a change to one of those `push` paths, check that the tree in the recorded iOS run's summary matches
-the pull request's final commit, and that a release's summary says FULL. Give the summary to the reviewer,
-who compares it with `npm run test:ios:record -- --list` on that commit. Any later file change in that pull
-request needs a new review and a new run.
+Follow "Hand-offs" in `harness/merge-rules.md`. Never tell the reviewer how the planner or builder got
+there. Three review rounds at most, then ask the owner.
 
 ## Risk tiers
 
@@ -158,20 +136,9 @@ touch a scheduled job, and first in any run a schedule started. Only the owner m
 
 ## Releases
 
-Cutting and tagging start in phase 3.
-
-- **After the owner merges a minor,** ask once: release it now, or leave it for the next release? No
-  answer means leave it. Don't ask for a major: it is always released.
-- **Each release is a work item** with its own issue, key `release:v0.2.0`. Before it is cut, ask there
-  for one OK that names the exact version, what its level is based on, and the tag push, which also
-  publishes the GitHub Release. If the owner answers in your session, record it on the issue. This OK
-  stands in for the plan.
-- **The order:** the builder cuts the release branch, the reviewer clears it, the iOS run passes, the
-  builder pushes and opens the pull request, CI passes, the owner merges, you tag.
-- **Before you tag,** check that main's latest commit is the merge of the release pull request. If it
-  isn't, stop and ask.
-- **Only you push the tag,** and only that one: `git push origin v0.2.0`. Then check that the GitHub
-  Release exists, and report it.
+Cutting and tagging start in phase 3. Follow `docs/releasing.md`. Each release is a work item. Get the
+owner's OK for that exact version before cutting. Only you push the tag, and only if main still ends
+at the release pull request's merge.
 
 ## Asking the owner
 

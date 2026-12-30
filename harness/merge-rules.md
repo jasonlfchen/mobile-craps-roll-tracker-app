@@ -2,8 +2,8 @@
 
 Who may merge what, and the checks behind it. Read this file before you set, state,
 check, hand over or propose to change a tier, group or candidate kind, before you decide
-on a split, and before any merge. Never work from memory. `harness/AGENTS.md`, "Risk
-tiers", defines the tiers.
+on a split, before any hand-off, before accepting its result and before any merge.
+Never work from memory. `harness/AGENTS.md`, "Risk tiers", defines the tiers.
 
 ## What merges how
 
@@ -172,6 +172,33 @@ break, so that the tier 0 part can merge without waiting for the owner.
   split to get around a tier or to make a change look smaller than it is.
 - Until phase 4, split only where it also makes the review easier: the owner merges
   every part anyway.
+
+## Hand-offs
+
+Each worker also gets:
+
+- **Planner:** "Splitting a plan", "What merges how" and "Tier 0 checks" from `harness/merge-rules.md`,
+  word for word.
+- **Builder:** the approved plan, word for word. If it is split, one pull request at a time.
+- **Reviewer:** the diff, the touched files, the rules, the check output, the stated level and tier,
+  "Risk tiers" in `harness/AGENTS.md`, all of `harness/merge-rules.md`, and the plan's Out of scope
+  and Proof sections. Nothing about how the planner or builder got there.
+
+Every hand-off states the level and tier. The builder puts both at the top of the pull request:
+`Level: patch. <reason>`, then `Tier: 0, group 2. <reason>`. For a candidate kind, add its text;
+the builder names the kind on the tier line.
+
+Every hand-off also states:
+
+- **for a `push` path in `.github/workflows/ui-tests.yml`:** that it needs the recorded local iOS run
+  (root `AGENTS.md`, "Changes to main") after the reviewer clears the local diff and before the push. If
+  it can't be done or doesn't pass, the builder stops before the push and reports. It never uses
+  `--no-verify` or a `wip/` branch to get past the hook
+
+For a change to one of those `push` paths, check that the tree in the recorded iOS run's summary matches
+the pull request's final commit, and that a release's summary says FULL. Give the summary to the reviewer,
+who compares it with `npm run test:ios:record -- --list` on that commit. Any later file change in that pull
+request needs a new review and a new run.
 
 ## Merging without the owner
 

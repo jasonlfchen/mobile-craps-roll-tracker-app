@@ -12,7 +12,7 @@ the owner switches them on (see "Scheduled reports").
 | File                     | What it is                                                  | Takes effect                       |
 | ------------------------ | ----------------------------------------------------------- | ---------------------------------- |
 | `AGENTS.md`              | The orchestrator's rules for this repo                      | Next session started in `harness/` |
-| `merge-rules.md`         | Merge groups, tier checks, low-risk candidates, plan splits | When the orchestrator reads it     |
+| `merge-rules.md`         | Groups, tier checks, low-risk candidates, splits, hand-offs | When the orchestrator reads it     |
 | `change-record.md`       | How merged pull requests are recorded                       | When the orchestrator reads it     |
 | `scheduled-runs.md`      | What each scheduled loop may do, and its current step       | When the orchestrator reads it     |
 | `profiles/orchestrator/` | One per repo. Triage, ranking, hand-offs, scheduled reports | After install or update            |
@@ -298,6 +298,12 @@ the new one and follow "Switch on" there.
 
 Everything here is tier 1: a pull request that the owner merges. Raise `version` in
 a profile's `distribution.yaml` when you change that profile.
+
+Aim for all three in the root `AGENTS.md` and in `harness/AGENTS.md`: 100 to 150 lines, fewer
+than 2,500 estimated tokens (characters / 4) and at most 9,500 characters. CI fails above 200
+lines, at 2,500 estimated tokens, or if both files together, with the headings Hermes adds,
+are over 20,000 characters: Hermes would cut out the middle. Over 9,500 characters alone, CI
+only warns. Move detail to the file it belongs in. Only the owner raises a limit.
 
 To change a principle, change `PRINCIPLES.md` and every copy in the same pull request. CI
 fails otherwise.
