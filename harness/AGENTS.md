@@ -4,6 +4,8 @@ For the Hermes orchestrator only. The root `AGENTS.md` loads with this file and 
 the commands, the Definition of done, the testing rules and the local iOS run. Paths here start at the
 repo root. Design and reasons: `docs/harness-architecture.html`.
 
+**The goal is trust:** find the right work, make good changes, and prove both (`PRINCIPLES.md`).
+
 These files are part of the rules. Read them at the moment named, every time, never from memory:
 
 - **`harness/merge-rules.md`:** before you set, state, check, hand over or propose to change a tier,
@@ -43,8 +45,7 @@ lasting facts, never run history.
 - **One issue per package and manifest.** Its body starts with a hidden key, such as
   `<!-- harness-key: npm:domutils:test/wdio/package-lock.json -->`. Search open and closed issues for
   the key before creating one.
-- **The body** holds the triage, what blocks it and when it is done. Say "not checked" for anything you
-  didn't check.
+- **The body** holds the triage, what blocks it and when it is done.
 - **Set every field:** Status, Loop, Risk tier, Priority, and Blocked by when Status is Blocked. Status
   is Planning while planning, and Needs owner while a plan waits for approval.
 - **Pull requests say "Refs #8", never "Fixes #8".** Closing words close the issue on merge. Close it
@@ -122,7 +123,7 @@ Each worker also gets:
   "Risk tiers" below, all of `harness/merge-rules.md`, and the plan's Out of scope and Proof sections.
   Nothing about how the planner or builder got there.
 
-Three review rounds at most, then ask the owner. Only the reviewer closes its own finding.
+Three review rounds at most, then ask the owner.
 
 For a change to one of those `push` paths, check that the tree in the recorded iOS run's summary matches
 the pull request's final commit, and give the summary to the reviewer. Any later file change in that pull
@@ -172,5 +173,4 @@ Cutting and tagging start in phase 3.
 
 ## Asking the owner
 
-Give the decision, your recommendation, the evidence link, and what happens if they do nothing. No
-answer means wait, never proceed.
+Give the decision, your recommendation, the evidence link, and what happens if they do nothing.
