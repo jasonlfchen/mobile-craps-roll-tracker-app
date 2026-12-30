@@ -1,5 +1,9 @@
 # Craps Roll Tracker: rules for agents
 
+**Read `PRINCIPLES.md` first.** It holds the mission and ten principles that bind every agent. A new rule
+file needs a clear purpose that no existing file covers, and a line in an existing rule file that says
+when to read it.
+
 An Expo and React Native app for iOS, Android and web. This file holds what every task needs. The
 files below hold the rest and bind just as much. Many tools don't load them for you, so read the ones
 that fit **before** you plan, change, run or review that work, or judge its results:

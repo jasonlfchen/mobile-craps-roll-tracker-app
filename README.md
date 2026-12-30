@@ -212,6 +212,8 @@ GitHub can start scheduled runs hours late. The three harness jobs only read and
 
 ## Maintenance harness
 
+> The goal is trust. This harness should find the right work, make good changes, and prove both, so that we can be highly confident in what it pushes. Good means more than working: the code, the rules and the docs stay true to their purpose and to each other, and no longer than they need to be, while a person can still read them easily. It earns more freedom through measured results, not time. Every check has a clear purpose that no other check covers, and runs without a person wherever possible. People set the goals, the rules and the checks that judge the agents.
+
 The repo includes a harness for looking after itself: four AI agents, run with [Hermes Agent](https://hermes-agent.nousresearch.com/docs), that find maintenance work such as security alerts, flaky tests and dependency updates, and take it through to a reviewed pull request. It is being switched on in phases, and only three read-only reports run on a schedule. The current phase is in [harness/README.md](harness/README.md).
 
 ![Diagram of the harness: an always-on primary machine schedules the work, Claude plans and builds, GPT-6.3 Astra reviews, a Mac runs the UI tests, and GitHub checks every change. The owner merges tier 1 changes and approves releases.](docs/images/harness-diagram.png)
@@ -249,6 +251,7 @@ src/
   testUtils/    Shared test helpers
   __mocks__/    Jest mocks for third-party libraries
 docs/           Reference tables (bet minimums, craps payouts), the release steps and the harness architecture page (docs/local/ is ignored)
+PRINCIPLES.md   The mission and ten principles that bind every agent
 harness/        Maintenance harness: the orchestrator's rules, and the agent profiles in profiles/
 scripts/        Release, dependency audit, local iOS run and iOS retry scripts
 .githooks/      Pre-commit and pre-push hooks

@@ -39,7 +39,7 @@ then 1. Until phase 4, the owner merges every group.
 - Workflows, GitHub Actions version updates included, git hooks, and `scripts/`.
 - Lint, type check and test settings: `wdio.conf.ts`, `mobilewright.config.ts`, every
   `tsconfig.json`, and all other parts of a `package.json`, such as `scripts`.
-- Rules and sources: every AGENTS.md and SOUL.md, `harness/`, skills,
+- Rules and sources: `PRINCIPLES.md`, every AGENTS.md and SOUL.md, `harness/`, skills,
   `docs/harness-architecture.html`, `docs/releasing.md`, `docs/craps-payouts.md`,
   `docs/bet-minimums.md`, and the docs in `test/mobilewright/` and `test/eval/`.
 - Changes to existing tests, mocks, fixtures, snapshots or expected values, removal
