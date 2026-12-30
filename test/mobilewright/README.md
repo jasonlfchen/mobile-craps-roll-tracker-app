@@ -122,7 +122,7 @@ Tags are set on each test. Mobilewright has no suites block, so you filter with 
 
 | Tag | Meaning |
 | --- | --- |
-| `@smoke` | Fast core path. Run on every change. |
+| `@smoke` | The happy path of a feature. The test does the main thing with the input it needs and checks that it worked, such as creating a session with the required fields and checking that it was created. One test can cover more than one feature. |
 | `@critical` | Must pass before shipping. |
 | `@regression` | Everything else. |
 
