@@ -39,7 +39,7 @@ export interface ListedTest extends TestId {
   tags: string[];
 }
 
-interface ReportedTest {
+interface ReportedTest extends TestId {
   outcome: keyof RunCounts;
   /** Whether every attempt really passed, whatever the outcome says. */
   passed: boolean;
@@ -50,23 +50,50 @@ function list(value: unknown): any[] {
   return value;
 }
 
-/** Every test in the report, from all levels of nested suites. Throws on a shape it doesn't know. */
-function reportedTests(suites: unknown): ReportedTest[] {
-  return list(suites).flatMap((suite) => [
-    ...list(suite.specs)
-      .flatMap((spec) => list(spec.tests))
-      .map(({ status, results }) => {
-        const attempts = list(results).map((result) => result.status);
-        if (!attempts.every((attempt) => typeof attempt === 'string')) throw new Error('not a status');
-        return { outcome: status, passed: attempts.length > 0 && attempts.every((attempt) => attempt === 'passed') };
-      }),
-    ...reportedTests(suite.suites ?? []),
-  ]);
+/**
+ * Every test in a JSON report, from all levels of nested suites, with its entry in the report. The outermost
+ * suites are the files, and the others are describe blocks. Throws on a shape it doesn't know.
+ */
+function testsIn(suites: unknown, groups: string[] | null = null): { test: ListedTest; entry: any }[] {
+  return list(suites).flatMap((suite) => {
+    const names = groups ? [...groups, suite.title] : [];
+    const here = list(suite.specs).flatMap(({ file, line, column, title, tags, tests }) => {
+      const known = [...names, file, title, ...list(tags)].every(isText) && [line, column].every(isCount);
+      if (!known) throw new Error('not a test');
+      const test = {
+        place: `tests/${file}:${line}`,
+        column,
+        title: [...names, title].join(' › '),
+        tags: tags.map((tag: string) => `@${tag}`),
+      };
+      return list(tests).map((entry) => ({ test, entry }));
+    });
+    return [...here, ...testsIn(suite.suites ?? [], names)];
+  });
 }
 
+/** Every test in the suite, from `mobilewright test --list --reporter=json`. Throws if it can't be read in full. */
+export function readInventory(text: string): ListedTest[] {
+  const { suites, errors } = JSON.parse(text);
+  const tests = testsIn(suites).map(({ test }) => test);
+  if (list(errors).length > 0 || tests.length === 0) throw new Error('Mobilewright could not list the tests');
+  return tests;
+}
+
+function reportedTests(suites: unknown): ReportedTest[] {
+  return testsIn(suites).map(({ test, entry }) => {
+    const attempts = list(entry.results).map((result) => result.status);
+    if (!attempts.every(isText)) throw new Error('not a status');
+    const passed = attempts.length > 0 && attempts.every((attempt) => attempt === 'passed');
+    return { place: test.place, title: test.title, outcome: entry.status, passed };
+  });
+}
+
+const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
+const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
+
 function readCounts({ expected, unexpected, flaky, skipped }: any): RunCounts {
-  const valid = [expected, unexpected, flaky, skipped].every((n) => Number.isInteger(n) && n >= 0);
-  if (!valid) throw new Error('not a count');
+  if (![expected, unexpected, flaky, skipped].every(isCount)) throw new Error('not a count');
   return { expected, unexpected, flaky, skipped };
 }
 
@@ -88,13 +115,26 @@ function parseReport(text: string | null) {
   };
 }
 
+const nameOf = ({ place, title }: TestId) => `${place} ${title}`;
+
+/** The tests in `these` that aren't in `others`. One that is there twice must be there twice in both. */
+function missingFrom(others: TestId[], these: TestId[]): string[] {
+  const left = others.map(nameOf);
+  return these.map(nameOf).filter((name) => {
+    const found = left.indexOf(name);
+    if (found >= 0) left.splice(found, 1);
+    return found < 0;
+  });
+}
+
 /**
  * Judges a finished run by its exit code and JSON report (null when there is none). The exit code alone
  * isn't enough: a run with a flaky or skipped test exits 0. Nor are the totals: a test marked
  * `test.fail()` that fails counts as "expected". So every test is checked, and the tests must add up to
- * the totals, or some of them were missed.
+ * the totals, or some of them were missed. They must also be exactly the `expected` ones, for a full run
+ * too, so a test that was dropped or added shows.
  */
-export function judgeRun(exitCode: number | null, reportText: string | null): RunVerdict {
+export function judgeRun(exitCode: number | null, reportText: string | null, expected: TestId[]): RunVerdict {
   const problems: string[] = [];
   if (exitCode !== 0) problems.push(`the suite exited with ${exitCode ?? 'a signal'}`);
   const { counts, errors, tests } = parseReport(reportText);
@@ -120,6 +160,10 @@ export function judgeRun(exitCode: number | null, reportText: string | null): Ru
   if (counts.skipped > 0) problems.push(`${counts.skipped} skipped`);
   if (errors > 0) problems.push(`${errors} error(s) outside the tests`);
   if (!addsUp) problems.push("the report's tests don't add up to its totals");
+  const missing = missingFrom(tests, expected);
+  const extra = missingFrom(expected, tests);
+  if (missing.length > 0) problems.push(`selected but not run: ${missing.join(', ')}`);
+  if (extra.length > 0) problems.push(`run but not selected: ${extra.join(', ')}`);
   return { counts, notPassed, problems };
 }
 
@@ -172,15 +216,42 @@ export function fullSuite(reason: string, inventory: TestId[]): Selection & { ki
   return { kind: 'full', reason, tests: inventory.map(({ place, title }) => ({ place, title })) };
 }
 
-/** One recorded pass. It goes into pull requests, so it holds no paths and no device IDs. */
-export interface RunRecord {
+/** A run of the ui-tests workflow that GitHub started on its schedule. */
+export interface Nightly {
+  id: number;
+  created_at: string;
+}
+
+/** What a run covers, and why. A short run relies on a recent nightly for the tests it leaves out. */
+export type Coverage = (Selection & { kind: 'short'; nightly: Nightly }) | (Selection & { kind: 'full' });
+
+const NIGHTLY_MAX_HOURS = 72;
+
+/** Whether a nightly was recent enough at `now`. Its age counts from its start: a rerun tests the same commit. */
+function isRecent({ created_at }: Nightly, now: Date): boolean {
+  const hours = (now.getTime() - Date.parse(created_at)) / 3_600_000;
+  return hours >= 0 && hours <= NIGHTLY_MAX_HOURS;
+}
+
+/** What the hook needs from a recorded pass. */
+export interface Pass {
+  /** The entire suite, or only the @smoke tests and the tests that the change touches. */
+  kind: 'full' | 'short';
+  /** The commit on main that the change was compared with. */
+  main: string;
+}
+
+/** One recorded pass. It goes into pull requests, so it holds no personal paths and no device IDs. */
+export type RunRecord = Coverage & {
+  main: string;
   commit: string;
   tree: string;
-  /** ISO 8601, UTC */
+  /** ISO 8601, UTC, like finishedAt. */
+  startedAt: string;
   finishedAt: string;
   counts: RunCounts;
   simulator: Simulator;
-}
+};
 
 /**
  * Where the pass for a git tree is kept. It is named after the tree, not the commit, so amending only the
@@ -190,13 +261,78 @@ export function recordPath(gitCommonDir: string, tree: string): string {
   return join(gitCommonDir, 'ios-ui-passes', `${tree}.json`);
 }
 
-/** The text to paste into the pull request. */
-export function formatSummary({ commit, tree, finishedAt, counts, simulator }: RunRecord): string {
+const isSha = (value: unknown) => isText(value) && /^[0-9a-f]{40,64}$/.test(value);
+
+/**
+ * Reads a record's text. Null unless it is complete, agrees with itself and is a pass of `tree`, whose files
+ * are `paths`. So a record from before there were kinds counts as missing. It needs no packages, so that the
+ * hook can use it, which also means that it can't tell whether the right tests were selected.
+ */
+export function readPass(text: string, tree: string, paths: string[]): Pass | null {
+  return orNull(() => {
+    const record: RunRecord = JSON.parse(text);
+    const { kind, main, simulator } = record;
+    const tests: SelectedTest[] = list(record.tests);
+    const counts = readCounts(record.counts);
+    const [start, end] = [record.startedAt, record.finishedAt].map((time) => Date.parse(time));
+
+    const specs = paths.filter((path) => /^test\/mobilewright\/tests\/.+\.spec\.ts$/.test(path));
+    const used = tests.map(({ place }) => `test/mobilewright/${/^(.+):[1-9]\d*$/.exec(place)?.[1]}`);
+    const isPass =
+      record.tree === tree &&
+      [tree, main, record.commit].every(isSha) &&
+      start <= end &&
+      [simulator.model, simulator.ios].every(isText) &&
+      tests.length > 0 &&
+      tests.every((test) => isText(test.title)) &&
+      new Set(tests.map(nameOf)).size === tests.length &&
+      used.every((path) => specs.includes(path)) &&
+      counts.expected === tests.length &&
+      counts.unexpected + counts.flaky + counts.skipped === 0;
+    const isExplained =
+      record.kind === 'full'
+        ? isText(record.reason) && !('nightly' in record) && specs.every((path) => used.includes(path))
+        : record.kind === 'short' &&
+          !('reason' in record) &&
+          tests.every((test) => isText(test.reason)) &&
+          tests.some((test) => test.reason === '@smoke') &&
+          isCount(record.nightly.id) &&
+          isRecent(record.nightly, new Date(start));
+    return isPass && isExplained ? { kind, main } : null;
+  });
+}
+
+/** The summary starts with the kind, so a short run can't pass for a full one. */
+function heading({ kind }: Coverage): string {
+  const what = kind === 'full' ? 'the entire UI suite' : 'the `@smoke` tests and every test the change touches';
+  return `Local iOS run, ${kind.toUpperCase()}: ${what}`;
+}
+
+/** The tests and why: one reason for a full run, and one for each test of a short run. */
+function formatChoice(coverage: Coverage): string[] {
+  const line = ({ place, title }: TestId) => `  - \`${place}\` ${title.replaceAll('`', '')}`;
+  const selected = `- Selected: ${coverage.tests.length}`;
+  if (coverage.kind === 'full') {
+    return [`- Why the entire suite: ${coverage.reason}`, selected, ...coverage.tests.map(line)];
+  }
+  const { nightly, tests } = coverage;
   return [
-    'Local iOS run: the entire UI suite passed (`npm run test:ios:record`).',
+    `- Last nightly that passed on both platforms: ${nightly.id}, created ${nightly.created_at}`,
+    selected,
+    ...tests.map((test) => `${line(test)} (${test.reason})`),
+  ];
+}
+
+/** The text to paste into the pull request. */
+export function formatSummary(record: RunRecord): string {
+  const { main, commit, tree, finishedAt, counts, simulator } = record;
+  return [
+    `${heading(record)} passed (\`npm run test:ios:record\`).`,
     '',
     `- Commit: ${commit}`,
     `- Tree: ${tree}`,
+    `- Compared with main: ${main}`,
+    ...formatChoice(record),
     `- Finished: ${finishedAt}`,
     `- Tests: ${counts.expected} passed, ${counts.unexpected} failed, ${counts.flaky} flaky, ${counts.skipped} skipped`,
     `- Simulator: ${simulator.model}, iOS ${simulator.ios}`,
@@ -273,8 +409,10 @@ export function parsePushLines(input: string): PushedRef[] {
 export interface PushFacts {
   /** Every path that differs from the merge base with origin/main. */
   changedPaths: string[];
-  /** Whether the pushed commit's tree has a recorded pass. */
-  hasRecord: boolean;
+  /** The commit that origin/main is at. */
+  main: string;
+  /** The valid recorded pass for the pushed commit's tree. */
+  pass: Pass | null;
 }
 
 export interface PushVerdict {
@@ -300,12 +438,24 @@ export function judgePush({ localSha, remoteRef }: PushedRef, lookUp: (sha: stri
   }
   const covered = facts.changedPaths.filter(isCovered);
   if (covered.length === 0) return { action: 'allow', reason: 'no change that needs an iOS run' };
-  if (facts.hasRecord) return { action: 'allow', reason: 'these files have a recorded iOS run' };
-  const more = covered.length > 1 ? ` and ${covered.length - 1} more` : '';
-  return {
-    action: stop,
-    reason:
-      `it changes ${covered[0]}${more}, and these files have no recorded iOS run. ` +
-      'From test/mobilewright/, run: npm run test:ios:record',
-  };
+
+  const { pass, main } = facts;
+  const run = 'From test/mobilewright/, run: npm run test:ios:record';
+  if (!pass) {
+    const more = covered.length > 1 ? ` and ${covered.length - 1} more` : '';
+    const reason = `it changes ${covered[0]}${more}, and these files have no valid iOS run on record. ${run}`;
+    return { action: stop, reason };
+  }
+  if (pass.kind === 'full') return { action: 'allow', reason: 'these files have a recorded full iOS run' };
+
+  const needsFull = facts.changedPaths.find(isAlwaysFull);
+  if (needsFull) {
+    const reason = `it changes ${needsFull}, which needs a full iOS run, not a short one. ${run}`;
+    return { action: stop, reason };
+  }
+  if (pass.main !== main) {
+    const reason = `the short iOS run of these files was compared with another commit on main. Update from main. ${run}`;
+    return { action: stop, reason };
+  }
+  return { action: 'allow', reason: 'these files have a recorded short iOS run' };
 }

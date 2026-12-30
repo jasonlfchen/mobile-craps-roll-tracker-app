@@ -1,13 +1,14 @@
 // The check behind .githooks/pre-push: stops a push that needs a local iOS run and has no recorded pass
 // (AGENTS.md, "Changes to main"). It reads the pushed refs from stdin, as git gives them to the hook. It
-// makes no network calls and never starts the suite.
+// makes no network calls and never starts the suite. It imports nothing from node_modules, so it works in
+// a clone without them.
 //
 // Node runs this file directly (type stripping), so it uses only erasable TypeScript. The hook passes
 // --experimental-strip-types, because Node 22.12 to 22.17 don't strip types without it.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 
-import { judgePush, parsePushLines, recordPath, type PushFacts } from './ios-run-lib.ts';
+import { judgePush, parsePushLines, readPass, recordPath, type PushFacts } from './ios-run-lib.ts';
 
 function fail(message: string): never {
   console.error(`pre-push: ${message}`);
@@ -32,7 +33,14 @@ function lookUp(sha: string): PushFacts {
   // --no-renames lists both ends of a move, so a file moved out of a covered folder still counts.
   const changedPaths = git('diff', '--name-only', '--no-renames', '-z', base, sha).split('\0').filter(Boolean);
   const commonDir = git('rev-parse', '--path-format=absolute', '--git-common-dir');
-  return { changedPaths, hasRecord: existsSync(recordPath(commonDir, git('rev-parse', `${sha}^{tree}`))) };
+  const tree = git('rev-parse', `${sha}^{tree}`);
+  const record = recordPath(commonDir, tree);
+  const paths = git('ls-tree', '-r', '--name-only', '-z', tree).split('\0');
+  return {
+    changedPaths,
+    main: git('rev-parse', 'refs/remotes/origin/main'),
+    pass: existsSync(record) ? readPass(readFileSync(record, 'utf8'), tree, paths) : null,
+  };
 }
 
 let blocked = false;

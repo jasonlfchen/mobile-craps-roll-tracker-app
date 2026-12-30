@@ -15,9 +15,13 @@ import { dirname, join } from 'node:path';
 import {
   describeSimulator,
   formatSummary,
+  fullSuite,
   judgeRun,
   metroProblem,
+  readInventory,
+  readPass,
   recordPath,
+  type ListedTest,
   type RunRecord,
   type Simulator,
 } from './ios-run-lib.ts';
@@ -36,6 +40,9 @@ function git(...args: string[]): string {
   return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).replace(/\n$/, '');
 }
 
+/** In bytes. Node's default of 1 MB is too small for some files and replies. */
+const MAX_OUTPUT = 100 * 1024 * 1024;
+
 function treeProblem(): string | null {
   return git('status', '--porcelain', '--untracked-files=all') === ''
     ? null
@@ -52,6 +59,22 @@ async function checkMetro(): Promise<string | null> {
     return 'Metro is not answering on 8081; start it with `npm start` at the root of this checkout';
   }
   return metroProblem(header, ROOT, realpathSync.native);
+}
+
+/**
+ * Every test in the suite, as Mobilewright lists it. Listing starts no device. It runs in another folder,
+ * because Mobilewright edits the last HTML report in the one it runs in.
+ */
+function listTests(): ListedTest[] {
+  const bin = join(SUITE, 'node_modules', '.bin', 'mobilewright');
+  const args = ['test', '--list', '--reporter=json', '--config', join(SUITE, 'mobilewright.config.ts')];
+  // The config wants a simulator, even to list.
+  const env = {
+    ...process.env,
+    MOBILEWRIGHT_PLATFORM: 'ios',
+    IOS_SIMULATOR_NAME: process.env.IOS_SIMULATOR_NAME || 'none',
+  };
+  return readInventory(execFileSync(bin, args, { cwd: tmpdir(), encoding: 'utf8', env, maxBuffer: MAX_OUTPUT }));
 }
 
 /** Runs every spec and returns the exit code and the JSON report, or null for a report that wasn't written. */
@@ -96,8 +119,11 @@ const commit = git('rev-parse', 'HEAD');
 const tree = git('rev-parse', 'HEAD^{tree}');
 const record = recordPath(git('rev-parse', '--path-format=absolute', '--git-common-dir'), tree);
 
+const main = git('merge-base', 'refs/remotes/origin/main', commit);
+const coverage = fullSuite('the command runs every test', listTests());
+const startedAt = new Date().toISOString();
 const { exitCode, report } = runSuite();
-const { counts, notPassed, problems } = judgeRun(exitCode, report);
+const { counts, notPassed, problems } = judgeRun(exitCode, report, coverage.tests);
 if (notPassed > 0) rmSync(record, { force: true });
 
 // The suite takes long enough for the files or Metro to change under it.
@@ -107,7 +133,19 @@ for (const problem of [treeProblem(), await checkMetro()]) {
 }
 if (problems.length > 0 || !counts) fail(`no pass recorded: ${problems.join('; ')}.`);
 
-const pass: RunRecord = { commit, tree, finishedAt: new Date().toISOString(), counts, simulator: simulator() };
+const pass: RunRecord = {
+  ...coverage,
+  main,
+  commit,
+  tree,
+  startedAt,
+  finishedAt: new Date().toISOString(),
+  counts,
+  simulator: simulator(),
+};
+const text = `${JSON.stringify(pass, null, 2)}\n`;
+const paths = git('ls-files', '-z').split('\0');
+if (!readPass(text, tree, paths)) fail('no pass recorded: the hook would not accept this record.');
 mkdirSync(dirname(record), { recursive: true });
-writeFileSync(record, `${JSON.stringify(pass, null, 2)}\n`);
+writeFileSync(record, text);
 console.log(`\nios-run: pass recorded. Paste this into the pull request:\n\n${formatSummary(pass)}`);
