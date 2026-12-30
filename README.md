@@ -268,3 +268,5 @@ Tests sit beside the code they cover (`*.test.ts` and `*.test.tsx`).
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+<!-- Lock test C for #63. Never merge. -->
