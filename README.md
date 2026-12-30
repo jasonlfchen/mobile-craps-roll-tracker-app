@@ -4,6 +4,32 @@
 
 A mobile and web app for logging dice rolls and reviewing the results. You set up a session with a dice set (the top and front face of each die), log every roll, and the app works out where each die landed relative to that set and shows running stats.
 
+## Maintenance harness
+
+> The goal is trust. This harness should find the right work, make good changes, and prove both, so that we can be highly confident in what it pushes. Good means more than working: the code, the rules and the docs stay true to their purpose and to each other, and no longer than they need to be, while a person can still read them easily. It earns more freedom through measured results, not time. Every check has a clear purpose that no other check covers, and runs without a person wherever possible. People set the goals, the rules and the checks that judge the agents.
+
+That is the mission from [PRINCIPLES.md](PRINCIPLES.md), which also holds the ten principles that bind every agent.
+
+The repo includes a harness for looking after itself: four AI agents, run with [Hermes Agent](https://hermes-agent.nousresearch.com/docs), that find maintenance work such as security alerts, flaky tests and dependency updates, and take it through to a reviewed pull request. It is being switched on in phases, and only three read-only reports run on a schedule. The current phase is in [harness/README.md](harness/README.md).
+
+![Diagram of the harness: an always-on primary machine schedules the work, Claude plans and builds, GPT-6.3 Astra reviews, a Mac runs the UI tests, and GitHub checks every change. The owner merges tier 1 changes and approves releases.](docs/images/harness-diagram.png)
+
+_The finished design. Some of it isn't switched on yet, such as most of the schedule and automatic merges._
+
+| Agent | Model | What it does |
+| --- | --- | --- |
+| Orchestrator | Claude | Triages and ranks the work, hands it out and checks the evidence. One per repo |
+| Planner | Claude | Writes a plan for one work item. No code |
+| Builder | Claude | Makes one fix on one branch, with proof |
+| Reviewer | GPT-6.3 Astra | Reviews the diff without seeing the builder's reasoning |
+
+- **Queue:** a public [project board](https://github.com/users/jasonlfchen/projects/1), with one issue per work item.
+- **Phases:** propose only, then plan, then build and open pull requests, then merge low-risk changes automatically. The owner decides when to move to the next one.
+- **Who merges:** the owner merges everything until the last phase. After that, only low-risk changes (tier 0) that pass every check can merge on their own. App code, production dependencies, workflows and releases always wait for the owner.
+- **Enforcement:** the harness files guide the agents but don't stop them. What is enforced is GitHub's ruleset for `main`, recorded in `.github/rulesets/main.json`: changes go through a pull request, with `checks` and CodeQL passing. A change to `PRINCIPLES.md` or `.github/CODEOWNERS` also needs the owner's approval on GitHub, unless he opens the pull request himself. The copies of the principles in the `SOUL.md` files aren't locked.
+
+To install the agents, see [harness/README.md](harness/README.md). Their rules are in [harness/AGENTS.md](harness/AGENTS.md), and the design and its revision history are in [docs/harness-architecture.html](docs/harness-architecture.html) (open it in a browser).
+
 ## Testing
 
 - **Unit tests (Jest)**: sit next to the code they test. The craps logic is checked against exact values worked out by hand from the payout and minimum tables, under both standard and crapless rules; screens, hooks and model calls are tested with mocks and fake clients, with no network.
@@ -212,32 +238,6 @@ Ported so far: Basic user flow 1.1. The full setup and the list of ported scenar
 | Harness weekly digest (`craps-weekly-digest`) | Sunday, 11:00 | The orchestrator's Mac, in its own time zone |
 
 GitHub can start scheduled runs hours late. The three harness jobs only read and report (setup is in [harness/README.md](harness/README.md)), the loops that are still off are in [harness/scheduled-runs.md](harness/scheduled-runs.md), and the live model eval has no schedule.
-
-## Maintenance harness
-
-> The goal is trust. This harness should find the right work, make good changes, and prove both, so that we can be highly confident in what it pushes. Good means more than working: the code, the rules and the docs stay true to their purpose and to each other, and no longer than they need to be, while a person can still read them easily. It earns more freedom through measured results, not time. Every check has a clear purpose that no other check covers, and runs without a person wherever possible. People set the goals, the rules and the checks that judge the agents.
-
-That is the mission from [PRINCIPLES.md](PRINCIPLES.md), which also holds the ten principles that bind every agent.
-
-The repo includes a harness for looking after itself: four AI agents, run with [Hermes Agent](https://hermes-agent.nousresearch.com/docs), that find maintenance work such as security alerts, flaky tests and dependency updates, and take it through to a reviewed pull request. It is being switched on in phases, and only three read-only reports run on a schedule. The current phase is in [harness/README.md](harness/README.md).
-
-![Diagram of the harness: an always-on primary machine schedules the work, Claude plans and builds, GPT-6.3 Astra reviews, a Mac runs the UI tests, and GitHub checks every change. The owner merges tier 1 changes and approves releases.](docs/images/harness-diagram.png)
-
-_The finished design. Some of it isn't switched on yet, such as most of the schedule and automatic merges._
-
-| Agent | Model | What it does |
-| --- | --- | --- |
-| Orchestrator | Claude | Triages and ranks the work, hands it out and checks the evidence. One per repo |
-| Planner | Claude | Writes a plan for one work item. No code |
-| Builder | Claude | Makes one fix on one branch, with proof |
-| Reviewer | GPT-6.3 Astra | Reviews the diff without seeing the builder's reasoning |
-
-- **Queue:** a public [project board](https://github.com/users/jasonlfchen/projects/1), with one issue per work item.
-- **Phases:** propose only, then plan, then build and open pull requests, then merge low-risk changes automatically. The owner decides when to move to the next one.
-- **Who merges:** the owner merges everything until the last phase. After that, only low-risk changes (tier 0) that pass every check can merge on their own. App code, production dependencies, workflows and releases always wait for the owner.
-- **Enforcement:** the harness files guide the agents but don't stop them. What is enforced is GitHub's ruleset for `main`, recorded in `.github/rulesets/main.json`: changes go through a pull request, with `checks` and CodeQL passing. A change to `PRINCIPLES.md` or `.github/CODEOWNERS` also needs the owner's approval on GitHub, unless he opens the pull request himself. The copies of the principles in the `SOUL.md` files aren't locked.
-
-To install the agents, see [harness/README.md](harness/README.md). Their rules are in [harness/AGENTS.md](harness/AGENTS.md), and the design and its revision history are in [docs/harness-architecture.html](docs/harness-architecture.html) (open it in a browser).
 
 ## Project layout
 
