@@ -841,6 +841,9 @@ class StatusLineTest(unittest.TestCase):
         done = subprocess.run(["bash", script], capture_output=True, text=True, check=True)
         self.assertEqual(done.stderr, "")
         self.assertNotIn("THE REPORT", done.stdout)
+        # As "sh" runs it. Only then does "set -e" also stop inside $(...), when grep finds nothing.
+        strict = subprocess.run(["bash", "--posix", script], capture_output=True, text=True, check=True)
+        self.assertEqual((strict.stdout, strict.stderr), (done.stdout, ""))
         return done.stdout
 
     def test_no_report_yet(self):
@@ -869,6 +872,25 @@ class StatusLineTest(unittest.TestCase):
         self.assertRegex(
             self.line(), r"security \w+ [\d:]+ FAILED \| digest \w+ [\d:]+ ok \| flakes \w+ [\d:]+ FAILED\n"
         )
+
+    def test_number_to_check(self):
+        mark = "  TO CHECK: still open on main\n"
+        # Neither of these starts a line with the mark.
+        others = "- #30 high: a  TO CHECK: b in c\n    TO CHECK: d\n"
+        for marks, number in ((0, ""), (1, ", 1 to check"), (2, ", 2 to check")):
+            for ending, result in (("End of report", "ok"), ("NOT READ: CodeQL alerts: HTTP 401", "FAILED")):
+                with self.subTest(marks=marks, result=result):
+                    self.save("craps-security-check", 2, mark * 3 + "End of report")
+                    saved = self.save("craps-security-check", 1, others + mark * marks + ending)
+                    self.assertEqual(
+                        self.line(),
+                        time.strftime(f"Harness reports: security %a %H:%M {result}{number}", saved)
+                        + " | digest no report yet | flakes no report yet\n",
+                    )
+
+    def test_no_number_when_overdue(self):
+        self.save("craps-security-check", 6, "  TO CHECK: still open on main\nEnd of report")
+        self.assertRegex(self.line(), r"security OVERDUE, last \w+ \d+ \w+ \| digest")
 
     def test_overdue_after_5_and_8_days(self):
         self.save("craps-security-check", 4.9, "End of report")

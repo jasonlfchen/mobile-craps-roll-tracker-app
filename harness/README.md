@@ -147,7 +147,7 @@ What a scheduled run may do is in `scheduled-runs.md`.
 
 | Job                    | When                    | What it reports                                                         |
 | ---------------------- | ----------------------- | ----------------------------------------------------------------------- |
-| `craps-security-check` | Monday, Thursday, 11:00 | Every open alert and draft advisory, and what is new                    |
+| `craps-security-check` | Monday, Thursday, 11:00 | Every open alert and draft advisory, what is new and what to check      |
 | `craps-weekly-digest`  | Sunday, 11:00           | Merges, alerts, workflow results, open pull requests                    |
 | `craps-flake-report`   | Friday, 11:00           | UI tests that failed or passed only on a retry, and jobs with no result |
 
@@ -262,12 +262,18 @@ done
 ```
 
 **Read.** Each new terminal window then prints a line such as
-`Harness reports: security Mon 11:00 ok | digest OVERDUE, last Sun 20 Dec | flakes Fri 11:00 ok`. The
+`Harness reports: security Mon 11:00 ok, 1 to check | digest OVERDUE, last Sun 20 Dec | flakes Fri 11:00 ok`. The
 reports are in `~/.hermes/profiles/craps-orchestrator/cron/output/<job>/`, the newest 50 of each. Keep
 them private: they can name unfixed weaknesses.
 
 - **ok:** every source was read, secret scanning included. It doesn't mean that there are no alerts. It
   also can't tell whether the token sees draft advisories: steps 7 to 9 check that.
+- **1 to check:** the security report marks that many alerts with "TO CHECK". A Dependabot alert gets the
+  mark if it is still open after a merged pull request that says "Refs" and its issue, or if it has no open
+  issue, so that no merge can be matched to it. Every open CodeQL alert gets it. The mark stays until the
+  alert is closed, however old the merge is. A closed alert is no longer listed. If the pull request wasn't
+  meant to fix the alert, reword "Refs" in its description. After a merge, wait an hour before you run the
+  check by hand.
 - **FAILED:** at least one source wasn't read. The report says which one. "HTTP 401" means that the
   token has expired. The job doesn't try again until its next time, but you can run it by hand.
 - **OVERDUE:** no report for 5 days (security) or 8 days (digest and flakes). Check that Hermes is running.
