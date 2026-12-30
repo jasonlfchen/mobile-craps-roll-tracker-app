@@ -31,8 +31,8 @@ the maintenance harness, `harness/AGENTS.md`, "Releases", also applies.
    On a new `release/vX.Y.Z` branch, it bumps both versions, moves the Unreleased notes under the new
    version and commits `Release vX.Y.Z`.
 3. **Open the pull request.** It lists what the level is based on. It changes `app.json` and
-   `package-lock.json`, so it needs the local iOS run (root `AGENTS.md`, "Changes to main"). The user
-   merges it.
+   `package-lock.json`, so it needs the local iOS run (root `AGENTS.md`, "Changes to main"). That is the
+   entire suite, which the command picks by itself: its summary says FULL. The user merges it.
 
 Merge nothing else between cutting the release and tagging it: the tag goes on main's latest commit.
 

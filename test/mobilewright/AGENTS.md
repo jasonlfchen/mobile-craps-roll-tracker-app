@@ -16,7 +16,9 @@ this folder.
 npm install     # install mobilewright (this folder only)
 npm run test:android   # ../scripts/run-android.sh: fresh boot + clear app data, mobilewright test, shut the emulator down
 npm run test:ios       # ../scripts/boot-simulator.sh (boot and clear app data) && mobilewright test on iOS
-npm run test:ios:record   # test:ios on a clean commit, and records a pass (../../scripts/ios-run.ts); takes no arguments
+npm run test:ios:record   # test:ios with the tests a clean commit needs, and records a pass (../../scripts/ios-run.ts)
+npm run test:ios:record -- --list   # prints those tests, the reasons and the Android command; runs nothing
+npm run test:ios:record -- --full   # the same as test:ios:record, with the entire suite
 npm test        # runs `mobilewright test` on the emulator in ANDROID_AVD_NAME (no boot or reset)
 npx mobilewright test --grep @smoke          # filter by tag (regex, Playwright matching)
 npx mobilewright test --grep-invert @critical
@@ -82,8 +84,9 @@ npx mobilewright test --grep-invert @critical
 - Action methods return `Promise<void>` OR the next screen
 - No `expect()` calls inside screen classes — assertions belong in tests
 - No business logic in tests — put actions in screen classes, assertion helpers in `src/assertions/` and pure helpers in `src/utils/`
-- After changing a function in a screen class, rerun every spec that uses it as regression testing, on
-  Android, then iOS. Find the specs with grep, and rerun after the last edit, not an earlier one.
+- After changing a function in a Mobilewright page object, assertion or util, rerun the tests that use it, on
+  Android, then iOS. `npm run test:ios:record -- --list` names them and prints the Android command. Rerun
+  after the last edit, not an earlier one.
 
 ## Docs
 
