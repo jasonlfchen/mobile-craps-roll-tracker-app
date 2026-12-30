@@ -299,6 +299,12 @@ the new one and follow "Switch on" there.
 Everything here is tier 1: a pull request that the owner merges. Raise `version` in
 a profile's `distribution.yaml` when you change that profile.
 
+Aim for all three in the root `AGENTS.md` and in `harness/AGENTS.md`: 100 to 150 lines, fewer
+than 2,500 estimated tokens (characters / 4) and at most 9,500 characters. CI fails above 200
+lines, at 2,500 estimated tokens, or if both files together, with the headings Hermes adds,
+are over 20,000 characters: Hermes would cut out the middle. Over 9,500 characters alone, CI
+only warns. Move detail to the file it belongs in. Only the owner raises a limit.
+
 To change a principle, change `PRINCIPLES.md` and every copy in the same pull request. CI
 fails otherwise.
 
