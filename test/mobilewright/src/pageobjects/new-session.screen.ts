@@ -47,8 +47,10 @@ export class NewSessionScreen extends BaseScreen {
   async fillNotes(notes: string): Promise<void> {
     await this.notesInput.tap();
     await this.notesInput.fill(notes);
-    // Close the keyboard by tapping the field's own caption, which is on screen with the field.
-    await this.screen.getByText('Notes', { exact: true }).tap();
+    if (!isIos) return this.endEditing(this.notesInput, 'Notes');
+    // Return adds a line in this multi-line field, so end editing from the name field.
+    await this.sessionNameInput.tap();
+    await this.endEditing(this.sessionNameInput, 'Session name');
   }
 
   /**
@@ -102,14 +104,7 @@ export class NewSessionScreen extends BaseScreen {
   async fillSessionName(name: string): Promise<void> {
     await this.sessionNameInput.tap();
     await this.sessionNameInput.fill(name);
-    // The keyboard (and any emoji or GIF panel above it) covers the dice pickers. Tapping the
-    // form label moves focus off the input, which closes the keyboard without touching the
-    // modal. keyboard.hide() is not used: it can send BACK and close this modal.
-    await this.sessionNameLabel.tap();
-    for (let i = 0; i < 6; i++) {
-      if (!(await this.screen.keyboard.isVisible())) break;
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    }
+    await this.endEditing(this.sessionNameInput, 'Session name');
   }
 
   /** Choose a preset from the Presets dropdown by its label, e.g. "Hardways 4/5 4/5". */
@@ -149,6 +144,43 @@ export class NewSessionScreen extends BaseScreen {
     }
     await this.title.waitFor({ state: 'hidden' });
     return new RollScreen(this.screen);
+  }
+
+  /**
+   * Takes focus off a field, which closes the keyboard. The keyboard (and any emoji or GIF panel above it)
+   * covers the dice pickers. keyboard.hide() is not used: it can send Back and close the form.
+   * - iOS: presses Return. Typing briefly connects a hardware keyboard, which moves the on-screen one away
+   *   for up to 2 s. A caption tap then leaves the field focused, so the keyboard comes back.
+   * - Android: taps the field's caption. Return closes the keyboard there, but the name field keeps focus.
+   */
+  private async endEditing(field: Locator, caption: string): Promise<void> {
+    if (isIos) {
+      // Without focus here, Return would go to another field, such as the notes.
+      await this.waitUntilFine(async () =>
+        (await field.isFocused()) ? null : `"${caption}" has no focus, so Return was not pressed`,
+      );
+      await this.screen.pressButton('ENTER');
+    } else {
+      await this.screen.getByText(caption, { exact: true }).tap();
+    }
+    await this.waitUntilFine(async () => {
+      // isFocused() is also false for a field that isn't there.
+      if (!(await field.isVisible())) return `"${caption}" is not visible after typing`;
+      if (await field.isFocused()) return `"${caption}" kept focus after typing`;
+      if (await this.screen.keyboard.isVisible()) return `The keyboard stayed open after "${caption}" lost focus`;
+      return null;
+    });
+  }
+
+  /** Looks up to six times, half a second apart, until `findProblem` finds none. Throws the last one it found. */
+  private async waitUntilFine(findProblem: () => Promise<string | null>): Promise<void> {
+    let problem: string | null = null;
+    for (let i = 0; i < 6; i++) {
+      problem = await findProblem();
+      if (problem == null) return;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    throw new Error(`New session form: ${problem}`);
   }
 
   private face(side: DieSide, kind: 'top' | 'front', value: number): Locator {
