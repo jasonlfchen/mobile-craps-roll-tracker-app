@@ -31,7 +31,7 @@ test.describe('Dice Coach', () => {
 
   test(
     '1.2 A short session explains the recap and Edge finder minimums',
-    { tag: ['@smoke'], annotation: { type: 'priority', description: 'P1' } },
+    { tag: ['@regression'], annotation: { type: 'priority', description: 'P1' } },
     async ({ screen }) => {
       const roll = await new SessionsScreen(screen).startSessionWithRolls(
         coachSession.name,
@@ -79,7 +79,7 @@ test.describe('Dice Coach', () => {
 
     test(
       '2.1 A sample session shows its findings and the Edge finder summary',
-      { tag: ['@regression'], annotation: { type: 'priority', description: 'P1' } },
+      { tag: ['@smoke'], annotation: { type: 'priority', description: 'P1' } },
       async () => {
         await test.step('Recap findings, and Get recap is enabled', async () => {
           for (const finding of julyCoach.recapFindings) {

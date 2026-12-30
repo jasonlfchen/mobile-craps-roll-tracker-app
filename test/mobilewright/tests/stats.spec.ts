@@ -21,7 +21,7 @@ test.describe('Stats screen sections', () => {
 
   test(
     'collapses and expands all sections',
-    { tag: '@smoke', annotation: { type: 'priority', description: 'P1' } },
+    { tag: '@regression', annotation: { type: 'priority', description: 'P1' } },
     async ({ screen }) => {
       // Collapsing and expanding all six sections takes longer than Android's local 30 s test limit.
       test.setTimeout(120_000);

@@ -151,7 +151,7 @@ Every plan file must follow this structure:
     - <Anything deliberately left out — say why>
 
 Tag meanings:
-- `@smoke` — fast core path; run on every change.
+- `@smoke`: the happy path of a feature. The test does the main thing with the input it needs and checks that it worked, such as creating a session with the required fields and checking that it was created. One test can cover more than one feature.
 - `@critical` — must pass before shipping.
 - `@regression` — everything else.
 

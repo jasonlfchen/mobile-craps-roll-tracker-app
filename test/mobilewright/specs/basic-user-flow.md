@@ -44,7 +44,7 @@ driving the app with mobile-mcp on the Pixel AVD and reading the element tree at
 
 ### Scenario 1.2 — Log 10 rolls with a preset dice set and check Stats
 - **Priority:** P1
-- **Tags:** @regression
+- **Tags:** @smoke
 - **Preconditions:** Clean app data; no active session (see above). Uses the "Hardways 4/5 4/5" preset.
 - **Steps:**
   1. Tap the **New** quick action — expected: "New session" opens with an empty "Session name", Presets showing "Custom (set dice below)", and both dice unset.

@@ -19,7 +19,7 @@ test.describe('Roll corrections', () => {
 
   test(
     '1.1 Undo removes the last roll, and is disabled with no rolls',
-    { tag: ['@smoke', '@critical'], annotation: { type: 'priority', description: 'P0' } },
+    { tag: ['@regression', '@critical'], annotation: { type: 'priority', description: 'P0' } },
     async () => {
       await test.step('Before any roll, Undo is disabled', async () => {
         await expect(roll.nextRollHeading(1)).toBeVisible();

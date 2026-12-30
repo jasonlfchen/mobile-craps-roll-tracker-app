@@ -16,7 +16,7 @@ On the Roll screen a user fixes mistakes in four ways: Undo the last roll, Cance
 
 ### Scenario 1.1 — Undo removes the last roll, and is disabled with no rolls
 - **Priority:** P0
-- **Tags:** @smoke @critical
+- **Tags:** @regression @critical
 - **Preconditions:** New "Fix Test" session (see above), no rolls.
 - **Steps:**
   1. Check the controls before any roll — expected: "Roll 1", "No rolls yet" and "Each roll you enter appears here, newest first." are shown, and the **Undo** button is disabled.
