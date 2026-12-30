@@ -7,6 +7,8 @@ release may include breaking changes (such as a data migration that can't be und
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-30
+
 ### Changed
 
 - Maintenance only: no visible changes.
@@ -52,5 +54,6 @@ The first versioned release: the app as it stands, still a work in progress.
   Mobilewright UI tests on Android and iOS; a WebdriverIO comparison suite; CodeQL, a dependency audit
   gate, Dependabot and a gitleaks pre-commit hook.
 
-[Unreleased]: https://github.com/jasonlfchen/mobile-craps-roll-tracker-app/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/jasonlfchen/mobile-craps-roll-tracker-app/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/jasonlfchen/mobile-craps-roll-tracker-app/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/jasonlfchen/mobile-craps-roll-tracker-app/releases/tag/v0.1.0
