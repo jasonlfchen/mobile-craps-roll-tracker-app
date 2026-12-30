@@ -19,6 +19,8 @@ from datetime import datetime, timedelta, timezone
 API = "https://api.github.com/"
 REPO = API + "repos/jasonlfchen/mobile-craps-roll-tracker-app/"
 PAGE_LIMIT = 30
+# The owner and the harness. Anyone can open an issue or comment here, so text by others decides nothing.
+TRUSTED = ("jasonlfchen", "jasonlfchen-hermes")
 # Seconds to wait before each new try when GitHub can't be reached. Used up once per report, not per
 # source, so being offline costs about 2 minutes in total.
 waits = [5, 10, 15, 30, 60]

@@ -4,10 +4,12 @@ and prints (harness/README.md, "Scheduled reports").
 
 import re
 
-from github_read import REPO, Report, moment, number, optional, text
+from github_read import REPO, TRUSTED, Report, moment, number, optional, text
 
 NEW_DAYS = 4
 CODEQL_MAX_AGE_DAYS = 8
+# GitHub closes an alert within seconds of the merge that fixes it, and CodeQL's within minutes.
+SETTLED_DAYS = 1 / 24
 
 
 def mark_new(report, created):
@@ -20,6 +22,8 @@ def pick_issue(item):
         "number": number(item["number"]),
         "body": optional(text, item["body"]) or "",
         "closed": text(item["state"]) == "closed",
+        # GitHub names no user if the account was deleted.
+        "trusted": item["user"] is not None and text(item["user"]["login"]) in TRUSTED,
         # GitHub lists pull requests as issues too.
         "is_pull": pull is not None,
         "merged": optional(moment, pull["merged_at"]) if pull is not None else None,
@@ -52,6 +56,26 @@ def pick_codeql(item):
     }
 
 
+def merge_note(report, alert, matching, issues, all_issues):
+    """What to print under a Dependabot alert about the merges that should have closed it, if anything."""
+    numbers = {str(issue["number"]) for issue in matching}
+    merged = [
+        pull
+        for pull in issues
+        if (pull["merged"] or "") >= alert["created"]
+        and numbers.intersection(re.findall(r"\bRefs #(\d+)", pull["body"], re.IGNORECASE))
+    ]
+    settled = sorted({pull["number"] for pull in merged if pull["merged"] <= report.since(SETTLED_DAYS)})
+    if settled:
+        return "TO CHECK: still open after the merge of " + ", ".join(f"#{pull}" for pull in settled)
+    if merged:
+        newest = max(merged, key=lambda pull: pull["merged"])
+        return f"#{newest['number']} was merged less than an hour ago, too early to tell"
+    if all_issues and all(issue["closed"] for issue in matching):
+        return "TO CHECK: no open issue, so no merge can be matched to it"
+    return None
+
+
 def dependabot(report):
     print("\nOpen Dependabot alerts")
     issues, all_issues = report.read(
@@ -65,7 +89,8 @@ def dependabot(report):
     for alert in alerts:
         scope = {"runtime": "production", "development": "dev"}.get(alert["scope"], "scope unknown")
         key = f"<!-- harness-key: {alert['ecosystem']}:{alert['name']}:{alert['manifest']} -->"
-        matching = [i for i in issues if not i["is_pull"] and i["body"].startswith(key)]
+        # Anyone can open an issue with this key. One by a stranger must not hide that there is none.
+        matching = [i for i in issues if i["trusted"] and not i["is_pull"] and i["body"].startswith(key)]
         names = [f"#{i['number']}" + (" (closed)" if i["closed"] else "") for i in matching]
         issue = "issue " + ", ".join(names) if names else "no issue" if all_issues else "issue not checked"
         print(
@@ -73,12 +98,9 @@ def dependabot(report):
             f"{scope}, {'fixed in ' + alert['fix'] if alert['fix'] else 'no fixed version'}, "
             f"opened {alert['created'][:10]}, {issue}{mark_new(report, alert['created'])}"
         )
-        for pull in issues:
-            refs = re.findall(r"\bRefs #(\d+)", pull["body"], re.IGNORECASE)
-            if (pull["merged"] or "") >= max(report.since(NEW_DAYS), alert["created"]) and any(
-                str(i["number"]) in refs for i in matching
-            ):
-                print(f"  Still open after #{pull['number']} was merged. To check: it may not have been meant to fix this.")
+        note = merge_note(report, alert, matching, issues, all_issues)
+        if note:
+            print(f"  {note}")
 
 
 def codeql(report):
