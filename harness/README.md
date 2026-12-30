@@ -306,8 +306,8 @@ These files guide the agents; they don't stop them. What is enforced is GitHub's
 ruleset for `main`, recorded in `.github/rulesets/main.json`.
 
 A change to `PRINCIPLES.md` or `.github/CODEOWNERS` also needs the owner's approval on
-GitHub. The harness account opens these pull requests, because nobody can approve their
-own. The copies in the `SOUL.md` files aren't locked.
+GitHub, unless he opens the pull request himself. The copies in the `SOUL.md` files
+aren't locked.
 
 ## Never commit
 

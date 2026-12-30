@@ -230,7 +230,7 @@ _The finished design. Some of it isn't switched on yet, such as the schedule and
 - **Queue:** a public [project board](https://github.com/users/jasonlfchen/projects/1), with one issue per work item.
 - **Phases:** propose only, then plan, then build and open pull requests, then merge low-risk changes automatically. The owner decides when to move to the next one.
 - **Who merges:** the owner merges everything until the last phase. After that, only low-risk changes (tier 0) that pass every check can merge on their own. App code, production dependencies, workflows and releases always wait for the owner.
-- **Enforcement:** the harness files guide the agents but don't stop them. What is enforced is GitHub's ruleset for `main`, recorded in `.github/rulesets/main.json`: changes go through a pull request, with `checks` and CodeQL passing. A change to `PRINCIPLES.md` or `.github/CODEOWNERS` also needs the owner's approval on GitHub, but the copies of the principles in the `SOUL.md` files aren't locked.
+- **Enforcement:** the harness files guide the agents but don't stop them. What is enforced is GitHub's ruleset for `main`, recorded in `.github/rulesets/main.json`: changes go through a pull request, with `checks` and CodeQL passing. A change to `PRINCIPLES.md` or `.github/CODEOWNERS` also needs the owner's approval on GitHub, unless he opens the pull request himself. The copies of the principles in the `SOUL.md` files aren't locked.
 
 To install the agents, see [harness/README.md](harness/README.md). Their rules are in [harness/AGENTS.md](harness/AGENTS.md), and the design and its revision history are in [docs/harness-architecture.html](docs/harness-architecture.html) (open it in a browser).
 
