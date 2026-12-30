@@ -69,7 +69,7 @@ test.describe('Basic user flow', () => {
 
   test(
     'log 10 rolls with a preset and check Stats',
-    { tag: '@regression', annotation: { type: 'priority', description: 'P1' } },
+    { tag: '@smoke', annotation: { type: 'priority', description: 'P1' } },
     async ({ screen }) => {
       // 10 rolls plus the Stats checks take longer than Android's local 30 s test limit.
       test.setTimeout(180_000);

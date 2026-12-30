@@ -27,7 +27,7 @@ The Dice Coach tab has two cards. Session recap lists the findings worth a look 
 
 ### Scenario 1.2 — A short session explains the recap and Edge finder minimums
 - **Priority:** P1
-- **Tags:** @smoke
+- **Tags:** @regression
 - **Preconditions:** Clean data; create "Coach Test" with the "Hardways 4/5 4/5" preset and log 1+2, 3+3 and 4+5 on the Roll tab (count 3).
 - **Steps:**
   1. Tap the **Dice Coach** tab — expected: the title "Dice Coach" and the subtitle "Coach Test".
@@ -42,7 +42,7 @@ The Dice Coach tab has two cards. Session recap lists the findings worth a look 
 
 ### Scenario 2.1 — A sample session shows its findings and the Edge finder summary
 - **Priority:** P1
-- **Tags:** @regression
+- **Tags:** @smoke
 - **Preconditions:** Clean data; load the samples; select "BoneTracker July 2025, 738 rolls" with one tap.
 - **Steps:**
   1. Tap the **Dice Coach** tab — expected: the subtitle "BoneTracker July 2025".

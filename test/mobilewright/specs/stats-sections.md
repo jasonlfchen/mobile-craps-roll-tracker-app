@@ -15,7 +15,7 @@ The Stats tab has six collapsible sections: Summary, Running SRR, Number distrib
 
 ### Scenario 1.1 — Collapse and expand all sections with no rolls
 - **Priority:** P1
-- **Tags:** @smoke
+- **Tags:** @regression
 - **Preconditions:** Clean app data; no active session (see above).
 - **Steps:**
   1. Tap the **New** quick action, enter the session name "Preset Test", choose the "Hardways 4/5 4/5" preset, and tap **Start session** — expected: the **Roll** tab is selected.
