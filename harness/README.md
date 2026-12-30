@@ -15,11 +15,12 @@ the owner switches them on (see "Scheduled reports").
 | `merge-rules.md`         | Groups, tier checks, low-risk candidates, splits, hand-offs | When the orchestrator reads it     |
 | `change-record.md`       | How merged pull requests are recorded                       | When the orchestrator reads it     |
 | `scheduled-runs.md`      | What each scheduled loop may do, and its current step       | When the orchestrator reads it     |
+| `models.py`              | Shows, checks and sets the model of each role               | When the owner runs `--apply`      |
 | `profiles/orchestrator/` | One per repo. Triage, ranking, hand-offs, scheduled reports | After install or update            |
 | `profiles/planner/`      | Turns one work item into a plan. No code                    | After install or update            |
 | `profiles/builder/`      | Writes one fix, with proof                                  | After install or update            |
 | `profiles/reviewer/`     | Reviews a diff, from a second model vendor                  | After install or update            |
-| `tests/`                 | Tests of the scheduled reports and the principles' copies   | In CI. Not installed               |
+| `tests/`                 | Tests: reports, the model switch, principles, context size  | In CI. Not installed               |
 
 Each profile has a `SOUL.md` (who it is, its hard limits and a copy of the principles it
 needs from `PRINCIPLES.md`), a `config.yaml` (model and tools) and a `distribution.yaml`
@@ -55,9 +56,9 @@ hermes -p craps-orchestrator plugins enable advanced-delegation
 hermes -p craps-orchestrator config set terminal.cwd "$PWD/harness"
 ```
 
-Then add the API keys each profile lists in its `.env.EXAMPLE`. The reviewer has
-none: it uses a ChatGPT login, and its reviews count against that plan's limits.
-Sign in once:
+Then give each profile access to the vendor of its model. For Claude, use a Claude login
+or the API key named in `.env.EXAMPLE`. A key is billed per use. For GPT, use a ChatGPT
+login. A login's use counts against that plan's limits. Sign in to ChatGPT once:
 
 ```bash
 hermes auth add openai-codex
@@ -138,7 +139,35 @@ hermes profile update craps-builder
 ```
 
 This keeps your own `config.yaml`. Add `--force-config` to take the repo's version,
-then set `terminal.cwd` again on the orchestrator.
+then set `terminal.cwd` again on the orchestrator and run `python3 harness/models.py --apply`.
+
+## Which model each role uses
+
+`~/.hermes/craps-models.ini` says it for this machine. Example:
+
+```ini
+[models]
+astra = openai-codex gpt-6.3-astra
+claude = anthropic claude-opus-5-6
+
+[roles]
+orchestrator = claude
+planner = claude
+builder = astra
+reviewer = claude
+```
+
+To switch, change the words under `[roles]`, then run this from the repo root:
+
+```bash
+python3 harness/models.py --apply
+```
+
+Without `--apply` it only shows and checks. It refuses the same vendor for the builder and the
+reviewer. The `config.yaml` files in `profiles/` are only the defaults for a new install.
+
+Only the owner switches, and only between work items. Then start a new orchestrator session. Don't
+resume an old one.
 
 ## Scheduled reports
 

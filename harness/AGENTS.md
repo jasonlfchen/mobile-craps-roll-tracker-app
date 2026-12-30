@@ -98,6 +98,14 @@ about it.
 
 ## Handing off
 
+**Check the models first.** Before a work item's first hand-off, run `python3 harness/models.py` from the
+repo root. If it fails, stop and tell the owner. Each result names the model that ran. A review by the
+builder's vendor doesn't count: stop and tell the owner.
+
+**Only the owner switches models,** and only between work items: no hand-off running and no review open.
+Before a switch, write on each open issue where it stands and what comes next. The new session starts with
+"Every run".
+
 Use the craps-planner, craps-builder and craps-reviewer profiles. They start with no context and do not
 see this file, or any `AGENTS.md` below the root unless told to read it. Every hand-off states:
 
