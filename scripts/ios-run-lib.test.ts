@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+  ALWAYS_FULL_PATHS,
   COVERED_PATHS,
   describeSimulator,
   formatSummary,
@@ -247,6 +248,15 @@ describe('the record', () => {
       '- Simulator: iPhone 17 Pro, iOS 26.5',
       '- Not confirmed by the command: that `node_modules` and the installed dev build match this commit.',
     ]);
+  });
+});
+
+describe('the paths that always need the full suite', () => {
+  test('include every layout route', () => {
+    const routes = readdirSync(join(__dirname, '../src/app'), { recursive: true, encoding: 'utf8' });
+    const layouts = routes.filter((path) => path.endsWith('_layout.tsx')).map((path) => `src/app/${path}`);
+    expect(layouts.length).toBeGreaterThan(0);
+    for (const layout of layouts) expect(ALWAYS_FULL_PATHS).toContain(layout);
   });
 });
 

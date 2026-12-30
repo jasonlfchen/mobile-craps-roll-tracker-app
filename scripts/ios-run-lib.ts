@@ -24,6 +24,21 @@ export interface RunVerdict {
   problems: string[];
 }
 
+/** A test, named by its place and full title. */
+export interface TestId {
+  /** File and line, as `mobilewright test` takes them: "tests/roll.spec.ts:20". Tests in a loop share one. */
+  place: string;
+  /** After the names of its describe blocks, so no two tests in a file have the same one. */
+  title: string;
+}
+
+/** A test as Mobilewright lists it. */
+export interface ListedTest extends TestId {
+  column: number;
+  /** Each with its @. */
+  tags: string[];
+}
+
 interface ReportedTest {
   outcome: keyof RunCounts;
   /** Whether every attempt really passed, whatever the outcome says. */
@@ -146,6 +161,17 @@ export function describeSimulator(simctlJson: string, udid: string): Simulator {
   return { model: 'unknown', ios: 'unknown' };
 }
 
+export interface SelectedTest extends TestId {
+  reason: string;
+}
+
+/** The tests a change needs, from scripts/ios-select-lib.ts. A full run has one reason for all of them. */
+export type Selection = { kind: 'short'; tests: SelectedTest[] } | { kind: 'full'; reason: string; tests: TestId[] };
+
+export function fullSuite(reason: string, inventory: TestId[]): Selection & { kind: 'full' } {
+  return { kind: 'full', reason, tests: inventory.map(({ place, title }) => ({ place, title })) };
+}
+
 /** One recorded pass. It goes into pull requests, so it holds no paths and no device IDs. */
 export interface RunRecord {
   commit: string;
@@ -192,12 +218,34 @@ export const COVERED_PATHS = [
   '.github/workflows/ui-tests.yml',
 ];
 
-/** Whether a repo path matches the list. A pattern is a whole folder ("folder/**") or one exact file. */
-export function isCovered(path: string): boolean {
-  return COVERED_PATHS.some((pattern) =>
+/**
+ * A change to one of these always needs the full suite, because every screen or test uses it. Jest tests
+ * fail if a layout route is missing. The hook and scripts/ios-select-lib.ts both check this list first, so
+ * they agree on every file in it, notes in a .md file included.
+ */
+export const ALWAYS_FULL_PATHS = [
+  'app.json',
+  'package-lock.json',
+  'src/app/_layout.tsx',
+  'src/app/(tabs)/_layout.tsx',
+  'test/mobilewright/package.json',
+  'test/mobilewright/package-lock.json',
+  'test/mobilewright/mobilewright.config.ts',
+  'test/mobilewright/tsconfig.json',
+  'test/mobilewright/patches/**',
+  'test/mobilewright/src/fixtures/**',
+  'test/mobilewright/src/platform.ts',
+];
+
+/** Whether a repo path matches a list. A pattern is a whole folder ("folder/**") or one exact file. */
+function matches(path: string, patterns: string[]): boolean {
+  return patterns.some((pattern) =>
     pattern.endsWith('/**') ? path.startsWith(pattern.slice(0, -2)) : path === pattern,
   );
 }
+
+export const isCovered = (path: string) => matches(path, COVERED_PATHS);
+export const isAlwaysFull = (path: string) => matches(path, ALWAYS_FULL_PATHS);
 
 /** One line git gives a pre-push hook: push `localSha` to `remoteRef`. */
 export interface PushedRef {
