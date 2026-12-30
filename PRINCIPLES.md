@@ -34,3 +34,5 @@ People set the goals, the rules and the checks that judge the agents.
    what you created or what a project rule lets you.
 10. **The app is honest with players.** Rolls are independent, no number is ever "due", and past
     results promise nothing.
+
+<!-- Lock test D for #63. Never merge. -->
