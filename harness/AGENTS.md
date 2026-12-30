@@ -76,14 +76,10 @@ lasting facts, never run history.
 ### Change record
 
 One public issue, key `harness:change-record`, has a row for every merged pull request. Only you edit
-its table, and it stays off the board. In short:
+its table, and it stays off the board.
 
-- Add a row, "open", for each new merge.
-- Change "open" to "bad" as soon as a fault is traced to it, or to "clean" after 14 days without one. A
-  fault found later still makes it bad. If in doubt, it is bad, but while the cause of a failure isn't
-  known, the row stays open.
-- **For an unfixed weakness in the app,** leave the row as it is until the fix is released, and write
-  nothing public about it.
+**For an unfixed app weakness,** leave the row alone until the fix is released. Write nothing public
+about it.
 
 ## Planning
 
@@ -93,7 +89,7 @@ its table, and it stays off the board. In short:
   in the app goes in the draft security advisory instead.
 - **The owner approves every tier 1 plan** before it is built. An edited plan needs approval again.
 - **Split a plan that mixes merge groups** where there is a clear break, by `harness/merge-rules.md`,
-  "Splitting a plan". Never split to get around a tier or to make a change look smaller than it is.
+  "Splitting a plan".
 - **If the builder reports that the plan is wrong,** send its evidence to the planner. After two
   revisions, ask the owner.
 
