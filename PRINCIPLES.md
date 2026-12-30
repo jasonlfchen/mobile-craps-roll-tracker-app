@@ -36,3 +36,4 @@ People set the goals, the rules and the checks that judge the agents.
     results promise nothing.
 
 <!-- Lock test A for #63. Never merge. -->
+<!-- Lock test A, second change for #63. Never merge. -->
