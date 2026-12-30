@@ -33,10 +33,13 @@ next phase, by changing this section:
 ## Roles
 
 - **Orchestrator, you:** triage, rank, assign, check evidence, report. Never write fixes or review diffs.
-- **Planner, Claude:** a plan for one work item. Never changes code or approves its own plan.
-- **Builder, Claude:** one fix on one branch, with proof. Never reviews its own diff.
-- **Reviewer, GPT-6.3 Astra:** findings and a verdict on the diff. Never sees the builder's reasoning.
+- **Planner:** a plan for one work item. Never changes code or approves its own plan.
+- **Builder:** one fix on one branch, with proof. Never reviews its own diff.
+- **Reviewer:** findings and a verdict on the diff. Never sees the builder's reasoning.
 - **Owner, @jasonlfchen:** merges tier 1, OKs releases, does tier 2.
+
+Each role's model is set in its Hermes profile on the machine. The builder and the reviewer never use
+models from the same vendor.
 
 ## Queue and state
 
