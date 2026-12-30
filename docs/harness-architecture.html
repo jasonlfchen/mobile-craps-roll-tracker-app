@@ -86,9 +86,9 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
   <div class="in">
     <h1>Agents propose, gates promote, people approve the risky step</h1>
     <p>A harness that keeps the craps roll tracker secure, tested and tidy on a schedule. Hermes Agent runs
-      the loops on two machines: an always-on primary that schedules, and this Mac as a worker for the devices. Claude writes the fixes, and GPT-6.3 Astra reviews them. GitHub CI and branch protection decide
+      the loops on two machines: an always-on primary that schedules, and this Mac as a worker for the devices. One vendor's model writes the fixes, and another vendor's reviews them. GitHub CI and branch protection decide
       what is promoted. From phase 4, tier 0 changes merge themselves; everything else waits for you.</p>
-    <div class="ver">Version 0.9 · 30 Dec 2026 · draft, theoretical design</div>
+    <div class="ver">Version 0.10 · 30 Dec 2026 · draft, theoretical design</div>
   </div>
 </header>
 
@@ -216,8 +216,8 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     </figure>
     <figcaption>Two Hermes nodes, two models, GitHub and one person. Only the primary starts loops; the Mac worker
       takes the device and local jobs it is given. The pink path is every step where a person decides: the
-      harness can only ask. Gates live in GitHub, outside Hermes, so a learned skill can't remove them. On a
-      narrow screen, scroll the diagram sideways.</figcaption>
+      harness can only ask. Gates live in GitHub, outside Hermes, so a learned skill can't remove them. The
+      models named are an example. On a narrow screen, scroll the diagram sideways.</figcaption>
   </div>
 </section>
 
@@ -227,7 +227,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <table class="stack">
       <thead><tr><th>Hermes primary, always on</th><th>This Mac, Hermes worker</th></tr></thead>
       <tbody><tr>
-        <td><ul><li>Schedules every loop; the only node that starts one</li><li>Security, refactor and upgrade planning</li><li>Review hand-offs to GPT-6.3 Astra</li><li>Alert checks after merge, branch and worktree cleanup</li><li>The weekly digest and the cost ledger</li></ul></td>
+        <td><ul><li>Schedules every loop; the only node that starts one</li><li>Security, refactor and upgrade planning</li><li>Review hand-offs to the second vendor</li><li>Alert checks after merge, branch and worktree cleanup</li><li>The weekly digest and the cost ledger</li></ul></td>
         <td><ul><li>UI runs on the test emulator and simulator, under the device lock, without asking you each time</li><li>Flake-triage reruns on a fresh boot</li><li>Claude Code work that needs the local checkout or the devices</li><li>Terminal notifications and your approvals</li></ul></td>
       </tr></tbody>
     </table>
@@ -325,10 +325,10 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
         <marker id="bg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--gate)"/></marker></defs>
         <g font-size="14">
           <rect x="20" y="50" width="210" height="80" rx="6" fill="var(--cobalt)"/>
-          <text x="40" y="84" fill="#fff" font-weight="600">Builder: Claude</text>
+          <text x="40" y="84" fill="#fff" font-weight="600">Builder</text>
           <text x="40" y="106" fill="#fff" font-size="13">diff, test output, rules met</text>
           <rect x="420" y="50" width="250" height="80" rx="6" fill="var(--bg)" stroke="currentColor"/>
-          <text x="440" y="84" fill="currentColor" font-weight="600">Reviewer: GPT-6.3 Astra</text>
+          <text x="440" y="84" fill="currentColor" font-weight="600">Reviewer, another vendor</text>
           <text x="440" y="106" fill="var(--soft)" font-size="13">structured findings, JSON</text>
           <rect x="790" y="50" width="190" height="80" rx="6" fill="var(--zone)" stroke="var(--line)"/>
           <text x="808" y="84" fill="currentColor" font-weight="600">Push and CI</text>
@@ -514,6 +514,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <table class="stack">
       <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
       <tbody>
+        <tr><td><b>0.10</b></td><td>30 Dec 2026</td><td>Each role's model is a local setting. Builder and reviewer still use different vendors.</td></tr>
         <tr><td><b>0.9</b></td><td>30 Dec 2026</td><td>Agents no longer check the power before a UI run: the owner manages the battery. The lid and load checks stay.</td></tr>
         <tr><td><b>0.8.2</b></td><td>29 Dec 2026</td><td>A test showed that the lock on <code>PRINCIPLES.md</code> and <code>.github/CODEOWNERS</code> works. Pull requests that the owner opens himself don't need his approval.</td></tr>
         <tr><td><b>0.8.1</b></td><td>29 Dec 2026</td><td>GitHub requires the owner's approval for a change to <code>PRINCIPLES.md</code> or <code>.github/CODEOWNERS</code>. The copies in the profiles aren't locked.</td></tr>
@@ -599,7 +600,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     ['Rank', '<p>Severity × reachability × exposure, divided by effort. Production and reachable first.</p>'],
     ['Fix', '<p>One branch per fix: override, upgrade or code change. Never an allowlist entry or a dismissal.</p>'],
     ['Prove', '<ul><li>Definition of done</li><li>Audit before and after, so new advisories are told apart from ones the change caused</li><li>Project fingerprint unchanged</li><li>A targeted check of the touched library, such as the cheerio selectors or a jsdom parse</li></ul>'],
-    ['Review', '<p>GPT-6.3 Astra reviews the diff and the proof. At most 3 rounds.</p>'],
+    ['Review', '<p>The reviewer checks the diff and the proof. At most 3 rounds.</p>'],
     ['CI', '<p>checks, codeql and, when UI code changed, ui-tests.</p>'],
     ['Tier', '<p>Tier 0 merges itself. Tier 1 asks you in the terminal.</p>', 1],
     ['Verify', '<p>After merge, poll the alerts and flag any that should have closed and didn\'t. Close the issue only once they have.</p>'],
@@ -642,7 +643,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
 
   const hermes = [
     ['Agent loop: plan, call a tool, check, repeat', 'Runs the steps of each loop.', 'Stops at any gate it can\'t pass and asks.'],
-    ['Swappable models', 'Claude through the Anthropic endpoint builds; GPT-6.3 Astra through a ChatGPT login (openai-codex) reviews, in its own session.', 'The reviewer never gets the builder\'s reasoning.'],
+    ['Swappable models', 'Each role\'s model is a local setting. The builder and the reviewer use different vendors, each in its own session.', 'The reviewer never gets the builder\'s reasoning.'],
     ['Memory across sessions', 'Short, lasting facts. The queue and the triage verdicts, such as "domutils blocked on cheerio", are on the project board.', 'Memory informs; it never stands in for a fresh check.'],
     ['Skills it writes and refines', 'Each loop\'s procedure: security triage, the review hand-off, flake triage.', 'A new or changed skill is tier 1, so it can\'t learn its way around a gate.'],
     ['60+ tools and MCP servers', 'GitHub (alerts, PRs, runs), mobile-mcp for the devices, the shell.', 'Only the test devices; never the manual simulator.'],

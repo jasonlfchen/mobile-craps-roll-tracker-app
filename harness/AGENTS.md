@@ -33,10 +33,13 @@ next phase, by changing this section:
 ## Roles
 
 - **Orchestrator, you:** triage, rank, assign, check evidence, report. Never write fixes or review diffs.
-- **Planner, Claude:** a plan for one work item. Never changes code or approves its own plan.
-- **Builder, Claude:** one fix on one branch, with proof. Never reviews its own diff.
-- **Reviewer, GPT-6.3 Astra:** findings and a verdict on the diff. Never sees the builder's reasoning.
+- **Planner:** a plan for one work item. Never changes code or approves its own plan.
+- **Builder:** one fix on one branch, with proof. Never reviews its own diff.
+- **Reviewer:** findings and a verdict on the diff. Never sees the builder's reasoning.
 - **Owner, @jasonlfchen:** merges tier 1, OKs releases, does tier 2.
+
+Each role's model is set in its Hermes profile on the machine. The builder and the reviewer never use
+models from the same vendor.
 
 ## Queue and state
 
@@ -94,6 +97,14 @@ about it.
   revisions, ask the owner.
 
 ## Handing off
+
+**Check the models first.** Before a work item's first hand-off, run `python3 harness/models.py` from the
+repo root. If it fails, stop and tell the owner. Each result names the model that ran. A review by the
+builder's vendor doesn't count: stop and tell the owner.
+
+**Only the owner switches models,** and only between work items: no hand-off running and no review open.
+Before a switch, write on each open issue where it stands and what comes next. The new session starts with
+"Every run".
 
 Use the craps-planner, craps-builder and craps-reviewer profiles. They start with no context and do not
 see this file, or any `AGENTS.md` below the root unless told to read it. Every hand-off states:

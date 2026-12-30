@@ -14,14 +14,14 @@ The repo includes a harness for looking after itself: four AI agents, run with [
 
 ![Diagram of the harness: an always-on primary machine schedules the work, Claude plans and builds, GPT-6.3 Astra reviews, a Mac runs the UI tests, and GitHub checks every change. The owner merges tier 1 changes and approves releases.](docs/images/harness-diagram.png)
 
-_The finished design. Some of it isn't switched on yet, such as most of the schedule and automatic merges._
+_The finished design. Some of it isn't switched on yet, such as most of the schedule and automatic merges. The models shown are an example: each role's model is a local setting._
 
-| Agent | Model | What it does |
-| --- | --- | --- |
-| Orchestrator | Claude | Triages and ranks the work, hands it out and checks the evidence. One per repo |
-| Planner | Claude | Writes a plan for one work item. No code |
-| Builder | Claude | Makes one fix on one branch, with proof |
-| Reviewer | GPT-6.3 Astra | Reviews the diff without seeing the builder's reasoning |
+| Agent | What it does |
+| --- | --- |
+| Orchestrator | Triages and ranks the work, hands it out and checks the evidence. One per repo |
+| Planner | Writes a plan for one work item. No code |
+| Builder | Makes one fix on one branch, with proof |
+| Reviewer | Reviews the diff without seeing the builder's reasoning, on a model from another vendor |
 
 - **Queue:** a public [project board](https://github.com/users/jasonlfchen/projects/1), with one issue per work item.
 - **Phases:** propose only, then plan, then build and open pull requests, then merge low-risk changes automatically. The owner decides when to move to the next one.

@@ -15,7 +15,8 @@ Only the orchestrator edits the table. The builder never does.
 - **After a merge,** add a row: the pull request, its merge date, its tier and group, its
   candidate kind or "none", the review, and the outcome "open". The review says whether
   the reviewer cleared the final commit and agreed with the tier and group, how many
-  rounds it took, and the highest severity in any round.
+  rounds it took, and the highest severity in any round. The review also names the
+  models that built and reviewed it, as the hand-off results show them.
 - **Tier 0 rows count towards phase 4.** When one has gone 7 days without a fault, or
   turns bad, read "Moving to phase 4" in `harness/merge-rules.md`. In phase 4, a bad one
   stops merging: read "Moving back to phase 3" there.
