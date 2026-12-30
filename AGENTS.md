@@ -88,14 +88,17 @@ applied to the repo's ruleset. Never change the ruleset, or work around it, with
 
 **Local iOS run before merging.** A pull request that touches a `push` path in
 `.github/workflows/ui-tests.yml` (`src/app/`, `src/screens/`, `src/components/`, `test/mobilewright/`,
-`app.json`, the root `package-lock.json` or that workflow) merges only after the entire iOS UI suite
-passes locally. Dependabot, release and `wip/` pull requests are no exception.
+`app.json`, the root `package-lock.json` or that workflow) merges only after `npm run test:ios:record`
+passes locally. The command picks the tests: the `@smoke` tests and every test the change touches, or the
+entire suite when it can't narrow the change or no nightly passed in the last 72 hours. A release always
+gets the entire suite. Never pick the tests by hand. Dependabot, release and `wip/` pull requests are no
+exception.
 
 - **Run** `npm run test:ios:record` from `test/mobilewright/`, on exactly the files of the final
   commit, up to date with main. Get the diff reviewed first: any later file change needs a new run. It
   records a pass only if no test failed, was flaky or was skipped.
 - **If a test fails,** report it and find the cause. Don't re-run until it goes green, and never add
-  retries. Only exception: if the only failure is the first-spec flake in #11, run the whole suite once
+  retries. Only exception: if the only failure is the first-spec flake in #11, run the same command once
   more and report both runs.
 - **Put the summary it prints in the pull request,** with no personal paths, device IDs or raw logs.
 - **No pass, no merge.** An agent that can't do the run stops and reports. GitHub can't check this, so

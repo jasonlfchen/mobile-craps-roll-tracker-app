@@ -5,19 +5,26 @@ import {
   ALWAYS_FULL_PATHS,
   COVERED_PATHS,
   describeSimulator,
+  formatPlan,
   formatSummary,
+  gitHubArgs,
   isCovered,
   judgePush,
   judgeRun,
   metroProblem,
+  NIGHTLY_JOBS,
   parsePushLines,
+  placesToRun,
   readInventory,
   readPass,
   recordPath,
+  replaces,
+  requireNightly,
   type Pass,
   type PushFacts,
   type Coverage,
   type RunRecord,
+  type Selection,
 } from './ios-run-lib';
 
 const PASS = { expected: 36, unexpected: 0, flaky: 0, skipped: 0 };
@@ -244,6 +251,162 @@ describe('readInventory', () => {
   });
 });
 
+describe('requireNightly', () => {
+  const now = new Date('2027-01-05T12:00:00Z');
+  const inventory = ['a', 'b'].map((title) => ({ place: 'tests/a.spec.ts:3', title }));
+  const short: Selection = { kind: 'short', tests: [{ ...inventory[0], reason: '@smoke' }] };
+  const nightly = (hoursAgo: number, other: object = {}) => ({
+    id: hoursAgo,
+    run_attempt: 1,
+    event: 'schedule',
+    head_branch: 'main',
+    conclusion: 'success',
+    created_at: new Date(now.getTime() - hoursAgo * 3_600_000).toISOString(),
+    ...other,
+  });
+  const job = (name: string, conclusion: string | null = 'success', status = 'completed') => ({
+    name,
+    conclusion,
+    status,
+  });
+  const BOTH = [job('android'), job('ios')];
+  /** Stands in for GitHub: these runs, and these jobs for each `id/attempt`. */
+  const gitHub = (runs: object[], jobs: Record<string, object[]> = {}) =>
+    jest.fn((path: string) => {
+      const attempt = /^actions\/runs\/(\d+)\/attempts\/(\d+)\/jobs\?/.exec(path);
+      const found = attempt ? (jobs[`${attempt[1]}/${attempt[2]}`] ?? BOTH) : [];
+      return JSON.stringify(attempt ? { total_count: found.length, jobs: found } : { workflow_runs: runs });
+    });
+  const NONE = 'no nightly passed on both platforms in the last 72 hours';
+  const UNREADABLE = "GitHub's nightlies couldn't be read";
+  const full = (reason: string) => ({ kind: 'full', reason, tests: inventory });
+
+  test('a nightly that passed on both platforms 71 hours ago keeps the run short, and the newest one is named', () => {
+    const { created_at } = nightly(71);
+    const runs = [nightly(71)];
+    expect(requireNightly(short, inventory, gitHub(runs), now)).toEqual({ ...short, nightly: { id: 71, created_at } });
+    const several = gitHub([nightly(90), nightly(5), nightly(30)]);
+    expect(requireNightly(short, inventory, several, now)).toMatchObject({ nightly: { id: 5 } });
+  });
+
+  test('one that passed 73 hours ago means the full suite, with every test listed', () => {
+    expect(requireNightly(short, inventory, gitHub([nightly(73)]), now)).toEqual(full(NONE));
+  });
+
+  test('none that passed, or only runs that do not count, means the full suite', () => {
+    const others = [
+      nightly(5, { conclusion: 'failure' }),
+      nightly(5, { event: 'workflow_dispatch' }),
+      nightly(5, { head_branch: 'fix' }),
+      nightly(5, { created_at: 'yesterday' }),
+      nightly(-5),
+    ];
+    for (const runs of [[], ...others.map((run) => [run])]) {
+      expect(requireNightly(short, inventory, gitHub(runs), now)).toEqual(full(NONE));
+    }
+  });
+
+  test('a green run without a green job for both platforms does not count', () => {
+    for (const jobs of [
+      [job('android')],
+      [job('ios')],
+      [],
+      [job('android'), job('ios', 'skipped')],
+      [job('android'), job('ios', 'cancelled')],
+      [job('android', 'failure'), job('ios')],
+      [job('android'), job('ios', null, 'in_progress')],
+      [job('android'), job('ios', 'success', 'queued')],
+      [...BOTH, job('ios', 'cancelled')],
+    ]) {
+      expect(requireNightly(short, inventory, gitHub([nightly(5)], { '5/1': jobs }), now)).toEqual(full(NONE));
+    }
+  });
+
+  test('an older one that did pass on both still counts, if it is recent enough', () => {
+    const jobs = { '5/1': [job('android'), job('ios', 'skipped')] };
+    expect(requireNightly(short, inventory, gitHub([nightly(5), nightly(29)], jobs), now)).toMatchObject({
+      nightly: { id: 29 },
+    });
+    expect(requireNightly(short, inventory, gitHub([nightly(5), nightly(80)], jobs), now)).toEqual(full(NONE));
+  });
+
+  test('after a rerun of one job, the latest attempt decides, and it must list both', () => {
+    const rerun = [nightly(5, { run_attempt: 2 })];
+    const first = { '5/1': [job('android'), job('ios', 'cancelled')] };
+    expect(requireNightly(short, inventory, gitHub(rerun, { ...first, '5/2': BOTH }), now)).toMatchObject({
+      nightly: { id: 5 },
+    });
+    for (const second of [[job('ios')], [job('android'), job('ios', 'cancelled')]]) {
+      expect(requireNightly(short, inventory, gitHub(rerun, { '5/1': BOTH, '5/2': second }), now)).toEqual(full(NONE));
+    }
+  });
+
+  test('a reply that cannot be read means the full suite, for the runs and for the jobs', () => {
+    const fails = () => {
+      throw new Error('no network');
+    };
+    const runs = JSON.stringify({ workflow_runs: [nightly(5)] });
+    const jobsReply = (text: string) => (path: string) => (path.includes('/attempts/') ? text : runs);
+    for (const read of [
+      fails,
+      ...['', '{', 'null', '{}', '{"workflow_runs":{}}', '{"workflow_runs":[null]}'].map((text) => () => text),
+      gitHub([nightly(5, { run_attempt: undefined })]),
+      (path: string) => (path.includes('/attempts/') ? fails() : runs),
+      ...['', '{}', '{"total_count":1,"jobs":[null]}'].map(jobsReply),
+      // More jobs than this page shows.
+      jobsReply(JSON.stringify({ total_count: 3, jobs: BOTH })),
+    ]) {
+      expect(requireNightly(short, inventory, read, now)).toEqual(full(UNREADABLE));
+    }
+  });
+
+  test('a full selection stays full, for its own reason, and asks GitHub nothing', () => {
+    const read = gitHub([nightly(5)]);
+    const selection: Selection = { kind: 'full', reason: 'app.json changed', tests: inventory };
+    expect(requireNightly(selection, inventory, read, now)).toEqual(selection);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  test('GitHub is asked about the repo of the origin remote, by name', () => {
+    const args = ['api', '--hostname', 'github.com', 'repos/me/my.app/actions/runs'];
+    for (const remote of [
+      'https://github.com/me/my.app.git',
+      'https://github.com/me/my.app',
+      'https://user@github.com/me/my.app.git',
+      'git@github.com:me/my.app.git',
+      'ssh://git@github.com/me/my.app.git',
+    ]) {
+      expect(gitHubArgs(remote, 'actions/runs')).toEqual(args);
+    }
+    for (const remote of [
+      '',
+      '/work/app.git',
+      'https://example.com/me/app.git',
+      'https://github.com.example.com/me/app',
+    ]) {
+      expect(() => gitHubArgs(remote, 'actions/runs')).toThrow('not a repo on GitHub');
+    }
+  });
+
+  test('the command lets no environment variable choose the repo for gh or git', () => {
+    const command = readFileSync(join(__dirname, 'ios-run.ts'), 'utf8');
+    // gh fills in {owner}/{repo} from GH_REPO, if that is set.
+    expect(command).not.toContain('{owner}');
+    expect(command.match(/'gh'/g)).toHaveLength(1);
+    expect(command).toContain("read('gh', ...gitHubArgs(git('remote', 'get-url', 'origin'), path))");
+    // Before the first other use of git.
+    const cleared = command.indexOf("for (const name of git('rev-parse', '--local-env-vars')");
+    expect(cleared).toBeGreaterThan(0);
+    expect(cleared).toBeLessThan(command.indexOf('const options = '));
+  });
+
+  test('the jobs it looks for are all the jobs of the UI workflow', () => {
+    const workflow = readFileSync(join(__dirname, '../.github/workflows/ui-tests.yml'), 'utf8');
+    const jobs = [...workflow.split('\njobs:\n')[1].matchAll(/^ {2}([\w-]+):$/gm)].map((match) => match[1]);
+    expect(jobs).toEqual(NIGHTLY_JOBS);
+  });
+});
+
 describe('metroProblem', () => {
   // Stands in for the file system: /link points at /work/app, and only these folders exist.
   const realPath = (path: string): string => {
@@ -380,6 +543,30 @@ describe('the record', () => {
       '  - `tests/a.spec.ts:3` group › opens (@smoke)',
       '  - `tests/a.spec.ts:9` side ${n} 1 (uses close)',
     ]);
+  });
+
+  test('--list shows the same tests, and the Android command gives each place once', () => {
+    const plan = formatPlan(shortRun, 'c0ffee', 'beef00');
+    expect(plan).toMatch(/^Local iOS run, SHORT: /);
+    expect(plan).toContain('  - `tests/a.spec.ts:3` group › opens (@smoke)');
+    expect(plan).toMatch(/\nnpm run test:android -- tests\/a\.spec\.ts:3 tests\/a\.spec\.ts:9$/);
+    const fullPlan = formatPlan(fullRun, 'c0ffee', 'beef00');
+    expect(fullPlan).toContain('- Selected: 4\n  - `tests/a.spec.ts:3` group › opens\n');
+    expect(fullPlan).toMatch(/\nnpm run test:android$/);
+    expect(placesToRun(fullRun)).toEqual([]);
+  });
+
+  test('a short pass never replaces a full one, and anything else does', () => {
+    const [a, b] = (['full', 'short'] as const).map((kind): Pass => ({ kind, main: 'beef00' }));
+    expect(replaces('short', a)).toBe(false);
+    for (const [kind, earlier] of [
+      ['short', b],
+      ['short', null],
+      ['full', b],
+      ['full', a],
+    ] as const) {
+      expect(replaces(kind, earlier)).toBe(true);
+    }
   });
 
   test('a complete record is read back with its kind and main commit', () => {
@@ -570,6 +757,7 @@ describe('judgePush', () => {
       const verdict = judgePush(branch, facts(['src/screens/x.tsx', path], short));
       expect(verdict.action).toBe('block');
       expect(verdict.reason).toContain(`${path}, which needs a full iOS run`);
+      expect(verdict.reason).toContain('npm run test:ios:record -- --full');
     }
   });
 

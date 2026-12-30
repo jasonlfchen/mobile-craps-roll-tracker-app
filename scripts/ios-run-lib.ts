@@ -233,6 +233,60 @@ function isRecent({ created_at }: Nightly, now: Date): boolean {
   return hours >= 0 && hours <= NIGHTLY_MAX_HOURS;
 }
 
+/** The jobs of the ui-tests workflow. A Jest test fails if one of them is gone. */
+export const NIGHTLY_JOBS = ['android', 'ios'];
+
+/**
+ * The newest recent nightly whose latest attempt passed on both platforms, or null. A run can succeed without
+ * that: a skipped job doesn't fail it. An attempt that reran one job also lists the other, with its result.
+ */
+function findNightly(read: (path: string) => string, now: Date): Nightly | null {
+  const query = 'event=schedule&branch=main&status=success&per_page=20';
+  const { workflow_runs: runs } = JSON.parse(read(`actions/workflows/ui-tests.yml/runs?${query}`));
+  const recent = list(runs)
+    .filter((run) => run.event === 'schedule' && run.head_branch === 'main' && run.conclusion === 'success')
+    .filter((run) => isRecent(run, now))
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  for (const { id, run_attempt: attempt, created_at } of recent) {
+    const { jobs, total_count: total } = JSON.parse(read(`actions/runs/${id}/attempts/${attempt}/jobs?per_page=100`));
+    if (list(jobs).length !== total) throw new Error('not every job is listed');
+    const passed = NIGHTLY_JOBS.every((name) => {
+      const named = jobs.filter((job: any) => job.name === name);
+      return named.length === 1 && named[0].status === 'completed' && named[0].conclusion === 'success';
+    });
+    if (passed) return { id, created_at };
+  }
+  return null;
+}
+
+/**
+ * The arguments that make gh read `path` for the repo at `remote`, a GitHub URL. Both the host and the repo are
+ * spelled out, because gh would otherwise let GH_HOST and GH_REPO choose. Throws on any other URL.
+ */
+export function gitHubArgs(remote: string, path: string): string[] {
+  const url = /^(?:https:\/\/(?:[^/@]+@)?|ssh:\/\/git@|git@)github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
+  const repo = url.exec(remote)?.[1];
+  if (!repo) throw new Error('origin is not a repo on GitHub');
+  return ['api', '--hostname', 'github.com', `repos/${repo}/${path}`];
+}
+
+/** Turns a short selection into a full one unless a nightly passed recently. `read` gets a path from GitHub's API. */
+export function requireNightly(
+  selection: Selection,
+  inventory: TestId[],
+  read: (path: string) => string,
+  now: Date,
+): Coverage {
+  if (selection.kind === 'full') return selection;
+  try {
+    const nightly = findNightly(read, now);
+    if (nightly) return { ...selection, nightly };
+  } catch {
+    return fullSuite("GitHub's nightlies couldn't be read", inventory);
+  }
+  return fullSuite(`no nightly passed on both platforms in the last ${NIGHTLY_MAX_HOURS} hours`, inventory);
+}
+
 /** What the hook needs from a recorded pass. */
 export interface Pass {
   /** The entire suite, or only the @smoke tests and the tests that the change touches. */
@@ -302,7 +356,12 @@ export function readPass(text: string, tree: string, paths: string[]): Pass | nu
   });
 }
 
-/** The summary starts with the kind, so a short run can't pass for a full one. */
+/** Whether to write a pass over an earlier one for the same files: a short one never replaces a full one. */
+export function replaces(kind: Pass['kind'], earlier: Pass | null): boolean {
+  return kind === 'full' || earlier?.kind !== 'full';
+}
+
+/** Both texts start with the kind, so a short run can't pass for a full one. */
 function heading({ kind }: Coverage): string {
   const what = kind === 'full' ? 'the entire UI suite' : 'the `@smoke` tests and every test the change touches';
   return `Local iOS run, ${kind.toUpperCase()}: ${what}`;
@@ -321,6 +380,26 @@ function formatChoice(coverage: Coverage): string[] {
     selected,
     ...tests.map((test) => `${line(test)} (${test.reason})`),
   ];
+}
+
+/** The places to give to `mobilewright test`, each once. None means every test. */
+export function placesToRun({ kind, tests }: Coverage): string[] {
+  return kind === 'full' ? [] : [...new Set(tests.map((test) => test.place))];
+}
+
+/** What `--list` prints, and what a run prints before it starts. */
+export function formatPlan(coverage: Coverage, commit: string, main: string): string {
+  const places = placesToRun(coverage);
+  return [
+    `${heading(coverage)}.`,
+    '',
+    `- Commit: ${commit}`,
+    `- Compared with main: ${main}`,
+    ...formatChoice(coverage),
+    '',
+    'The same tests on Android, from test/mobilewright/:',
+    ['npm run test:android', ...(places.length > 0 ? ['--', ...places] : [])].join(' '),
+  ].join('\n');
 }
 
 /** The text to paste into the pull request. */
@@ -450,7 +529,7 @@ export function judgePush({ localSha, remoteRef }: PushedRef, lookUp: (sha: stri
 
   const needsFull = facts.changedPaths.find(isAlwaysFull);
   if (needsFull) {
-    const reason = `it changes ${needsFull}, which needs a full iOS run, not a short one. ${run}`;
+    const reason = `it changes ${needsFull}, which needs a full iOS run, not a short one. ${run} -- --full`;
     return { action: stop, reason };
   }
   if (pass.main !== main) {

@@ -126,7 +126,8 @@ Each worker also gets:
 Three review rounds at most, then ask the owner.
 
 For a change to one of those `push` paths, check that the tree in the recorded iOS run's summary matches
-the pull request's final commit, and give the summary to the reviewer. Any later file change in that pull
+the pull request's final commit, and that a release's summary says FULL. Give the summary to the reviewer,
+who compares it with `npm run test:ios:record -- --list` on that commit. Any later file change in that pull
 request needs a new review and a new run.
 
 ## Risk tiers
