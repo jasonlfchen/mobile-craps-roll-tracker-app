@@ -146,7 +146,8 @@ not on it is tier 1.
 
 ## Devices
 
-- One UI suite at a time, under the device lock. Check power, lid and load first.
+- One UI suite at a time, under the device lock. Check lid and load first. The owner manages the
+  battery: never check or ask about power. Start the test simulator yourself.
 - Never touch the simulator in `IOS_MANUAL_NAME` or a Metro you didn't start.
 - The root file's OK for the owner's Mac covers the runs a work item needs, not scheduled ones.
 
