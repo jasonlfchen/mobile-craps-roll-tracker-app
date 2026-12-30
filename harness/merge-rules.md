@@ -70,9 +70,12 @@ then 1. Until phase 4, the owner merges every group.
   change to which device or process a script picks, or to what it clears or stops, is
   group 3.
 - **Page objects and screen classes:** after changing a function, the builder reruns
-  every spec that uses it, on Android, then iOS, and shows both results. Both test
-  packages' AGENTS.md require it, and CI doesn't do it before the merge. For
-  Mobilewright, the recorded iOS run covers the iOS half.
+  what uses it, on Android, then iOS, and shows both results. Both test packages'
+  AGENTS.md require it, and CI doesn't do it before the merge.
+  - **Mobilewright** page objects, assertions and utils: the tests that use it.
+    `npm run test:ios:record -- --list` names them and prints the Android command. The
+    recorded iOS run covers the iOS half.
+  - **wdio:** every spec that uses it.
 - **Shared helpers and wdio specs:** the reviewer checks that every test using the
   changed code still fails when the thing it tests is broken, with no check, wait or
   error removed, loosened or hidden.
