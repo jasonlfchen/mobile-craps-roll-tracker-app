@@ -11,7 +11,7 @@ import time
 from collections import Counter
 from datetime import datetime
 
-from github_read import REPO, TIME, Report, Unreadable, get_log, moment, number, optional, text
+from github_read import REPO, TIME, TRUSTED, Report, Unreadable, get_log, moment, number, optional, text
 from weekly_digest import MOST_RUNS
 
 # Two weeks, so that an error that comes once a week is seen twice.
@@ -20,7 +20,6 @@ DAYS = 14
 NO_RUNNER_SECONDS = 600
 ENDED = {"success": "passed", "failure": "failed", "cancelled": "cancelled", "timed_out": "timed out", "skipped": ""}
 LONGEST = 200
-TRUSTED = ("jasonlfchen", "jasonlfchen-hermes")
 KEYS = ("<!-- harness-key: flake:", "<!-- harness-key: ci:ui-tests:")
 NO_REASON = "the job stopped before the reason was printed"
 ODD = "it has a test result that can't be understood"

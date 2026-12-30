@@ -61,7 +61,8 @@ def alert(number=30, created=10, **fields):
 
 
 def issue(number=8, body=KEY + "\nOne work item.", **fields):
-    return {"number": number, "state": "open", "title": "An issue", "body": body, **fields}
+    owner = {"login": "jasonlfchen"}
+    return {"number": number, "state": "open", "title": "An issue", "body": body, "user": owner, **fields}
 
 
 def pull(number=50, body="Refs #8", merged=1, **fields):
@@ -192,6 +193,12 @@ class ReportTest(unittest.TestCase):
 
 
 class SecurityCheckTest(ReportTest):
+    def assert_under_alert(self, expected, complete=True):
+        """What the report prints between the only Dependabot alert and the next section."""
+        text, ok = self.run_report(security_check)
+        self.assertEqual(ok, complete)
+        self.assertEqual(text.split("- #30 ")[1].split("\n", 1)[1].split("\nOpen CodeQL alerts\n")[0], expected)
+
     def test_normal(self):
         self.replies["dependabot/alerts"] = [
             alert(30),
@@ -230,20 +237,97 @@ class SecurityCheckTest(ReportTest):
     def test_still_open_after_merge(self):
         self.replies["issues"] = [
             issue(),
-            pull(50),
-            pull(51, merged=5),
+            pull(56, merged=5),
+            pull(55),
             pull(52, "Refs #80"),
             pull(53, merged=None),
         ]
-        text, ok = self.run_report(security_check)
-        self.assertTrue(ok)
-        self.assertIn("  Still open after #50 was merged.", text)
-        self.assertEqual(text.count("Still open after"), 1)
+        self.assert_under_alert("  TO CHECK: still open after the merge of #55, #56\n")
 
     def test_alert_opened_after_the_merge_is_not_still_open(self):
         self.replies["issues"] = [issue(), pull(50, merged=2)]
         self.replies["dependabot/alerts"] = [alert(created=1)]
-        self.assertNotIn("Still open after", self.run_report(security_check)[0])
+        self.assert_under_alert("")
+
+    def test_a_merge_counts_however_long_ago_and_whoever_opened_it(self):
+        self.replies["issues"] = [issue(), pull(50, merged=30, user={"login": "dependabot[bot]"})]
+        self.replies["dependabot/alerts"] = [alert(created=40)]
+        self.assert_under_alert("  TO CHECK: still open after the merge of #50\n")
+
+    def test_a_merge_less_than_an_hour_ago_is_too_early(self):
+        early = "  #50 was merged less than an hour ago, too early to tell\n"
+        late = "  TO CHECK: still open after the merge of #50\n"
+        for minutes, state, expected in ((59, "open", early), (59, "closed", early), (60, "open", late), (61, "open", late)):
+            with self.subTest(minutes=minutes, state=state):
+                self.replies["issues"] = [issue(state=state), pull(50, merged=minutes / 1440)]
+                self.assert_under_alert(expected)
+        self.replies["issues"] = [issue(), pull(51, merged=59 / 1440), pull(50, merged=61 / 1440)]
+        self.assert_under_alert(late)
+        self.replies["issues"] = [issue(), pull(49, merged=20 / 1440), pull(50, merged=10 / 1440)]
+        self.assert_under_alert(early)
+
+    def test_no_open_issue(self):
+        mark = "  TO CHECK: no open issue, so no merge can be matched to it\n"
+        closed = issue(7, state="closed")
+        for issues, expected in (
+            ([], mark),
+            ([closed], mark),
+            ([closed, issue()], ""),
+            ([closed, pull(50, "Fixes #7")], mark),
+            ([closed, pull(50, "Refs #7")], "  TO CHECK: still open after the merge of #50\n"),
+            # Anyone can open an issue with the key, and that must not hide the mark.
+            ([issue(user={"login": "stranger"}), pull(50)], mark),
+            ([issue(user=None), pull(50)], mark),
+        ):
+            with self.subTest(issues=issues):
+                self.replies["issues"] = issues
+                self.assert_under_alert(expected)
+
+    def test_issues_not_read_or_only_in_part(self):
+        page = github_read.API + "page2"
+        self.replies[page] = http_error(403)
+        merged = "  TO CHECK: still open after the merge of #50\n"
+        for issues, expected in (
+            (http_error(403), ""),
+            (Reply([], f'<{page}>; rel="next"'), ""),
+            (Reply([issue(state="closed")], f'<{page}>; rel="next"'), ""),
+            (Reply([issue(), pull(50)], f'<{page}>; rel="next"'), merged),
+            ([{}], ""),
+            ([issue(), pull(50), {}], merged),
+        ):
+            with self.subTest(expected=expected):
+                self.replies["issues"] = issues
+                self.assert_under_alert(expected, complete=False)
+
+    def test_dependabot_alerts_not_read(self):
+        self.replies["dependabot/alerts"] = http_error(403)
+        text, ok = self.run_report(security_check)
+        self.assertFalse(ok)
+        self.assertIn("alerts\nNOT READ: Dependabot alerts: HTTP 403\n\nOpen CodeQL alerts\n", text)
+
+    def test_every_open_codeql_alert_is_marked(self):
+        place = {"location": {"path": "a.ts"}}
+        rule = {"id": "js/x", "severity": "error"}
+        alerts = [
+            {"number": number, "created_at": ago(created), "rule": rule, "most_recent_instance": place}
+            for number, created in ((5, 1), (4, 30))
+        ]
+        self.replies["code-scanning/alerts"] = alerts
+        text, ok = self.run_report(security_check)
+        self.assertTrue(ok)
+        mark = "  TO CHECK: still open on main\n"
+        self.assertIn(f"- #5 error: js/x in a.ts, NEW\n{mark}- #4 error: js/x in a.ts\n{mark}Last analysis", text)
+        # One that can't be read doesn't hide the mark of the other.
+        self.replies["code-scanning/alerts"] = [alerts[0], {}]
+        text, ok = self.run_report(security_check)
+        self.assertFalse(ok)
+        self.assertIn(f"- #5 error: js/x in a.ts, NEW\n{mark}Last analysis", text)
+
+    def test_codeql_alerts_not_read(self):
+        self.replies["code-scanning/alerts"] = http_error(403)
+        text, ok = self.run_report(security_check)
+        self.assertFalse(ok)
+        self.assertIn("alerts\nNOT READ: CodeQL alerts: HTTP 403\nLast analysis", text)
 
     def test_old_or_missing_codeql_analysis(self):
         self.replies["code-scanning/analyses"] = [{"created_at": ago(9)}]
@@ -488,7 +572,7 @@ class ReadingTest(ReportTest):
             "most_recent_instance": {"location": {"path": "a.ts"}},
         }
         for place, item, paths, source in (
-            ("issues", pull(), "number body state pull_request.merged_at", "issues and pull requests"),
+            ("issues", pull(), "number body state user user.login pull_request.merged_at", "issues and pull requests"),
             (
                 "dependabot/alerts",
                 alert(),
@@ -757,6 +841,9 @@ class StatusLineTest(unittest.TestCase):
         done = subprocess.run(["bash", script], capture_output=True, text=True, check=True)
         self.assertEqual(done.stderr, "")
         self.assertNotIn("THE REPORT", done.stdout)
+        # As "sh" runs it. Only then does "set -e" also stop inside $(...), when grep finds nothing.
+        strict = subprocess.run(["bash", "--posix", script], capture_output=True, text=True, check=True)
+        self.assertEqual((strict.stdout, strict.stderr), (done.stdout, ""))
         return done.stdout
 
     def test_no_report_yet(self):
@@ -785,6 +872,25 @@ class StatusLineTest(unittest.TestCase):
         self.assertRegex(
             self.line(), r"security \w+ [\d:]+ FAILED \| digest \w+ [\d:]+ ok \| flakes \w+ [\d:]+ FAILED\n"
         )
+
+    def test_number_to_check(self):
+        mark = "  TO CHECK: still open on main\n"
+        # Neither of these starts a line with the mark.
+        others = "- #30 high: a  TO CHECK: b in c\n    TO CHECK: d\n"
+        for marks, number in ((0, ""), (1, ", 1 to check"), (2, ", 2 to check")):
+            for ending, result in (("End of report", "ok"), ("NOT READ: CodeQL alerts: HTTP 401", "FAILED")):
+                with self.subTest(marks=marks, result=result):
+                    self.save("craps-security-check", 2, mark * 3 + "End of report")
+                    saved = self.save("craps-security-check", 1, others + mark * marks + ending)
+                    self.assertEqual(
+                        self.line(),
+                        time.strftime(f"Harness reports: security %a %H:%M {result}{number}", saved)
+                        + " | digest no report yet | flakes no report yet\n",
+                    )
+
+    def test_no_number_when_overdue(self):
+        self.save("craps-security-check", 6, "  TO CHECK: still open on main\nEnd of report")
+        self.assertRegex(self.line(), r"security OVERDUE, last \w+ \d+ \w+ \| digest")
 
     def test_overdue_after_5_and_8_days(self):
         self.save("craps-security-check", 4.9, "End of report")
