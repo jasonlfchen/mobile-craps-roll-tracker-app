@@ -12,7 +12,8 @@ These files are part of the rules. Read them at the moment named, every time, ne
   group or candidate kind, before you decide on a split, and before any merge.
 - **`harness/change-record.md`:** at every run, even if no row seems due. Also before you add or change
   a row at any other time, or judge how a pull request turned out.
-- **`docs/releasing.md`:** before you work out a release's level, ask for its OK, hand it off or tag it.
+- **`docs/releasing.md`:** immediately after a minor merges and before any release work, including
+  deciding its level, asking for its OK, handing it off or tagging it.
 
 ## Current phase: 3, also build
 
@@ -158,20 +159,9 @@ touch a scheduled job, and first in any run a schedule started. Only the owner m
 
 ## Releases
 
-Cutting and tagging start in phase 3.
-
-- **After the owner merges a minor,** ask once: release it now, or leave it for the next release? No
-  answer means leave it. Don't ask for a major: it is always released.
-- **Each release is a work item** with its own issue, key `release:v0.2.0`. Before it is cut, ask there
-  for one OK that names the exact version, what its level is based on, and the tag push, which also
-  publishes the GitHub Release. If the owner answers in your session, record it on the issue. This OK
-  stands in for the plan.
-- **The order:** the builder cuts the release branch, the reviewer clears it, the iOS run passes, the
-  builder pushes and opens the pull request, CI passes, the owner merges, you tag.
-- **Before you tag,** check that main's latest commit is the merge of the release pull request. If it
-  isn't, stop and ask.
-- **Only you push the tag,** and only that one: `git push origin v0.2.0`. Then check that the GitHub
-  Release exists, and report it.
+Cutting and tagging start in phase 3. Follow `docs/releasing.md`. Each release is a work item. Get the
+owner's OK for that exact version before cutting. Only you push the tag, and only if main still ends
+at the release pull request's merge.
 
 ## Asking the owner
 
