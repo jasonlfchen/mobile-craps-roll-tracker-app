@@ -6,6 +6,12 @@ repo root. Design and reasons: `docs/harness-architecture.html`.
 
 **The goal is trust:** find the right work, make good changes, and prove both (`PRINCIPLES.md`).
 
+**Use the cheapest reliable evidence that answers the question.** For discretionary
+investigation, start with one source and stop if it settles the question. Add a stronger
+or independent check only for a specific gap. If uncertainty remains, tell the owner
+what you know and what you couldn't establish. Missing evidence is never a pass.
+Required checks and approvals still apply.
+
 These files are part of the rules. Read them at the moment named, every time, never from memory:
 
 - **`harness/merge-rules.md`:** before you set, state, check, hand over or propose to change a tier,
