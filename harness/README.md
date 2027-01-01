@@ -177,10 +177,28 @@ What a scheduled run may do is in `scheduled-runs.md`.
 | Job                    | When                    | What it reports                                                         |
 | ---------------------- | ----------------------- | ----------------------------------------------------------------------- |
 | `craps-security-check` | Monday, Thursday, 11:00 | Every open alert and draft advisory, what is new and what to check      |
-| `craps-weekly-digest`  | Sunday, 11:00           | Merges, alerts, workflow results, open pull requests                    |
+| `craps-weekly-digest`  | Sunday, 11:00           | Merges, alerts, workflow results, open pull requests and trust measures |
 | `craps-flake-report`   | Friday, 11:00           | UI tests that failed or passed only on a retry, and jobs with no result |
 
 11:00 is the Mac's own time. If the Mac is asleep, the job runs once after it wakes.
+
+**Trust measures in the private digest.** See [the recording rules](change-record.md#trust-measures).
+The digest checks GitHub for the unique merge of this repo's `harness/44-trust-measures`
+into `main`. It reads conversation comments from that UTC timestamp, including pull requests,
+so a new correction can refer to an old event. It never follows evidence links or posts anything.
+Only the owner and harness accounts can supply records; only the owner makes decisions.
+
+The current seven days and the preceding seven end at report time and seven days earlier
+respectively (UTC, start inclusive, end exclusive). Changed / (changed + agreed) is shown
+overall and by subject, with changes in percentage points. No decisions means no rate.
+First catches are counts, not a ranking. Links identify original records and corrections;
+corrections don't move events between weeks. Check partial weeks before comparing them.
+
+“Not recorded” means a merged pull request lacks a final review receipt or a marked approval
+lacks its plan decision. It doesn't say the review or decision didn't happen. Session-only
+answers and corrections leave no trace. Keep gaps private. Check flagged records against
+their sources. If GitHub can't supply a complete read, including within the page limit,
+the report marks the source NOT READ and omits affected comparisons rather than guessing.
 
 **Switch on,** on the orchestrator host. The jobs arrive paused.
 

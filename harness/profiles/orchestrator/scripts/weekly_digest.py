@@ -2,8 +2,12 @@
 the owner. It only reads and prints (harness/README.md, "Scheduled reports").
 """
 
+import json
+import re
 from datetime import datetime, timedelta
+from urllib.parse import parse_qs, urlsplit
 
+import github_read as gh
 from github_read import REPO, TIME, Report, flag, moment, number, optional, text
 
 DAYS = 7
@@ -62,13 +66,230 @@ def merged_pulls(report):
     print("\nMerged in the last 7 days")
     # GitHub lists pull requests as issues too, and this list can start at a date.
     since = report.since(DAYS)
-    url = REPO + f"issues?state=closed&since={since}&per_page=100"
+    url = REPO + f"issues?state=closed&since={report.since(2 * DAYS)}&per_page=100"
     issues, all_issues = report.read("merged pull requests", url, pick_merged)
     merged = [issue for issue in issues if issue["merged"] >= since]
     for pull in merged:
         print(f"- #{pull['number']} {pull['title']}")
     if all_issues and not merged:
         print("None.")
+    return issues if all_issues else None
+
+
+WEB = REPO.replace(gh.API + "repos/", "https://github.com/")
+BRANCH = "harness/44-trust-measures"
+SUBJECTS = ("plan", "priority", "tier", "level")
+CATCHES = ("tests", "break-code", "reviewer", "ci", "local-ios", "orchestrator", "owner", "none", "unknown")
+COMMENT = re.escape(WEB) + r"(?:issues|pull)/[1-9][0-9]*#issuecomment-[1-9][0-9]*"
+LINK = rf"(?:{COMMENT}|{re.escape(WEB)}commit/[0-9a-f]{{40}})"
+MARKER = "[harness] Plan approved:"
+PREFIX = "[harness] [harness-log"
+HEADER = re.compile(re.escape(PREFIX) + rf" v1\] type=([a-z]+) id=([A-Za-z0-9_-]{{1,32}}) evidence=({LINK}) (.+)")
+PAYLOAD = {
+    "decision": rf"about=({'|'.join(SUBJECTS)}) result=(agreed|changed)",
+    "finding": rf"severity=(critical|high|medium|low) first=({'|'.join(CATCHES)})",
+    "review": r"result=(cleared|not-cleared)",
+    "amendment": rf"target=({COMMENT}) requested-by=owner reason=(?:classification|attribution|duplicate|invalid) "
+                 r"action=(?:void|replace (.+))",
+}
+
+
+def utc(value):
+    if datetime.strptime(value, TIME).strftime(TIME) != value:
+        raise ValueError
+    return value
+
+
+def rollout(item):
+    if (item["head"]["ref"] != BRANCH or item["head"]["repo"]["html_url"] != WEB.rstrip("/")
+            or item["base"]["ref"] != "main" or number(item["number"]) < 1):
+        raise ValueError
+    return optional(utc, item["merged_at"]), item["number"]
+
+
+def comment(item):
+    ident, url = number(item["id"]), text(item["html_url"])
+    if not re.fullmatch(COMMENT, url) or not url.endswith(f"#issuecomment-{ident}"):
+        raise ValueError
+    thread = url.split("#")[0]
+    if item["issue_url"] != REPO + "issues/" + thread.rsplit("/", 1)[1]:
+        raise ValueError
+    created, updated = utc(item["created_at"]), utc(item["updated_at"])
+    if updated < created:
+        raise ValueError
+    body = text(item["body"]) if text(item["user"]["login"]) in gh.TRUSTED else ""
+    return (created, ident), url, thread, body, created != updated
+
+
+def conversations(start):
+    # get() normalizes controls (including newlines) to spaces. Validate the original
+    # body instead; only validated permalinks and fixed labels reach the terminal.
+    since = (datetime.strptime(start, TIME) - timedelta(seconds=1)).strftime(TIME)
+    base = REPO + f"issues/comments?since={since}&per_page=100"
+    seen = {}
+    for page in range(1, gh.PAGE_LIMIT + 1):
+        url = base + f"&page={page}"
+        data, links = gh.fetch(url, lambda r: (json.loads(r.read()), ", ".join(r.headers.get_all("Link") or [])))
+        if not isinstance(data, list) or len(data) > 100 or (page > 1 and not data):
+            raise gh.Unreadable("unexpected page")
+        for item in data:
+            row = comment(item)
+            ident = row[0][1]
+            if ident in seen:
+                raise gh.Unreadable("repeated comment across pages")
+            seen[ident] = row
+        following = gh.next_page(url, links)
+        if not following:
+            return sorted(seen.values())
+        # GitHub may use /repositories/<numeric ID>/ in Link. Check the page
+        # number, but construct the next request from our own fixed repo URL.
+        if (not data or not following.startswith(gh.API)
+                or parse_qs(urlsplit(following).query).get("page") != [str(page + 1)]):
+            raise gh.Unreadable("missing page")
+    raise gh.Unreadable(f"more than {gh.PAGE_LIMIT} pages")
+
+
+def records(rows, start, end, week):
+    originals, approvals, ids, conflicts, amendments = {}, {}, {}, set(), []
+    for order, url, thread, body, edited in rows:
+        created = order[0]
+        if not start <= created < end or not body.startswith((PREFIX, MARKER)):
+            continue
+        if edited:
+            print("Edited, ignored:", url)
+            continue
+        if body.startswith(MARKER):
+            if re.match(re.escape(MARKER) + rf" {LINK}(?=\s|$|\.(?:\s|$))", body):
+                approvals[url] = created
+            else:
+                print("Malformed approval:", url)
+            continue
+        header = HEADER.fullmatch(body)
+        if not header or header[1] not in PAYLOAD:
+            print("Malformed record:", url)
+            continue
+        kind, key, evidence, payload = header.groups()
+        match = re.fullmatch(PAYLOAD[kind], payload)
+        if not match or (kind == "review" and not thread.startswith(WEB + "pull/")):
+            print("Malformed record:", url)
+            continue
+        previous = ids.setdefault((thread, key), url)
+        if previous != url:
+            print("Conflicting ID:", previous, url)
+            conflicts.update((previous, url))
+        if kind == "amendment":
+            target, replacement = match.groups()
+            amendments.append((order, url, target, replacement))
+        else:
+            originals[url] = (order, kind, evidence, match.groups(), thread, key)
+
+    # Sorted by creation time then numeric comment ID. Always target the original,
+    # including when a later replacement reverses an earlier void.
+    changes = {}
+    for order, url, target, replacement in amendments:
+        if order[0] >= week:
+            print("Amendment:", url, "original:", target)
+        original = originals.get(target)
+        if url in conflicts or target in conflicts or not original or original[0] >= order:
+            print("Unresolved amendment:", url, target)
+            continue
+        match = re.fullmatch(PAYLOAD[original[1]], replacement) if replacement else None
+        if replacement and not match:
+            print("Invalid replacement:", url, target)
+            continue
+        changes[target] = (match.groups() if match else None, url)
+
+    events, duplicates = {}, set()
+    for url, (order, kind, evidence, values, thread, ident) in originals.items():
+        values, correction = changes.get(url, (values, ""))
+        if url in conflicts or values is None:
+            continue
+        links = (url + " " + correction).strip()
+        if kind == "review":
+            key = kind, thread
+        elif kind == "decision":
+            key = kind, evidence, values[0]
+        else:
+            # One piece of evidence can establish several distinct problems.
+            key = kind, evidence, ident
+        if key in events:
+            print("Duplicate or conflicting records:", events[key][2], links)
+            duplicates.add(key)
+        else:
+            events[key] = (order[0], values, links)
+    for key in duplicates:
+        del events[key]
+    return events, approvals
+
+
+def measures(events, start, before, middle, end):
+    windows = ((middle, end), (before, middle))
+    for name, (left, right) in zip(("Current", "Previous"), windows):
+        status = "unavailable" if right <= start else "partial" if left < start else "full"
+        print(f"{name}: {left} to {right} ({status})")
+    for label in ("overall", *SUBJECTS, *CATCHES):
+        decision = label not in CATCHES
+        results, links, counts = [], [], []
+        for left, right in windows:
+            if right <= start:
+                results.append("unavailable")
+                continue
+            found = []
+            for key, (when, values, source) in events.items():
+                kind = key[0]
+                if not left <= when < right:
+                    continue
+                if ((kind == "decision" and label in ("overall", values[0])) or
+                        (kind == "finding" and label == values[1])):
+                    found.append(values[-1])
+                    links.append(source)
+            if not decision:
+                counts.append(len(found))
+                results.append(str(len(found)))
+            elif found:
+                changed = found.count("changed")
+                counts.append(100 * changed / len(found))
+                results.append(f"{changed}/{len(found)} ({counts[-1]:.1f}%)")
+            else:
+                results.append("no recorded decisions")
+        delta = "unavailable"
+        if len(counts) == 2:
+            difference = counts[0] - counts[1]
+            delta = f"{difference:+.1f} percentage points" if decision else f"{difference:+}"
+        print(f"- {label}: {results[0]} vs {results[1]}; change {delta}", *links)
+
+
+def trust(report, issues):
+    print("\nTrust measures: changed / recorded decisions and first catches (UTC)")
+    url = REPO + "pulls?state=closed&base=main&head=jasonlfchen%3Aharness%2F44-trust-measures&per_page=100"
+    pulls, complete = report.read("trust rollout", url, rollout)
+    merged = [row for row in pulls if row[0]]
+    end, week, before = (report.since(days) for days in (0, DAYS, 2 * DAYS))
+    if not complete:
+        return
+    if len(merged) != 1 or merged[0][0] >= end:
+        report.problem("trust rollout: no unique verified merge")
+        return
+    start, number_merged = merged[0]
+    try:
+        rows = conversations(start)
+    except gh.Unreadable as error:
+        report.problem(f"trust comments: {error}")
+        return
+    except (AttributeError, LookupError, TypeError, ValueError, OverflowError, RecursionError):
+        report.problem("trust comments: unexpected reply")
+        return
+    events, approvals = records(rows, start, end, week)
+    measures(events, start, before, week, end)
+    for link, created in approvals.items():
+        if created >= before and ("decision", link, "plan") not in events:
+            print("Plan decision not recorded:", link)
+    if issues is not None:
+        for issue in issues:
+            link = WEB + f"pull/{issue['number']}"
+            if (max(before, start) <= issue["merged"] < end and issue["number"] != number_merged
+                    and ("review", link) not in events):
+                print("Review not recorded:", link)
 
 
 def alerts(report):
@@ -172,11 +393,12 @@ def open_pulls(report):
 
 def main():
     report = Report("Weekly digest")
-    merged_pulls(report)
+    issues = merged_pulls(report)
     alerts(report)
     workflows(report)
     open_pulls(report)
-    print('\nNot in this report: the numbers in #44, and the board\'s "Needs owner" column, which this kind of')
+    trust(report, issues)
+    print('\nNot in this report: deferred #44 measures and the board\'s "Needs owner" column, which this kind of')
     print("token can't read.\n")
     report.finish()
 
