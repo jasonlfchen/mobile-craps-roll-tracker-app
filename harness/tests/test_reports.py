@@ -525,12 +525,23 @@ class TrustTest(ReportTest):
         for i, row in enumerate(rows):
             self.assertEqual(row["html_url"] in output, i in (0, 1, 5))
 
+    def test_record_allows_one_optional_final_lf_or_crlf(self):
+        for ending in ("", "\n", "\r\n"):
+            with self.subTest(ending=ending):
+                row = event(1)
+                row["body"] += ending
+                output = self.digest([row])
+                self.assertIn("overall: 1/1 (100.0%)", output)
+                self.assertNotIn("Malformed record:", output)
+
     def test_strict_single_line_no_terminal_text_or_requests_from_evidence(self):
         valid = event(1)["body"]
         bad = [valid.replace(a, b) for a, b in ((" id=", "\nid="), (" id=", "\tid="), ("a1", "é"),
                ("a1", "a" * 33), ("changed", "maybe"), ("v1", "v2"), (WEB, "https://example.org/"),
                ("about=plan result=changed", "result=changed about=plan"), (" id=", "  id="))]
-        bad.extend([valid + "\x1b[31mSECRET", valid + "\n", valid + " other=1"])
+        bad.extend(valid + suffix for suffix in (
+            "\x1b[31mSECRET", " other=1", "\r", "\n\n", "\r\n\r\n", "\n\r\n", "\r\n\n",
+            " ", " \n", "\t\r\n", "\x00\n", "\r\nSECRET\n", "\n" + valid))
         edited = dict(event(99), updated_at=ago(0))
         output = self.digest([conversation(i, b) for i, b in enumerate(bad, 1)] + [edited])
         self.assertEqual(output.count("Malformed record:"), len(bad))

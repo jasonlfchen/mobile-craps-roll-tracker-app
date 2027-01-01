@@ -164,7 +164,7 @@ def records(rows, start, end, week):
             else:
                 print("Malformed approval:", url)
             continue
-        header = HEADER.fullmatch(body)
+        header = HEADER.fullmatch(re.sub(r"\r?\n\Z", "", body))
         if not header or header[1] not in PAYLOAD:
             print("Malformed record:", url)
             continue

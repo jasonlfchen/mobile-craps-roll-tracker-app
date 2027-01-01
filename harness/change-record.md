@@ -53,7 +53,8 @@ no public record or hint of a gap. Never include secrets, personal paths or raw 
 
 Use one ordinary issue or pull request conversation comment per event. Start with
 `[harness] [harness-log v1] type=TYPE id=ID evidence=LINK`, then the fields below in order.
-One line, single spaces, no other text. Use a stable ID unique in that thread (1–32 ASCII
+One line, single spaces, no other text. One final LF or CRLF is optional. No trailing spaces,
+tabs, other controls or extra lines. Use a stable ID unique in that thread (1–32 ASCII
 letters, digits, hyphens or underscores). Links are full GitHub permalinks in this repo:
 `https://github.com/jasonlfchen/mobile-craps-roll-tracker-app/` followed by
 `issues/N#issuecomment-C`, `pull/N#issuecomment-C` or `commit/` and the full lowercase SHA.
