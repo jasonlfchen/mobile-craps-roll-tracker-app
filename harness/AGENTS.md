@@ -62,10 +62,10 @@ lasting facts, never run history.
 - Set Status, Loop, Risk tier and Priority per issue; set Blocked by when Blocked. Use Planning
   while planning and Needs owner while awaiting plan approval.
 - PRs say "Refs #8", never "Fixes #8". A merge alone is not proof. If only post-merge observation
-  remains, move outstanding criteria, evidence, counts and blockers to a linked verification issue
-  before marking the implementation card Done.
-- Done is a board status. Close issues yourself. For alerts or failures, first confirm they are gone.
-  Close a Feature only when all required children and its overall criteria are satisfied.
+  remains, first move outstanding criteria, evidence, counts and blockers to a linked verification issue.
+- Board status Done closes the issue. Before closing it or marking it Done, verify its criteria are
+  met, any alert or failure is gone and, for a Feature, all required children are complete and its
+  overall criteria are met.
 
 ### The board is public
 
