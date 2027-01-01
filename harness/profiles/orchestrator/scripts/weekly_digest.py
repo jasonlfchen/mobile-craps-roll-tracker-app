@@ -21,10 +21,15 @@ REQUIRED_CHECKS = ("checks", "CodeQL")
 
 def pick_merged(item):
     pull = item.get("pull_request")
+    created = utc(item["created_at"]) if pull is not None else ""
+    merged = (optional(utc, pull["merged_at"]) if pull is not None else None) or ""
+    if number(item["number"]) < 1 or (merged and created > merged):
+        raise ValueError
     return {
-        "number": number(item["number"]),
+        "number": item["number"],
         "title": text(item["title"]),
-        "merged": (optional(moment, pull["merged_at"]) if pull is not None else None) or "",
+        "created": created,
+        "merged": merged,
     }
 
 
@@ -62,13 +67,18 @@ def pick_check(item):
     return text(item["name"]), text(item["conclusion"]) if done else "running"
 
 
+def just_before(start):
+    # GitHub's since filter is exclusive and timestamps have second precision.
+    return (datetime.strptime(start, TIME) - timedelta(seconds=1)).strftime(TIME)
+
+
 def merged_pulls(report):
     print("\nMerged in the last 7 days")
     # GitHub lists pull requests as issues too, and this list can start at a date.
     since = report.since(DAYS)
-    url = REPO + f"issues?state=closed&since={report.since(2 * DAYS)}&per_page=100"
+    url = REPO + f"issues?state=closed&since={just_before(report.since(2 * DAYS))}&per_page=100"
     issues, all_issues = report.read("merged pull requests", url, pick_merged)
-    merged = [issue for issue in issues if issue["merged"] >= since]
+    merged = [issue for issue in issues if since <= issue["merged"] < report.since(0)]
     for pull in merged:
         print(f"- #{pull['number']} {pull['title']}")
     if all_issues and not merged:
@@ -117,17 +127,19 @@ def comment(item):
     created, updated = utc(item["created_at"]), utc(item["updated_at"])
     if updated < created:
         raise ValueError
-    body = text(item["body"]) if text(item["user"]["login"]) in gh.TRUSTED else ""
+    body = text(item["body"])
+    if text(item["user"]["login"]) not in gh.TRUSTED:
+        body = ""
     return (created, ident), url, thread, body, created != updated
 
 
-def conversations(start):
+def comment_pages(start, budget, thread=None):
     # get() normalizes controls (including newlines) to spaces. Validate the original
     # body instead; only validated permalinks and fixed labels reach the terminal.
-    since = (datetime.strptime(start, TIME) - timedelta(seconds=1)).strftime(TIME)
-    base = REPO + f"issues/comments?since={since}&per_page=100"
-    seen = {}
-    for page in range(1, gh.PAGE_LIMIT + 1):
+    path = "issues" if thread is None else "issues/" + thread.rsplit("/", 1)[1]
+    base = REPO + f"{path}/comments?since={just_before(start)}&per_page=100"
+    seen = set()
+    for page, _ in enumerate(budget, 1):
         url = base + f"&page={page}"
         data, links = gh.fetch(url, lambda r: (json.loads(r.read()), ", ".join(r.headers.get_all("Link") or [])))
         if not isinstance(data, list) or len(data) > 100 or (page > 1 and not data):
@@ -135,18 +147,57 @@ def conversations(start):
         for item in data:
             row = comment(item)
             ident = row[0][1]
+            if thread is not None and row[2] != thread:
+                raise gh.Unreadable("unexpected comment thread")
             if ident in seen:
                 raise gh.Unreadable("repeated comment across pages")
-            seen[ident] = row
+            seen.add(ident)
+            yield row, (item["user"]["login"], item["updated_at"], item["body"])
         following = gh.next_page(url, links)
         if not following:
-            return sorted(seen.values())
+            return
         # GitHub may use /repositories/<numeric ID>/ in Link. Check the page
         # number, but construct the next request from our own fixed repo URL.
         if (not data or not following.startswith(gh.API)
                 or parse_qs(urlsplit(following).query).get("page") != [str(page + 1)]):
             raise gh.Unreadable("missing page")
     raise gh.Unreadable(f"more than {gh.PAGE_LIMIT} pages")
+
+
+def record_header(body):
+    return HEADER.fullmatch(re.sub(r"\r?\n\Z", "", body))
+
+
+def conversations(start, before, end, merged):
+    # Share one page allowance across the repository and all selected threads.
+    budget = iter(range(gh.PAGE_LIMIT))
+    lower = max(start, before)
+    copies, rows = {}, {}
+
+    def read(since, thread=None):
+        for row, metadata in comment_pages(since, budget, thread):
+            (created, ident), url = row[:2]
+            if copies.setdefault(ident, (row, metadata)) != (row, metadata):
+                raise gh.Unreadable("inconsistent copies of a comment")
+            # since applies to updates, not creation. Old edits aren't new events.
+            if since <= created < end:
+                rows[url] = row
+
+    read(lower)
+    if start < lower:
+        threads = {link for link, created in merged.items() if created < lower}
+        for _, _, thread, body, edited in rows.values():
+            header = record_header(body)
+            if edited or not header or header[1] != "amendment":
+                continue
+            change = re.fullmatch(PAYLOAD["amendment"], header[4])
+            # The target is only a lookup key. Request the posting thread from
+            # validated GitHub metadata, never an address from comment text.
+            if change and change[1].split("#")[0] == thread and change[1] not in rows:
+                threads.add(thread)
+        for thread in sorted(threads):
+            read(start, thread)
+    return sorted(rows.values())
 
 
 def records(rows, start, end, week, before, merged):
@@ -175,7 +226,7 @@ def records(rows, start, end, week, before, merged):
             else:
                 warnings.append(("Malformed approval:", url))
             continue
-        header = HEADER.fullmatch(re.sub(r"\r?\n\Z", "", body))
+        header = record_header(body)
         if not header or header[1] not in PAYLOAD:
             warnings.append(("Malformed record:", url))
             continue
@@ -283,6 +334,9 @@ def measures(events, start, before, middle, end):
 
 def trust(report, issues):
     print("\nTrust measures: changed / recorded decisions and first catches (UTC)")
+    if issues is None:
+        report.problem("trust measures: incomplete merged pull requests")
+        return
     url = REPO + "pulls?state=closed&base=main&head=jasonlfchen%3Aharness%2F44-trust-measures&per_page=100"
     pulls, complete = report.read("trust rollout", url, rollout)
     merged = [row for row in pulls if row[0]]
@@ -293,17 +347,17 @@ def trust(report, issues):
         report.problem("trust rollout: no unique verified merge")
         return
     start, number_merged = merged[0]
+    merged_links = {WEB + f"pull/{issue['number']}": issue["created"] for issue in issues
+                    if max(before, start) <= issue["merged"] < end and issue["number"] != number_merged}
     try:
-        rows = conversations(start)
+        rows = conversations(start, before, end, merged_links)
     except gh.Unreadable as error:
         report.problem(f"trust comments: {error}")
         return
     except (AttributeError, LookupError, TypeError, ValueError, OverflowError, RecursionError):
         report.problem("trust comments: unexpected reply")
         return
-    merged_links = [WEB + f"pull/{issue['number']}" for issue in issues or []
-                    if max(before, start) <= issue["merged"] < end and issue["number"] != number_merged]
-    events, approvals, disputed = records(rows, start, end, week, before, set(merged_links))
+    events, approvals, disputed = records(rows, start, end, week, before, merged_links)
     measures(events, start, before, week, end)
     for link, created in approvals.items():
         key = "decision", link, "plan"

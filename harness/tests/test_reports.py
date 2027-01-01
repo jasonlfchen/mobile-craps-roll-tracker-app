@@ -68,6 +68,7 @@ def issue(number=8, body=KEY + "\nOne work item.", **fields):
 
 def pull(number=50, body="Refs #8", merged=1, **fields):
     merged_at = None if merged is None else ago(merged)
+    fields.setdefault("created_at", ago(max(10, merged or 0)))
     return issue(number, body, state="closed", pull_request={"merged_at": merged_at}, **fields)
 
 
@@ -166,6 +167,8 @@ class ReportTest(unittest.TestCase):
             path = "rollout"
         if path == "issues/comments" and "&page=2" in request.full_url:
             path = "second page"
+        elif path.endswith("/comments") and "&page=2" in request.full_url:
+            path += " page 2"
         reply = self.replies[path]
         if isinstance(reply, Exception):
             raise reply
@@ -465,7 +468,7 @@ class WeeklyDigestTest(ReportTest):
 
     def test_odd_fields(self):
         for place, key, item, paths, source in (
-            ("issues", None, pull(), "number title pull_request.merged_at", "merged pull requests"),
+            ("issues", None, pull(), "number title created_at pull_request.merged_at", "merged pull requests"),
             ("dependabot/alerts", None, alert(), "created_at fixed_at dismissed_at state", "Dependabot alerts"),
             (
                 "actions/runs",
@@ -611,7 +614,9 @@ class TrustTest(ReportTest):
         old = event(1, days=18)
         original = event(2, days=2)
         bad = same_id(correction(3, original), 1)
-        output = self.digest([old, original, bad])
+        earlier = event(4, days=19)
+        self.replies["issues/44/comments"] = [old, earlier]
+        output = self.digest([original, bad, correction(5, earlier)])
         self.assertIn("Conflicting ID: " + old["html_url"] + " " + bad["html_url"], output)
         self.assertIn("Unresolved amendment: " + bad["html_url"], output)
         self.assertIn("overall: 1/1", output)
@@ -642,10 +647,11 @@ class TrustTest(ReportTest):
                 self.assertNotIn("Duplicate or conflicting records:", output)
 
     def test_conflicting_review_ids_are_not_missing(self):
-        self.replies["issues"] = [pull(10), pull(11)]
+        self.replies["issues"] = [pull(10, created_at=ago(25)), pull(11)]
         first = event(1, "result=cleared", "review", thread="pull/10", days=20)
         last = same_id(event(2, "result=not-cleared", "review", thread="pull/10", days=18), 1)
-        output = self.digest([first, last])
+        self.replies["issues/10/comments"] = [first, last]
+        output = self.digest([])
         self.assertIn("Conflicting ID: " + first["html_url"] + " " + last["html_url"], output)
         self.assertNotIn("Review not recorded: " + WEB + "pull/10", output)
         self.assertIn("Review not recorded: " + WEB + "pull/11", output)
@@ -658,7 +664,8 @@ class TrustTest(ReportTest):
         old = dict(event(7, days=20), updated_at=ago(2))
         recent = correction(8, old)
         previous = conversation(9, "[harness] [harness-log bad", days=14)
-        output = self.digest([*stale, old, recent, previous])
+        self.replies["issues/44/comments"] = [*stale, old, recent, previous]
+        output = self.digest([stale[1], old, recent, previous])
         for row in stale:
             self.assertNotIn(row["html_url"], output)
         self.assertIn("Malformed record: " + previous["html_url"], output)
@@ -683,7 +690,8 @@ class TrustTest(ReportTest):
         latest = change(10, old, "replace about=level result=agreed")
         changes = [latest, change(9, old, "void"), change(11, voided, "void"), change(12, ancient, "void"),
                    change(13, event(5), "void"), change(14, old, "replace result=cleared")]
-        output = self.digest([old, voided, ancient, *changes])
+        self.replies["issues/44/comments"] = [ancient, old, voided, *changes]
+        output = self.digest([old, voided, *changes])
         self.assertIn("level: no recorded decisions vs 0/1 (0.0%); change unavailable " + old["html_url"] +
                       " " + latest["html_url"], output)
         self.assertIn("plan: no recorded decisions vs no recorded decisions", output)
@@ -711,6 +719,101 @@ class TrustTest(ReportTest):
         self.assertIn("(partial)", output)
         self.assertIn("overall: 1/1 (100.0%) vs unavailable; change unavailable", output)
         self.assertNotIn("Review not recorded", output)
+        self.assertEqual(self.comment_reads(), [f"issues/comments?since={ago(3 + 1/86400)}&per_page=100&page=1"])
+
+    def comment_reads(self):
+        return [r.full_url.removeprefix(github_read.REPO) for r in self.requests if "/comments?" in r.full_url]
+
+    def test_lower_bound_inclusive_and_unrelated_history_excluded(self):
+        self.replies["issues"] = [pull(10, merged=14, created_at=ago(14)), pull(11, merged=15, created_at=ago(20)),
+                                  pull(12, merged=0, created_at=ago(20)), pull(13, merged=7)]
+        old = dict(event(1, days=20), updated_at=ago(2))
+        late = correction(5, old, days=0)
+        edited = dict(correction(6, event(50), days=16), updated_at=ago(1))
+        output = self.digest([old, same_id(event(2, days=14), 1), event(3, days=0), late, edited])
+        since = ago(14 + 1/86400)
+        self.assertIn(f"issues?state=closed&since={since}&per_page=100", self.requests[0].full_url)
+        self.assertEqual(self.comment_reads(), [f"issues/comments?since={since}&per_page=100&page=1"])
+        self.assertIn("overall: no recorded decisions vs 1/1", output)
+        self.assertNotIn("Edited, ignored:", output)
+        self.assertIn("Merged in the last 7 days\n- #13 An issue\n\n", output)
+        self.assertIn("Review not recorded: " + WEB + "pull/10", output)
+        self.assertEqual(output.count("Review not recorded:"), 2)
+
+    def test_old_review_and_late_corrections_share_one_paginated_thread(self):
+        self.replies["issues"] = [pull(10, created_at=ago(40))]
+        receipt = event(1, "result=not-cleared", "review", days=30, thread="pull/10")
+        former = correction(2, receipt, days=20)
+        later = correction(3, receipt, "replace result=cleared")
+        decision = event(4, days=25, thread="pull/10")
+        recent = correction(5, decision, "replace about=plan result=agreed", days=8)
+        self.replies["issues/10/comments"] = Reply([receipt, former], f'<{github_read.REPO}issues/10/comments?page=2>; rel=next')
+        self.replies["issues/10/comments page 2"] = [decision, later, recent]
+        output = self.digest([later, recent])
+        self.assertEqual(self.comment_reads()[1:], [f"issues/10/comments?since={ago(30 + 1/86400)}&per_page=100&page={n}"
+                                                    for n in (1, 2)])
+        self.assertIn("Review recorded: cleared " + receipt["html_url"] + " " + later["html_url"], output)
+        self.assertIn("overall: no recorded decisions vs no recorded decisions", output)
+        self.assertNotIn("Unresolved amendment:", output)
+        self.assertNotIn("Conflicting ID:", output)
+
+    def test_old_void_still_applies_when_later_replacement_is_invalid(self):
+        self.replies["issues"] = [pull(10, created_at=ago(32))]
+        first = event(1, "result=cleared", "review", days=29, thread="pull/10")
+        last = event(2, "result=not-cleared", "review", days=25, thread="pull/10")
+        self.replies["issues/10/comments"] = [first, last, correction(3, last, days=17)]
+        output = self.digest([correction(4, last, "replace about=tier result=changed")])
+        self.assertIn("Invalid replacement:", output)
+        self.assertIn("Review recorded: cleared " + first["html_url"], output)
+
+    def test_only_missing_same_thread_target_needs_an_older_read(self):
+        old = event(1, days=25)
+        recent = event(2, days=3, thread="issues/45")
+        absent = correction(3, event(99))
+        self.replies["issues/44/comments"] = [old]
+        output = self.digest([recent, correction(4, recent), correction(5, old), absent,
+                              correction(6, old, thread="issues/46"), correction(7, old, author="stranger")])
+        self.assertEqual(len(self.comment_reads()), 2)
+        self.assertTrue(self.comment_reads()[1].startswith("issues/44/comments?"))
+        self.assertIn("Unresolved amendment: " + absent["html_url"], output)
+        self.assertNotIn("Unresolved amendment: " + correction(5, old)["html_url"], output)
+        self.assertTrue(all(r.get_method() == "GET" and r.full_url.startswith(github_read.REPO) for r in self.requests))
+
+    def assert_trust_unread(self):
+        output, ok = self.run_report(weekly_digest)
+        self.assertFalse(ok)
+        self.assertIn("NOT READ:", output)
+        for label in ("overall:", "percentage points", "Review not recorded:", "Plan decision not recorded:"):
+            self.assertNotIn(label, output)
+        return output
+
+    def test_incomplete_supplement_or_inconsistent_overlap_withholds_all_measures(self):
+        self.replies["issues"] = [pull(10, created_at=ago(35))]
+        row = event(1, thread="pull/10")
+        self.replies["issues/comments"] = [row, conversation(2, "[harness] Plan approved: " + row["html_url"])]
+        next_link = f'<{github_read.REPO}issues/10/comments?page=2>; rel=next'
+        for reply, second in [(http_error(403), None), ({}, None), ([{}], None), ([event(3)], None),
+                              ([dict(row, body="different")], None), ([dict(row, user={"login": "jasonlfchen"})], None),
+                              (Reply([row], next_link), []), (Reply([row], next_link), [row]),
+                              (Reply([row], next_link), http_error(404)), (Reply([row], next_link.replace("=2", "=3")), None)]:
+            with self.subTest(reply=reply, second=second):
+                self.replies["issues/10/comments"] = reply
+                self.replies["issues/10/comments page 2"] = second
+                self.assertIn("NOT READ: trust comments", self.assert_trust_unread())
+
+    def test_shared_budget_stops_before_another_thread(self):
+        self.replies["issues"] = [pull(n, created_at=ago(20)) for n in (10, 11)]
+        self.replies["issues/10/comments"] = []
+        self.replies["issues/11/comments"] = []
+        with mock.patch.object(github_read, "PAGE_LIMIT", 2):
+            self.assertIn("more than 2 pages", self.assert_trust_unread())
+        self.assertEqual(len(self.comment_reads()), 2)
+
+    def test_incomplete_merge_metadata_cannot_establish_which_threads_to_read(self):
+        for bad in (http_error(403), [pull(created_at="bad")], [pull(0)], [pull(created_at=ago(0))]):
+            with self.subTest(bad=bad):
+                self.replies["issues"] = bad
+                self.assertIn("NOT READ: merged pull requests", self.assert_trust_unread())
 
     def test_incomplete_history_never_reports_totals_or_gaps(self):
         self.replies["issues"] = [pull()]

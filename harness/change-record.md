@@ -47,7 +47,8 @@ These records are separate from the table and never grant approval. Start at Git
 Verify the merge first. Don't backfill, including the rollout's own review.
 
 Only the orchestrator records events, during authorized interactive work, never the scheduled
-digest. Check IDs and evidence across related threads. Record once where the event originated;
+digest. Check IDs and evidence across related threads. Automatic duplicate checks cover only
+the two reporting weeks and selected older threads, not all history. Record once at the origin;
 link later observations to it. For an unfixed app weakness use the private advisory instead:
 no public record or hint of a gap. Never include secrets, personal paths or raw logs.
 
