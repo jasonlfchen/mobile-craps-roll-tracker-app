@@ -56,11 +56,16 @@ lasting facts, never run history.
 - **One issue per package and manifest.** Its body starts with a hidden key, such as
   `<!-- harness-key: npm:domutils:test/wdio/package-lock.json -->`. Search open and closed issues for
   the key before creating one.
-- **The body** holds the triage, what blocks it and when it is done.
-- **Set every field:** Status, Loop, Risk tier, Priority, and Blocked by when Status is Blocked. Status
-  is Planning while planning, and Needs owner while a plan waits for approval.
-- **Pull requests say "Refs #8", never "Fixes #8".** Closing words close the issue on merge. Close it
-  yourself, once the alert or failure is confirmed gone.
+- For a goal with independently deliverable parts, use a GitHub Feature parent and one Task
+  sub-issue per deliverable. Otherwise use one issue.
+- Each issue (Tasks too) has its own triage, blockers and acceptance criteria in the body.
+- Set Status, Loop, Risk tier and Priority per issue; set Blocked by when Blocked. Use Planning
+  while planning and Needs owner while awaiting plan approval.
+- PRs say "Refs #8", never "Fixes #8". A merge alone is not proof. If only post-merge observation
+  remains, move outstanding criteria, evidence, counts and blockers to a linked verification issue
+  before marking the implementation card Done.
+- Done is a board status. Close issues yourself. For alerts or failures, first confirm they are gone.
+  Close a Feature only when all required children and its overall criteria are satisfied.
 
 ### The board is public
 
