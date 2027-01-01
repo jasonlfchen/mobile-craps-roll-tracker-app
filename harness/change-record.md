@@ -75,10 +75,17 @@ Use a public-safe summary comment to link other evidence when needed.
   for uncertain order. Exclude suggestions, false positives and unrelated pre-existing flakes.
   Never rank checks or infer redundancy from low counts.
 - `review`: `result=cleared|not-cleared`. Record the final verdict on the pull request even
-  without findings. This checks coverage only.
+  without findings. Use a new ID for a later verdict. The latest valid receipt by original
+  creation time then numeric comment ID wins. Either verdict establishes coverage only.
+  Correcting a receipt doesn't reorder it; voiding the latest reveals the preceding valid one.
 - `amendment`: `target=ORIGINAL requested-by=owner reason=classification|attribution|duplicate|invalid`
   then `action=replace|void`. Only on owner request: evidence links the request or its public-safe
-  session record. Target the original comment permalink, never another amendment. For replacement
+  session record. Post later on the same thread with a fresh ID. Target the original comment
+  permalink, never another amendment. For replacement
   append all the original type's fields after the common fields (for example, both `about` and
   `result` for a decision); for void append nothing. Never edit or delete. The latest valid
-  amendment wins by creation time then numeric comment ID. Keep the original event's week.
+  amendment wins by creation time then numeric comment ID. Keep the original ID, evidence and week.
+
+The digest applies corrections before checking surviving IDs and events. To repair a duplicate,
+void each unwanted copy by its exact permalink. Unresolved collisions are excluded: a shared
+thread ID, the same decision subject and evidence, or the same finding ID and evidence.

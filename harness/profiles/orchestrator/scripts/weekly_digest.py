@@ -149,77 +149,99 @@ def conversations(start):
     raise gh.Unreadable(f"more than {gh.PAGE_LIMIT} pages")
 
 
-def records(rows, start, end, week):
-    originals, approvals, ids, conflicts, amendments = {}, {}, {}, set(), []
+def records(rows, start, end, week, before, merged):
+    originals, approvals, ids, amendments = {}, {}, {}, []
+    relevant, warnings = set(), []
     for order, url, thread, body, edited in rows:
         created = order[0]
         if not start <= created < end or not body.startswith((PREFIX, MARKER)):
             continue
+        if created >= before or (thread in merged and body.startswith(PREFIX + " v1] type=review ")):
+            relevant.add(url)
+        # List even unusable corrections, but never echo an unvalidated target.
+        if created >= before and body.startswith(PREFIX + " v1] type=amendment "):
+            target = re.search(rf" target=({COMMENT})(?= |$)", body)
+            if target:
+                relevant.add(target[1])
+            if created >= week:
+                links = ("original:", target[1]) if target else ()
+                print("Amendment:", url, *links)
         if edited:
-            print("Edited, ignored:", url)
+            warnings.append(("Edited, ignored:", url))
             continue
         if body.startswith(MARKER):
             if re.match(re.escape(MARKER) + rf" {LINK}(?=\s|$|\.(?:\s|$))", body):
                 approvals[url] = created
             else:
-                print("Malformed approval:", url)
+                warnings.append(("Malformed approval:", url))
             continue
         header = HEADER.fullmatch(re.sub(r"\r?\n\Z", "", body))
         if not header or header[1] not in PAYLOAD:
-            print("Malformed record:", url)
+            warnings.append(("Malformed record:", url))
             continue
         kind, key, evidence, payload = header.groups()
         match = re.fullmatch(PAYLOAD[kind], payload)
         if not match or (kind == "review" and not thread.startswith(WEB + "pull/")):
-            print("Malformed record:", url)
+            warnings.append(("Malformed record:", url))
             continue
-        previous = ids.setdefault((thread, key), url)
-        if previous != url:
-            print("Conflicting ID:", previous, url)
-            conflicts.update((previous, url))
+        ids.setdefault((thread, key), []).append(url)
         if kind == "amendment":
             target, replacement = match.groups()
-            amendments.append((order, url, target, replacement))
+            amendments.append((order, url, thread, key, target, replacement))
         else:
             originals[url] = (order, kind, evidence, match.groups(), thread, key)
 
-    # Sorted by creation time then numeric comment ID. Always target the original,
-    # including when a later replacement reverses an earlier void.
-    changes = {}
-    for order, url, target, replacement in amendments:
-        if order[0] >= week:
-            print("Amendment:", url, "original:", target)
+    # Only the correction's own ID must be unique here. The permalink identifies
+    # its target even when several originals share an ID. Rows are in creation
+    # order, with numeric comment ID breaking ties, so the last valid change wins.
+    changes, ambiguous = {}, set()
+    for order, url, thread, key, target, replacement in amendments:
         original = originals.get(target)
-        if url in conflicts or target in conflicts or not original or original[0] >= order:
-            print("Unresolved amendment:", url, target)
+        if len(ids[thread, key]) > 1 and (thread, key) not in ambiguous:
+            warnings.append(("Conflicting ID:", *ids[thread, key]))
+            ambiguous.add((thread, key))
+        if len(ids[thread, key]) != 1 or not original or original[4] != thread or original[0] >= order:
+            warnings.append(("Unresolved amendment:", url, target))
             continue
         match = re.fullmatch(PAYLOAD[original[1]], replacement) if replacement else None
         if replacement and not match:
-            print("Invalid replacement:", url, target)
+            warnings.append(("Invalid replacement:", url, target))
             continue
         changes[target] = (match.groups() if match else None, url)
 
-    events, duplicates = {}, set()
+    survivors, by_id, by_event = {}, {}, {}
     for url, (order, kind, evidence, values, thread, ident) in originals.items():
         values, correction = changes.get(url, (values, ""))
-        if url in conflicts or values is None:
+        if values is None:
             continue
-        links = (url + " " + correction).strip()
+        by_id.setdefault((thread, ident), []).append(url)
         if kind == "review":
             key = kind, thread
-        elif kind == "decision":
-            key = kind, evidence, values[0]
         else:
             # One piece of evidence can establish several distinct problems.
-            key = kind, evidence, ident
-        if key in events:
-            print("Duplicate or conflicting records:", events[key][2], links)
-            duplicates.add(key)
-        else:
-            events[key] = (order[0], values, links)
-    for key in duplicates:
-        del events[key]
-    return events, approvals
+            key = kind, evidence, values[0] if kind == "decision" else ident
+            by_event.setdefault(key, []).append(url)
+        survivors[url] = (key, order[0], values, (url + " " + correction).strip())
+
+    conflicts = set()
+    for label, groups in (("Conflicting ID:", by_id), ("Duplicate or conflicting records:", by_event)):
+        for urls in groups.values():
+            if len(urls) > 1:
+                conflicts.update(urls)
+                if relevant.intersection(urls):
+                    print(label, *(survivors[url][3] for url in urls))
+    for label, *links in warnings:
+        if relevant.intersection(links):
+            print(label, *links)
+
+    events, disputed = {}, set()
+    for url, (key, created, values, links) in survivors.items():
+        if url in conflicts:
+            disputed.add(key)
+            continue
+        # The latest surviving review wins in original order, not correction order.
+        events[key] = (created, values, links)
+    return events, approvals, disputed
 
 
 def measures(events, start, before, middle, end):
@@ -279,17 +301,21 @@ def trust(report, issues):
     except (AttributeError, LookupError, TypeError, ValueError, OverflowError, RecursionError):
         report.problem("trust comments: unexpected reply")
         return
-    events, approvals = records(rows, start, end, week)
+    merged_links = [WEB + f"pull/{issue['number']}" for issue in issues or []
+                    if max(before, start) <= issue["merged"] < end and issue["number"] != number_merged]
+    events, approvals, disputed = records(rows, start, end, week, before, set(merged_links))
     measures(events, start, before, week, end)
     for link, created in approvals.items():
-        if created >= before and ("decision", link, "plan") not in events:
+        key = "decision", link, "plan"
+        if created >= before and key not in events and key not in disputed:
             print("Plan decision not recorded:", link)
-    if issues is not None:
-        for issue in issues:
-            link = WEB + f"pull/{issue['number']}"
-            if (max(before, start) <= issue["merged"] < end and issue["number"] != number_merged
-                    and ("review", link) not in events):
-                print("Review not recorded:", link)
+    for link in merged_links:
+        key = "review", link
+        if key in events:
+            _, (verdict,), sources = events[key]
+            print("Review recorded:", verdict, sources)
+        elif key not in disputed:
+            print("Review not recorded:", link)
 
 
 def alerts(report):

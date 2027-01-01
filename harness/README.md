@@ -193,9 +193,13 @@ respectively (UTC, start inclusive, end exclusive). Changed / (changed + agreed)
 overall and by subject, with changes in percentage points. No decisions means no rate.
 First catches are counts, not a ranking. Links identify original records and corrections;
 corrections don't move events between weeks. Check partial weeks before comparing them.
+The digest lists this week's amendments even if unresolved. It flags problems from either
+week and older evidence relevant to those results, not unrelated historical warnings.
 
 “Not recorded” means a merged pull request lacks a final review receipt or a marked approval
-lacks its plan decision. It doesn't say the review or decision didn't happen. Session-only
+lacks its plan decision. It doesn't say the review or decision didn't happen. Conflicts are
+listed separately with links. The latest valid review receipt in original creation order
+counts for coverage, whether cleared or not. Session-only
 answers and corrections leave no trace. Keep gaps private. Check flagged records against
 their sources. If GitHub can't supply a complete read, including within the page limit,
 the report marks the source NOT READ and omits affected comparisons rather than guessing.

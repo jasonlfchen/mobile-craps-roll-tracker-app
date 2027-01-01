@@ -507,6 +507,16 @@ def event(n, payload="about=plan result=changed", kind="decision", evidence=None
     return conversation(n, f"[harness] [harness-log v1] type={kind} id=a{n} evidence={link} {payload}", **kwargs)
 
 
+def correction(n, original, action="void", **kwargs):
+    kwargs.setdefault("thread", original["html_url"].removeprefix(WEB).split("#")[0])
+    return event(n, f"target={original['html_url']} requested-by=owner reason=duplicate action={action}",
+                 "amendment", **kwargs)
+
+
+def same_id(row, ident):
+    return dict(row, body=row["body"].replace(f" id=a{row['id']} ", f" id=a{ident} "))
+
+
 class TrustTest(ReportTest):
     def digest(self, rows):
         self.replies["issues/comments"] = rows
@@ -558,6 +568,102 @@ class TrustTest(ReportTest):
         self.assertIn("Conflicting ID:", output)
         self.assertIn("Duplicate or conflicting records:", output)
         self.assertIn("overall: no recorded decisions", output)
+
+    def test_exact_void_repairs_only_one_duplicate_at_a_time(self):
+        first = event(1, days=8)
+        second, third = same_id(event(2), 1), same_id(event(3), 1)
+        repair = correction(4, second)
+        for rows in ([first, second, repair], [first, second, third, repair, correction(5, third)]):
+            output = self.digest(rows)
+            self.assertNotIn("Conflicting ID:", output)
+            self.assertIn("overall: no recorded decisions vs 1/1 (100.0%); change unavailable " + first["html_url"], output)
+        output = self.digest([first, second, third, repair])
+        self.assertIn("Conflicting ID: " + first["html_url"] + " " + third["html_url"], output)
+        self.assertIn("overall: no recorded decisions vs no recorded decisions", output)
+
+    def test_replacement_resolves_event_identity_without_changing_id_evidence_or_week(self):
+        first = event(1, days=8)
+        other = event(2, evidence=WEB + "issues/44#issuecomment-1001")
+        change = correction(3, first, "replace about=tier result=agreed")
+        output = self.digest([first, other, change])
+        self.assertIn("tier: no recorded decisions vs 0/1 (0.0%)", output)
+        self.assertIn("plan: 1/1 (100.0%)", output)
+        collision = event(4, "about=tier result=changed", evidence=WEB + "issues/44#issuecomment-1001")
+        self.assertIn("Duplicate or conflicting records:", self.digest([first, change, collision]))
+        self.assertIn("Conflicting ID:", self.digest([first, change, same_id(other, 1)]))
+
+    def test_invalid_repairs_cannot_restore_a_duplicate(self):
+        first, copy = event(1), same_id(event(2), 1)
+        void = correction(3, copy)
+        for bad in ([correction(3, copy, thread="issues/45")], [correction(3, copy, days=2)],
+                    [correction(3, copy, author="stranger")], [dict(void, updated_at=ago(0))],
+                    [same_id(void, 1)], [void, same_id(correction(4, first), 3)],
+                    [correction(3, copy, "replace about=plan")],
+                    [dict(void, body=void["body"].replace("requested-by=owner", "requested-by=other"))]):
+            with self.subTest(rows=bad):
+                output = self.digest([first, copy, *bad])
+                self.assertIn("Conflicting ID:", output)
+                self.assertIn("overall: no recorded decisions vs no recorded decisions", output)
+                if bad[0]["user"]["login"] != "stranger":
+                    self.assertIn("Amendment: " + bad[0]["html_url"] + " original: " + copy["html_url"], output)
+
+    def test_ambiguous_correction_links_the_older_id_collision(self):
+        old = event(1, days=18)
+        original = event(2, days=2)
+        bad = same_id(correction(3, original), 1)
+        output = self.digest([old, original, bad])
+        self.assertIn("Conflicting ID: " + old["html_url"] + " " + bad["html_url"], output)
+        self.assertIn("Unresolved amendment: " + bad["html_url"], output)
+        self.assertIn("overall: 1/1", output)
+
+    def test_cross_thread_void_and_unsafe_target_are_unresolved(self):
+        original = event(1)
+        cross = correction(2, original, thread="issues/45")
+        unsafe = correction(3, original)
+        unsafe["body"] = unsafe["body"].replace(original["html_url"], "https://example.org/SECRET")
+        output = self.digest([original, cross, unsafe])
+        self.assertIn("Unresolved amendment: " + cross["html_url"] + " " + original["html_url"], output)
+        self.assertIn("Amendment: " + unsafe["html_url"] + "\n", output)
+        self.assertNotIn("SECRET", output)
+        self.assertIn("overall: 1/1", output)
+
+    def test_latest_distinct_review_uses_original_order_even_after_correction(self):
+        self.replies["issues"] = [pull(10)]
+        for earlier, later in (("cleared", "not-cleared"), ("not-cleared", "cleared")):
+            first = event(9, "result=" + earlier, "review", thread="pull/10", days=3)
+            last = event(10, "result=" + later, "review", thread="pull/10", days=3)
+            edit = correction(11, first, "replace result=" + later)
+            for changes, verdict, source in [([], later, last), ([edit], later, last),
+                    ([correction(12, last, "replace result=" + earlier)], earlier, last),
+                    ([correction(12, last)], earlier, first)]:
+                output = self.digest([last, first, *changes])
+                self.assertIn(f"Review recorded: {verdict} " + source["html_url"], output)
+                self.assertNotIn("Review not recorded:", output)
+                self.assertNotIn("Duplicate or conflicting records:", output)
+
+    def test_conflicting_review_ids_are_not_missing(self):
+        self.replies["issues"] = [pull(10), pull(11)]
+        first = event(1, "result=cleared", "review", thread="pull/10", days=20)
+        last = same_id(event(2, "result=not-cleared", "review", thread="pull/10", days=18), 1)
+        output = self.digest([first, last])
+        self.assertIn("Conflicting ID: " + first["html_url"] + " " + last["html_url"], output)
+        self.assertNotIn("Review not recorded: " + WEB + "pull/10", output)
+        self.assertIn("Review not recorded: " + WEB + "pull/11", output)
+
+    def test_warnings_only_for_reporting_weeks_or_relevant_older_evidence(self):
+        stale = [conversation(1, "[harness] [harness-log bad", days=15),
+                 dict(event(2, days=20), updated_at=ago(1)), event(3, days=21),
+                 same_id(event(4, days=19), 3), correction(5, event(99), days=16),
+                 conversation(6, "[harness] Plan approved: bad", days=20)]
+        old = dict(event(7, days=20), updated_at=ago(2))
+        recent = correction(8, old)
+        previous = conversation(9, "[harness] [harness-log bad", days=14)
+        output = self.digest([*stale, old, recent, previous])
+        for row in stale:
+            self.assertNotIn(row["html_url"], output)
+        self.assertIn("Malformed record: " + previous["html_url"], output)
+        self.assertIn("Edited, ignored: " + old["html_url"], output)
+        self.assertIn("Unresolved amendment: " + recent["html_url"] + " " + old["html_url"], output)
 
     def test_findings_across_pages(self):
         categories = "tests break-code reviewer ci local-ios orchestrator owner none unknown".split()
