@@ -71,6 +71,18 @@ describe('configurable payouts change the edge', () => {
     expect(edge).toBeCloseTo(0, 12);
   });
 
+  test('Boxcars at 25:1 has a higher edge than Aces at 30:1', () => {
+    const payouts = { ...DEFAULT_PAYOUTS, boxcars: 25, aces: 30 };
+    expect(houseEdge('boxcars', payouts)).toBe(10 / 36);
+    expect(houseEdge('aces', payouts)).toBe(5 / 36);
+  });
+
+  test('Ace-Deuce at 14:1 leaves the Hard Four edge unchanged', () => {
+    const payouts = { ...DEFAULT_PAYOUTS, aceDeuce: 14 };
+    expect(houseEdge('aceDeuce', payouts)).toBeCloseTo(1 / 6, 12);
+    expect(houseEdge('hardFour', payouts)).toBeCloseTo(1 / 9, 12);
+  });
+
   test('Aces at 31:1 is 11.11%', () => {
     const edge = houseEdge('aces', { ...DEFAULT_PAYOUTS, aces: 31 });
     expect(Math.abs(edge - 0.1111)).toBeLessThanOrEqual(ROUNDING);

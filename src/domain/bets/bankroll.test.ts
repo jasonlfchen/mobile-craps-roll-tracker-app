@@ -91,6 +91,11 @@ describe('runBankroll', () => {
     expect(runBankroll(field(15), [7], { bankroll: 500, tableMinimum: 15 }).warning).toBeNull();
   });
 
+  test('a $15 table minimum gives no warning at $15 but warns at $14', () => {
+    expect(runBankroll(field(15), [7], { bankroll: 15, tableMinimum: 15 }).warning).toBeNull();
+    expect(runBankroll(field(15), [7], { bankroll: 14, tableMinimum: 15 }).warning).toMatch(/\$15 table minimum/);
+  });
+
   test('tracks the lowest point and the largest drawdown', () => {
     // $500, then down $15 to $485, down $15 to $470, up $30 to $500.
     const run = runBankroll(field(15), [5, 5, 2], { bankroll: 500, tableMinimum: 15 });
