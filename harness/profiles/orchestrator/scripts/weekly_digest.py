@@ -209,16 +209,20 @@ def records(rows, start, end, week, before, merged):
             continue
         if created >= before or (thread in merged and body.startswith(PREFIX + " v1] type=review ")):
             relevant.add(url)
-        # List even unusable corrections, but never echo an unvalidated target.
-        if created >= before and body.startswith(PREFIX + " v1] type=amendment "):
+        # An ignored older correction can still target a relevant receipt. Keep
+        # its validated target for warning selection without reviving stale records.
+        warning_links = (url,)
+        if body.startswith(PREFIX + " v1] type=amendment "):
             target = re.search(rf" target=({COMMENT})(?= |$)", body)
             if target:
-                relevant.add(target[1])
+                warning_links = (url, target[1])
+                if created >= before:
+                    relevant.add(target[1])
             if created >= week:
                 links = ("original:", target[1]) if target else ()
                 print("Amendment:", url, *links)
         if edited:
-            warnings.append(("Edited, ignored:", url))
+            warnings.append(("Edited, ignored:", *warning_links))
             continue
         if body.startswith(MARKER):
             if re.match(re.escape(MARKER) + rf" {LINK}(?=\s|$|\.(?:\s|$))", body):
@@ -228,12 +232,12 @@ def records(rows, start, end, week, before, merged):
             continue
         header = record_header(body)
         if not header or header[1] not in PAYLOAD:
-            warnings.append(("Malformed record:", url))
+            warnings.append(("Malformed record:", *warning_links))
             continue
         kind, key, evidence, payload = header.groups()
         match = re.fullmatch(PAYLOAD[kind], payload)
         if not match or (kind == "review" and not thread.startswith(WEB + "pull/")):
-            warnings.append(("Malformed record:", url))
+            warnings.append(("Malformed record:", *warning_links))
             continue
         ids.setdefault((thread, key), []).append(url)
         if kind == "amendment":

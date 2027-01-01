@@ -656,6 +656,43 @@ class TrustTest(ReportTest):
         self.assertNotIn("Review not recorded: " + WEB + "pull/10", output)
         self.assertIn("Review not recorded: " + WEB + "pull/11", output)
 
+    def test_ignored_old_corrections_warn_only_for_relevant_targets(self):
+        self.replies["issues"] = [pull(10, created_at=ago(28))]
+        receipt = event(1, "result=cleared", "review", days=25, thread="pull/10")
+        unrelated = event(2, days=25, thread="pull/10")
+        stale = dict(correction(3, unrelated, days=20), updated_at=ago(1))
+        void = correction(4, receipt, days=20)
+        for label, ignored in (("Edited, ignored:", dict(void, updated_at=ago(1))),
+                               ("Malformed record:", dict(void, body=void["body"] + " ")),
+                               ("Malformed record:", dict(void, body=void["body"].replace("id=a4", "id=")))):
+            with self.subTest(ignored=ignored):
+                self.replies["issues/10/comments"] = [receipt, unrelated, stale, ignored]
+                output = self.digest([stale, ignored] if label == "Edited, ignored:" else [stale])
+                self.assertIn(label + " " + ignored["html_url"] + " " + receipt["html_url"], output)
+                self.assertIn("Review recorded: cleared " + receipt["html_url"], output)
+                self.assertNotIn(stale["html_url"], output)
+                self.assertNotIn("Amendment:", output)
+
+    def test_conflicting_plan_decisions_are_not_missing(self):
+        marker = "[harness] Plan approved: " + WEB + "issues/44#issuecomment-100"
+        approval = conversation(1, marker, days=3)
+        first = event(2, evidence=approval["html_url"])
+        second = event(3, "about=plan result=agreed", evidence=approval["html_url"])
+        output = self.digest([approval, first, second])
+        self.assertIn("Duplicate or conflicting records: " + first["html_url"] + " " + second["html_url"], output)
+        self.assertNotIn("Plan decision not recorded:", output)
+        self.assertIn("overall: no recorded decisions", output)
+
+    def test_only_current_week_amendments_are_listed(self):
+        decision = event(1, days=10)
+        previous = correction(2, decision, "replace about=plan result=agreed", days=8)
+        current = correction(3, event(4, days=9), days=7)
+        output = self.digest([decision, previous, event(4, days=9), current])
+        self.assertIn("Amendment: " + current["html_url"], output)
+        self.assertNotIn("Amendment: " + previous["html_url"], output)
+        self.assertIn("plan: no recorded decisions vs 0/1 (0.0%); change unavailable " + decision["html_url"] +
+                      " " + previous["html_url"], output)
+
     def test_warnings_only_for_reporting_weeks_or_relevant_older_evidence(self):
         stale = [conversation(1, "[harness] [harness-log bad", days=15),
                  dict(event(2, days=20), updated_at=ago(1)), event(3, days=21),
