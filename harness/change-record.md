@@ -39,3 +39,45 @@ Only the orchestrator edits the table. The builder never does.
   nothing public about it: even "bad" would point to it. Put the outcome in the draft
   security advisory and tell the owner. It counts as bad at once, but change the row only
   when the fix is released.
+
+## Trust measures
+
+These records are separate from the table and never grant approval. Start at GitHub's UTC
+`merged_at` for the pull request from this repo's `harness/44-trust-measures` into `main`.
+Verify the merge first. Don't backfill, including the rollout's own review.
+
+Only the orchestrator records events, during authorized interactive work, never the scheduled
+digest. Check IDs and evidence across related threads. Record once where the event originated;
+link later observations to it. For an unfixed app weakness use the private advisory instead:
+no public record or hint of a gap. Never include secrets, personal paths or raw logs.
+
+Use one ordinary issue or pull request conversation comment per event. Start with
+`[harness] [harness-log v1] type=TYPE id=ID evidence=LINK`, then the fields below in order.
+One line, single spaces, no other text. Use a stable ID unique in that thread (1–32 ASCII
+letters, digits, hyphens or underscores). Links are full GitHub permalinks in this repo:
+`https://github.com/jasonlfchen/mobile-craps-roll-tracker-app/` followed by
+`issues/N#issuecomment-C`, `pull/N#issuecomment-C` or `commit/` and the full lowercase SHA.
+Use a public-safe summary comment to link other evidence when needed.
+
+- `decision`: `about=plan|priority|tier|level result=agreed|changed`. Only the owner decides.
+  Count one explicit answer per recommendation subject and occasion, not per message, revision
+  or pull request. Acceptance unchanged is agreed; rejection or material change by the owner
+  is changed. Exclude harness revisions before the answer, equal choices, silence, pending
+  requests and routine merges. Link the recommendation and answer in the summary. For a plan
+  approval start the normal summary with `[harness] Plan approved:` then a space and the
+  recommendation permalink. Use that summary's permalink as the plan decision's evidence.
+- `finding`: `severity=critical|high|medium|low` then
+  `first=tests|break-code|reviewer|ci|local-ios|orchestrator|owner|none|unknown`. Count each
+  confirmed underlying problem once, not symptoms, runs or rounds. Credit the earliest
+  evidenced detection, not the reporter or fixer. CI alone finding it is `ci`; deliberate
+  mutation is `break-code`. Use `none` only with evidence it escaped past merge, `unknown`
+  for uncertain order. Exclude suggestions, false positives and unrelated pre-existing flakes.
+  Never rank checks or infer redundancy from low counts.
+- `review`: `result=cleared|not-cleared`. Record the final verdict on the pull request even
+  without findings. This checks coverage only.
+- `amendment`: `target=ORIGINAL requested-by=owner reason=classification|attribution|duplicate|invalid`
+  then `action=replace|void`. Only on owner request: evidence links the request or its public-safe
+  session record. Target the original comment permalink, never another amendment. For replacement
+  append all the original type's fields after the common fields (for example, both `about` and
+  `result` for a decision); for void append nothing. Never edit or delete. The latest valid
+  amendment wins by creation time then numeric comment ID. Keep the original event's week.
