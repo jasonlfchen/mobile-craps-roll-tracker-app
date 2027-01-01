@@ -6,11 +6,11 @@ repo root. Design and reasons: `docs/harness-architecture.html`.
 
 **The goal is trust:** find the right work, make good changes, and prove both (`PRINCIPLES.md`).
 
-**Use the cheapest reliable evidence that answers the question.** For discretionary
-investigation, start with one source and stop if it settles the question. Add a stronger
-or independent check only for a specific gap. If uncertainty remains, tell the owner
-what you know and what you couldn't establish. Missing evidence is never a pass.
-Required checks and approvals still apply.
+Keep required checks and approvals. Otherwise use the cheapest reliable source;
+add stronger or independent checks only for gaps. Verify success, all pages and completeness.
+Filter before context: keep key counts, statuses, links, blockers, errors and approvals,
+not spinners or log noise. Keep full access. Expand for gaps or tell the owner what’s
+known and what’s “not checked”, never a pass.
 
 These files are part of the rules. Read them at the moment named, every time, never from memory:
 
