@@ -11,6 +11,11 @@ investigation, start with one source and stop if it settles the question. Add a 
 or independent check only for a specific gap. If uncertainty remains, tell the owner
 what you know and what you couldn't establish. Missing evidence is never a pass.
 Required checks and approvals still apply.
+Select fields or summarize before tool output enters context. Keep the counts, statuses,
+links, blockers, errors and approvals needed for the decision. Omit repeated progress
+animation and irrelevant logs, but keep the full evidence accessible. Check command success,
+pagination and completeness. If evidence is missing, expand the output or report “not checked”.
+Never treat incomplete output as a pass.
 
 These files are part of the rules. Read them at the moment named, every time, never from memory:
 
