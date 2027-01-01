@@ -32,6 +32,7 @@ import weekly_digest  # noqa: E402
 
 NOW = datetime(2026, 12, 28, 18, 0, tzinfo=timezone.utc)
 TOKEN = "made_up_for_this_test"
+WEB = "https://github.com/jasonlfchen/mobile-craps-roll-tracker-app/"
 KEY = "<!-- harness-key: npm:domutils:test/wdio/package-lock.json -->"
 # Where GitHub keeps logs, and the part of such an address that works like a password.
 STORE = "https://productionresultssa7.blob.core.windows.net/logs/"
@@ -67,6 +68,7 @@ def issue(number=8, body=KEY + "\nOne work item.", **fields):
 
 def pull(number=50, body="Refs #8", merged=1, **fields):
     merged_at = None if merged is None else ago(merged)
+    fields.setdefault("created_at", ago(max(10, merged or 0)))
     return issue(number, body, state="closed", pull_request={"merged_at": merged_at}, **fields)
 
 
@@ -134,6 +136,9 @@ class ReportTest(unittest.TestCase):
     def setUp(self):
         self.requests = []
         self.replies = {
+            "rollout": [{"number": 97, "merged_at": ago(30), "base": {"ref": "main"},
+                         "head": {"ref": "harness/44-trust-measures", "repo": {"html_url": WEB.rstrip("/")}}}],
+            "issues/comments": [],
             "issues": [issue()],
             "dependabot/alerts": [alert()],
             "code-scanning/alerts": [],
@@ -157,7 +162,14 @@ class ReportTest(unittest.TestCase):
 
     def answer(self, request, timeout):
         self.requests.append(request)
-        reply = self.replies[request.full_url.replace(github_read.REPO, "").split("?")[0]]
+        path = request.full_url.replace(github_read.REPO, "").split("?")[0]
+        if path == "pulls" and "head=jasonlfchen%3Aharness%2F44-trust-measures" in request.full_url:
+            path = "rollout"
+        if path == "issues/comments" and "&page=2" in request.full_url:
+            path = "second page"
+        elif path.endswith("/comments") and "&page=2" in request.full_url:
+            path += " page 2"
+        reply = self.replies[path]
         if isinstance(reply, Exception):
             raise reply
         return reply if isinstance(reply, Reply) else Reply(reply)
@@ -456,7 +468,7 @@ class WeeklyDigestTest(ReportTest):
 
     def test_odd_fields(self):
         for place, key, item, paths, source in (
-            ("issues", None, pull(), "number title pull_request.merged_at", "merged pull requests"),
+            ("issues", None, pull(), "number title created_at pull_request.merged_at", "merged pull requests"),
             ("dependabot/alerts", None, alert(), "created_at fixed_at dismissed_at state", "Dependabot alerts"),
             (
                 "actions/runs",
@@ -485,6 +497,380 @@ class WeeklyDigestTest(ReportTest):
                 text, ok = self.run_report(weekly_digest)
             self.assertFalse(ok, source)
             self.assertIn(": HTTP 403\n", text)
+
+
+def conversation(n, body, days=1, thread="issues/44", author="jasonlfchen-hermes"):
+    return {"id": n, "html_url": f"{WEB}{thread}#issuecomment-{n}", "user": {"login": author},
+            "issue_url": github_read.REPO + "issues/" + thread.split("/")[1], "body": body,
+            "created_at": ago(days), "updated_at": ago(days)}
+
+
+def event(n, payload="about=plan result=changed", kind="decision", evidence=None, **kwargs):
+    link = evidence or f"{WEB}issues/44#issuecomment-{1000 + n}"
+    return conversation(n, f"[harness] [harness-log v1] type={kind} id=a{n} evidence={link} {payload}", **kwargs)
+
+
+def correction(n, original, action="void", **kwargs):
+    kwargs.setdefault("thread", original["html_url"].removeprefix(WEB).split("#")[0])
+    return event(n, f"target={original['html_url']} requested-by=owner reason=duplicate action={action}",
+                 "amendment", **kwargs)
+
+
+def same_id(row, ident):
+    return dict(row, body=row["body"].replace(f" id=a{row['id']} ", f" id=a{ident} "))
+
+
+class TrustTest(ReportTest):
+    def digest(self, rows):
+        self.replies["issues/comments"] = rows
+        output, ok = self.run_report(weekly_digest)
+        self.assertTrue(ok, output)
+        return output
+
+    def test_adjacent_utc_weeks_and_trusted_metadata(self):
+        rows = [event(1, days=7), event(2, "about=plan result=agreed", days=14, author="jasonlfchen"),
+                event(3, days=15), event(4, days=0), event(5, author="jasonlfchen-hermes-fake"),
+                event(6, "about=tier result=agreed"), conversation(7, "ordinary discussion")]
+        output = self.digest(rows)
+        self.assertIn("overall: 1/2 (50.0%) vs 0/1 (0.0%); change +50.0 percentage points", output)
+        self.assertIn("plan: 1/1 (100.0%) vs 0/1 (0.0%); change +100.0 percentage points", output)
+        self.assertIn("priority: no recorded decisions vs no recorded decisions; change unavailable", output)
+        for i, row in enumerate(rows):
+            self.assertEqual(row["html_url"] in output, i in (0, 1, 5))
+
+    def test_record_allows_one_optional_final_lf_or_crlf(self):
+        for ending in ("", "\n", "\r\n"):
+            with self.subTest(ending=ending):
+                row = event(1)
+                row["body"] += ending
+                output = self.digest([row])
+                self.assertIn("overall: 1/1 (100.0%)", output)
+                self.assertNotIn("Malformed record:", output)
+
+    def test_strict_single_line_no_terminal_text_or_requests_from_evidence(self):
+        valid = event(1)["body"]
+        bad = [valid.replace(a, b) for a, b in ((" id=", "\nid="), (" id=", "\tid="), ("a1", "é"),
+               ("a1", "a" * 33), ("changed", "maybe"), ("v1", "v2"), (WEB, "https://example.org/"),
+               ("about=plan result=changed", "result=changed about=plan"), (" id=", "  id="))]
+        bad.extend(valid + suffix for suffix in (
+            "\x1b[31mSECRET", " other=1", "\r", "\n\n", "\r\n\r\n", "\n\r\n", "\r\n\n",
+            " ", " \n", "\t\r\n", "\x00\n", "\r\nSECRET\n", "\n" + valid))
+        edited = dict(event(99), updated_at=ago(0))
+        output = self.digest([conversation(i, b) for i, b in enumerate(bad, 1)] + [edited])
+        self.assertEqual(output.count("Malformed record:"), len(bad))
+        self.assertIn("Edited, ignored: " + edited["html_url"], output)
+        self.assertIn("overall: no recorded decisions", output)
+        self.assertNotIn("SECRET", output)
+        self.assertNotIn("\x1b", output)
+        self.assertTrue(all(r.full_url.startswith(github_read.REPO) for r in self.requests))
+
+    def test_conflicting_thread_ids_and_duplicate_decisions(self):
+        duplicate = event(2)
+        duplicate["body"] = duplicate["body"].replace("id=a2", "id=a1")
+        output = self.digest([event(1), duplicate, event(3), event(4, evidence=WEB + "issues/44#issuecomment-1003")])
+        self.assertIn("Conflicting ID:", output)
+        self.assertIn("Duplicate or conflicting records:", output)
+        self.assertIn("overall: no recorded decisions", output)
+
+    def test_exact_void_repairs_only_one_duplicate_at_a_time(self):
+        first = event(1, days=8)
+        second, third = same_id(event(2), 1), same_id(event(3), 1)
+        repair = correction(4, second)
+        for rows in ([first, second, repair], [first, second, third, repair, correction(5, third)]):
+            output = self.digest(rows)
+            self.assertNotIn("Conflicting ID:", output)
+            self.assertIn("overall: no recorded decisions vs 1/1 (100.0%); change unavailable " + first["html_url"], output)
+        output = self.digest([first, second, third, repair])
+        self.assertIn("Conflicting ID: " + first["html_url"] + " " + third["html_url"], output)
+        self.assertIn("overall: no recorded decisions vs no recorded decisions", output)
+
+    def test_replacement_resolves_event_identity_without_changing_id_evidence_or_week(self):
+        first = event(1, days=8)
+        other = event(2, evidence=WEB + "issues/44#issuecomment-1001")
+        change = correction(3, first, "replace about=tier result=agreed")
+        output = self.digest([first, other, change])
+        self.assertIn("tier: no recorded decisions vs 0/1 (0.0%)", output)
+        self.assertIn("plan: 1/1 (100.0%)", output)
+        collision = event(4, "about=tier result=changed", evidence=WEB + "issues/44#issuecomment-1001")
+        self.assertIn("Duplicate or conflicting records:", self.digest([first, change, collision]))
+        self.assertIn("Conflicting ID:", self.digest([first, change, same_id(other, 1)]))
+
+    def test_invalid_repairs_cannot_restore_a_duplicate(self):
+        first, copy = event(1), same_id(event(2), 1)
+        void = correction(3, copy)
+        for bad in ([correction(3, copy, thread="issues/45")], [correction(3, copy, days=2)],
+                    [correction(3, copy, author="stranger")], [dict(void, updated_at=ago(0))],
+                    [same_id(void, 1)], [void, same_id(correction(4, first), 3)],
+                    [correction(3, copy, "replace about=plan")],
+                    [dict(void, body=void["body"].replace("requested-by=owner", "requested-by=other"))]):
+            with self.subTest(rows=bad):
+                output = self.digest([first, copy, *bad])
+                self.assertIn("Conflicting ID:", output)
+                self.assertIn("overall: no recorded decisions vs no recorded decisions", output)
+                if bad[0]["user"]["login"] != "stranger":
+                    self.assertIn("Amendment: " + bad[0]["html_url"] + " original: " + copy["html_url"], output)
+
+    def test_ambiguous_correction_links_the_older_id_collision(self):
+        old = event(1, days=18)
+        original = event(2, days=2)
+        bad = same_id(correction(3, original), 1)
+        earlier = event(4, days=19)
+        self.replies["issues/44/comments"] = [old, earlier]
+        output = self.digest([original, bad, correction(5, earlier)])
+        self.assertIn("Conflicting ID: " + old["html_url"] + " " + bad["html_url"], output)
+        self.assertIn("Unresolved amendment: " + bad["html_url"], output)
+        self.assertIn("overall: 1/1", output)
+
+    def test_cross_thread_void_and_unsafe_target_are_unresolved(self):
+        original = event(1)
+        cross = correction(2, original, thread="issues/45")
+        unsafe = correction(3, original)
+        unsafe["body"] = unsafe["body"].replace(original["html_url"], "https://example.org/SECRET")
+        output = self.digest([original, cross, unsafe])
+        self.assertIn("Unresolved amendment: " + cross["html_url"] + " " + original["html_url"], output)
+        self.assertIn("Amendment: " + unsafe["html_url"] + "\n", output)
+        self.assertNotIn("SECRET", output)
+        self.assertIn("overall: 1/1", output)
+
+    def test_latest_distinct_review_uses_original_order_even_after_correction(self):
+        self.replies["issues"] = [pull(10)]
+        for earlier, later in (("cleared", "not-cleared"), ("not-cleared", "cleared")):
+            first = event(9, "result=" + earlier, "review", thread="pull/10", days=3)
+            last = event(10, "result=" + later, "review", thread="pull/10", days=3)
+            edit = correction(11, first, "replace result=" + later)
+            for changes, verdict, source in [([], later, last), ([edit], later, last),
+                    ([correction(12, last, "replace result=" + earlier)], earlier, last),
+                    ([correction(12, last)], earlier, first)]:
+                output = self.digest([last, first, *changes])
+                self.assertIn(f"Review recorded: {verdict} " + source["html_url"], output)
+                self.assertNotIn("Review not recorded:", output)
+                self.assertNotIn("Duplicate or conflicting records:", output)
+
+    def test_conflicting_review_ids_are_not_missing(self):
+        self.replies["issues"] = [pull(10, created_at=ago(25)), pull(11)]
+        first = event(1, "result=cleared", "review", thread="pull/10", days=20)
+        last = same_id(event(2, "result=not-cleared", "review", thread="pull/10", days=18), 1)
+        self.replies["issues/10/comments"] = [first, last]
+        output = self.digest([])
+        self.assertIn("Conflicting ID: " + first["html_url"] + " " + last["html_url"], output)
+        self.assertNotIn("Review not recorded: " + WEB + "pull/10", output)
+        self.assertIn("Review not recorded: " + WEB + "pull/11", output)
+
+    def test_ignored_old_corrections_warn_only_for_relevant_targets(self):
+        self.replies["issues"] = [pull(10, created_at=ago(28))]
+        receipt = event(1, "result=cleared", "review", days=25, thread="pull/10")
+        unrelated = event(2, days=25, thread="pull/10")
+        stale = dict(correction(3, unrelated, days=20), updated_at=ago(1))
+        void = correction(4, receipt, days=20)
+        for label, ignored in (("Edited, ignored:", dict(void, updated_at=ago(1))),
+                               ("Malformed record:", dict(void, body=void["body"] + " ")),
+                               ("Malformed record:", dict(void, body=void["body"].replace("id=a4", "id=")))):
+            with self.subTest(ignored=ignored):
+                self.replies["issues/10/comments"] = [receipt, unrelated, stale, ignored]
+                output = self.digest([stale, ignored] if label == "Edited, ignored:" else [stale])
+                self.assertIn(label + " " + ignored["html_url"] + " " + receipt["html_url"], output)
+                self.assertIn("Review recorded: cleared " + receipt["html_url"], output)
+                self.assertNotIn(stale["html_url"], output)
+                self.assertNotIn("Amendment:", output)
+
+    def test_conflicting_plan_decisions_are_not_missing(self):
+        marker = "[harness] Plan approved: " + WEB + "issues/44#issuecomment-100"
+        approval = conversation(1, marker, days=3)
+        first = event(2, evidence=approval["html_url"])
+        second = event(3, "about=plan result=agreed", evidence=approval["html_url"])
+        output = self.digest([approval, first, second])
+        self.assertIn("Duplicate or conflicting records: " + first["html_url"] + " " + second["html_url"], output)
+        self.assertNotIn("Plan decision not recorded:", output)
+        self.assertIn("overall: no recorded decisions", output)
+
+    def test_only_current_week_amendments_are_listed(self):
+        decision = event(1, days=10)
+        previous = correction(2, decision, "replace about=plan result=agreed", days=8)
+        current = correction(3, event(4, days=9), days=7)
+        output = self.digest([decision, previous, event(4, days=9), current])
+        self.assertIn("Amendment: " + current["html_url"], output)
+        self.assertNotIn("Amendment: " + previous["html_url"], output)
+        self.assertIn("plan: no recorded decisions vs 0/1 (0.0%); change unavailable " + decision["html_url"] +
+                      " " + previous["html_url"], output)
+
+    def test_warnings_only_for_reporting_weeks_or_relevant_older_evidence(self):
+        stale = [conversation(1, "[harness] [harness-log bad", days=15),
+                 dict(event(2, days=20), updated_at=ago(1)), event(3, days=21),
+                 same_id(event(4, days=19), 3), correction(5, event(99), days=16),
+                 conversation(6, "[harness] Plan approved: bad", days=20)]
+        old = dict(event(7, days=20), updated_at=ago(2))
+        recent = correction(8, old)
+        previous = conversation(9, "[harness] [harness-log bad", days=14)
+        self.replies["issues/44/comments"] = [*stale, old, recent, previous]
+        output = self.digest([stale[1], old, recent, previous])
+        for row in stale:
+            self.assertNotIn(row["html_url"], output)
+        self.assertIn("Malformed record: " + previous["html_url"], output)
+        self.assertIn("Edited, ignored: " + old["html_url"], output)
+        self.assertIn("Unresolved amendment: " + recent["html_url"] + " " + old["html_url"], output)
+
+    def test_findings_across_pages(self):
+        categories = "tests break-code reviewer ci local-ios orchestrator owner none unknown".split()
+        rows = [event(i, "severity=high first=" + value, "finding") for i, value in enumerate(categories, 1)]
+        self.replies["second page"] = rows[1:]
+        output = self.digest(Reply(rows[:1], '<https://api.github.com/repositories/123/issues/comments?page=2>; rel="next"'))
+        self.assertTrue(self.requests[-1].full_url.startswith(github_read.REPO + "issues/comments?"))
+        for category, row in zip(categories, rows):
+            self.assertIn(f"- {category}: 1 vs 0; change +1 " + row["html_url"], output)
+
+    def test_latest_valid_amendment_preserves_week_and_links(self):
+        def change(n, target, action):
+            return event(n, f"target={target['html_url']} requested-by=owner reason=classification action={action}",
+                         "amendment")
+
+        old, voided, ancient = event(1, days=8), event(2, days=9), event(3, days=25)
+        latest = change(10, old, "replace about=level result=agreed")
+        changes = [latest, change(9, old, "void"), change(11, voided, "void"), change(12, ancient, "void"),
+                   change(13, event(5), "void"), change(14, old, "replace result=cleared")]
+        self.replies["issues/44/comments"] = [ancient, old, voided, *changes]
+        output = self.digest([old, voided, *changes])
+        self.assertIn("level: no recorded decisions vs 0/1 (0.0%); change unavailable " + old["html_url"] +
+                      " " + latest["html_url"], output)
+        self.assertIn("plan: no recorded decisions vs no recorded decisions", output)
+        self.assertIn("Unresolved amendment:", output)
+        self.assertIn("Invalid replacement:", output)
+        for row in changes:
+            self.assertIn("Amendment: " + row["html_url"] + " original: " + row["body"].split("target=")[1].split()[0], output)
+
+    def test_coverage_is_separate_from_findings_and_seven_day_display(self):
+        self.replies["issues"] = [pull(10), pull(11, merged=8, title="Older merge")]
+        marker = "[harness] Plan approved: " + WEB + "issues/44#issuecomment-100"
+        approval = conversation(1, marker)
+        output = self.digest([approval, conversation(2, marker), event(3, evidence=approval["html_url"]),
+                              event(4, "result=cleared", "review", thread="pull/10")])
+        self.assertIn("Review not recorded: " + WEB + "pull/11", output)
+        self.assertNotIn("Older merge", output)
+        self.assertNotIn("Review not recorded: " + WEB + "pull/10", output)
+        self.assertIn("Plan decision not recorded: " + WEB + "issues/44#issuecomment-2", output)
+        self.assertNotIn("Plan decision not recorded: " + approval["html_url"], output)
+
+    def test_rollout_boundary(self):
+        self.replies["rollout"][0]["merged_at"] = ago(3)
+        self.replies["issues"] = [pull(97, merged=3), pull(5, merged=4)]
+        output = self.digest([event(1, days=3), event(2, days=4)])
+        self.assertIn("(partial)", output)
+        self.assertIn("overall: 1/1 (100.0%) vs unavailable; change unavailable", output)
+        self.assertNotIn("Review not recorded", output)
+        self.assertEqual(self.comment_reads(), [f"issues/comments?since={ago(3 + 1/86400)}&per_page=100&page=1"])
+
+    def comment_reads(self):
+        return [r.full_url.removeprefix(github_read.REPO) for r in self.requests if "/comments?" in r.full_url]
+
+    def test_lower_bound_inclusive_and_unrelated_history_excluded(self):
+        self.replies["issues"] = [pull(10, merged=14, created_at=ago(14)), pull(11, merged=15, created_at=ago(20)),
+                                  pull(12, merged=0, created_at=ago(20)), pull(13, merged=7)]
+        old = dict(event(1, days=20), updated_at=ago(2))
+        late = correction(5, old, days=0)
+        edited = dict(correction(6, event(50), days=16), updated_at=ago(1))
+        output = self.digest([old, same_id(event(2, days=14), 1), event(3, days=0), late, edited])
+        since = ago(14 + 1/86400)
+        self.assertIn(f"issues?state=closed&since={since}&per_page=100", self.requests[0].full_url)
+        self.assertEqual(self.comment_reads(), [f"issues/comments?since={since}&per_page=100&page=1"])
+        self.assertIn("overall: no recorded decisions vs 1/1", output)
+        self.assertNotIn("Edited, ignored:", output)
+        self.assertIn("Merged in the last 7 days\n- #13 An issue\n\n", output)
+        self.assertIn("Review not recorded: " + WEB + "pull/10", output)
+        self.assertEqual(output.count("Review not recorded:"), 2)
+
+    def test_old_review_and_late_corrections_share_one_paginated_thread(self):
+        self.replies["issues"] = [pull(10, created_at=ago(40))]
+        receipt = event(1, "result=not-cleared", "review", days=30, thread="pull/10")
+        former = correction(2, receipt, days=20)
+        later = correction(3, receipt, "replace result=cleared")
+        decision = event(4, days=25, thread="pull/10")
+        recent = correction(5, decision, "replace about=plan result=agreed", days=8)
+        self.replies["issues/10/comments"] = Reply([receipt, former], f'<{github_read.REPO}issues/10/comments?page=2>; rel=next')
+        self.replies["issues/10/comments page 2"] = [decision, later, recent]
+        output = self.digest([later, recent])
+        self.assertEqual(self.comment_reads()[1:], [f"issues/10/comments?since={ago(30 + 1/86400)}&per_page=100&page={n}"
+                                                    for n in (1, 2)])
+        self.assertIn("Review recorded: cleared " + receipt["html_url"] + " " + later["html_url"], output)
+        self.assertIn("overall: no recorded decisions vs no recorded decisions", output)
+        self.assertNotIn("Unresolved amendment:", output)
+        self.assertNotIn("Conflicting ID:", output)
+
+    def test_old_void_still_applies_when_later_replacement_is_invalid(self):
+        self.replies["issues"] = [pull(10, created_at=ago(32))]
+        first = event(1, "result=cleared", "review", days=29, thread="pull/10")
+        last = event(2, "result=not-cleared", "review", days=25, thread="pull/10")
+        self.replies["issues/10/comments"] = [first, last, correction(3, last, days=17)]
+        output = self.digest([correction(4, last, "replace about=tier result=changed")])
+        self.assertIn("Invalid replacement:", output)
+        self.assertIn("Review recorded: cleared " + first["html_url"], output)
+
+    def test_only_missing_same_thread_target_needs_an_older_read(self):
+        old = event(1, days=25)
+        recent = event(2, days=3, thread="issues/45")
+        absent = correction(3, event(99))
+        self.replies["issues/44/comments"] = [old]
+        output = self.digest([recent, correction(4, recent), correction(5, old), absent,
+                              correction(6, old, thread="issues/46"), correction(7, old, author="stranger")])
+        self.assertEqual(len(self.comment_reads()), 2)
+        self.assertTrue(self.comment_reads()[1].startswith("issues/44/comments?"))
+        self.assertIn("Unresolved amendment: " + absent["html_url"], output)
+        self.assertNotIn("Unresolved amendment: " + correction(5, old)["html_url"], output)
+        self.assertTrue(all(r.get_method() == "GET" and r.full_url.startswith(github_read.REPO) for r in self.requests))
+
+    def assert_trust_unread(self):
+        output, ok = self.run_report(weekly_digest)
+        self.assertFalse(ok)
+        self.assertIn("NOT READ:", output)
+        for label in ("overall:", "percentage points", "Review not recorded:", "Plan decision not recorded:"):
+            self.assertNotIn(label, output)
+        return output
+
+    def test_incomplete_supplement_or_inconsistent_overlap_withholds_all_measures(self):
+        self.replies["issues"] = [pull(10, created_at=ago(35))]
+        row = event(1, thread="pull/10")
+        self.replies["issues/comments"] = [row, conversation(2, "[harness] Plan approved: " + row["html_url"])]
+        next_link = f'<{github_read.REPO}issues/10/comments?page=2>; rel=next'
+        for reply, second in [(http_error(403), None), ({}, None), ([{}], None), ([event(3)], None),
+                              ([dict(row, body="different")], None), ([dict(row, user={"login": "jasonlfchen"})], None),
+                              (Reply([row], next_link), []), (Reply([row], next_link), [row]),
+                              (Reply([row], next_link), http_error(404)), (Reply([row], next_link.replace("=2", "=3")), None)]:
+            with self.subTest(reply=reply, second=second):
+                self.replies["issues/10/comments"] = reply
+                self.replies["issues/10/comments page 2"] = second
+                self.assertIn("NOT READ: trust comments", self.assert_trust_unread())
+
+    def test_shared_budget_stops_before_another_thread(self):
+        self.replies["issues"] = [pull(n, created_at=ago(20)) for n in (10, 11)]
+        self.replies["issues/10/comments"] = []
+        self.replies["issues/11/comments"] = []
+        with mock.patch.object(github_read, "PAGE_LIMIT", 2):
+            self.assertIn("more than 2 pages", self.assert_trust_unread())
+        self.assertEqual(len(self.comment_reads()), 2)
+
+    def test_incomplete_merge_metadata_cannot_establish_which_threads_to_read(self):
+        for bad in (http_error(403), [pull(created_at="bad")], [pull(0)], [pull(created_at=ago(0))]):
+            with self.subTest(bad=bad):
+                self.replies["issues"] = bad
+                self.assertIn("NOT READ: merged pull requests", self.assert_trust_unread())
+
+    def test_incomplete_history_never_reports_totals_or_gaps(self):
+        self.replies["issues"] = [pull()]
+        self.replies["second page"] = http_error(403)
+        for path, reply in [("rollout", []), ("rollout", [{}]), ("issues/comments", [event(1), {}]),
+                            ("issues/comments", http_error(401)), ("issues/comments", {}),
+                            ("issues/comments", Reply([event(1)], f'<{github_read.REPO}issues/comments?page=2>; rel=next')),
+                            ("issues/comments", Reply([event(1)], f'<{github_read.REPO}issues/comments?page=3>; rel=next'))]:
+            with mock.patch.dict(self.replies, {path: reply}):
+                output, ok = self.run_report(weekly_digest)
+                self.assertFalse(ok)
+                self.assertIn("NOT READ: trust", output)
+                self.assertNotIn("overall:", output)
+                self.assertNotIn("Review not recorded", output)
+        with mock.patch.object(github_read, "PAGE_LIMIT", 1):
+            self.replies["issues/comments"] = Reply([event(1)], f'<{github_read.REPO}issues/comments?page=2>; rel=next')
+            output, ok = self.run_report(weekly_digest)
+            self.assertFalse(ok)
+            self.assertIn("more than 1 pages", output)
+            self.assertNotIn("overall:", output)
 
 
 class ReadingTest(ReportTest):

@@ -90,6 +90,10 @@ its table, and it stays off the board.
 **For an unfixed app weakness,** leave the row alone until the fix is released. Write nothing public
 about it.
 
+Only during authorized interactive work, follow “Trust measures” in `harness/change-record.md`
+when the owner answers a recommendation, a finding is confirmed, a review ends with its final
+verdict or the owner requests a correction. The scheduled digest only reads these records.
+
 ## Planning
 
 - **A plan is required** for tier 1 work, a change across several files, or an unclear cause. For small

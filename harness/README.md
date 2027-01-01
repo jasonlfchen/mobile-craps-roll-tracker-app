@@ -177,10 +177,38 @@ What a scheduled run may do is in `scheduled-runs.md`.
 | Job                    | When                    | What it reports                                                         |
 | ---------------------- | ----------------------- | ----------------------------------------------------------------------- |
 | `craps-security-check` | Monday, Thursday, 11:00 | Every open alert and draft advisory, what is new and what to check      |
-| `craps-weekly-digest`  | Sunday, 11:00           | Merges, alerts, workflow results, open pull requests                    |
+| `craps-weekly-digest`  | Sunday, 11:00           | Merges, alerts, workflow results, open pull requests and trust measures |
 | `craps-flake-report`   | Friday, 11:00           | UI tests that failed or passed only on a retry, and jobs with no result |
 
 11:00 is the Mac's own time. If the Mac is asleep, the job runs once after it wakes.
+
+**Trust measures in the private digest.** See [the recording rules](change-record.md#trust-measures).
+The digest checks GitHub for the unique merge of this repo's `harness/44-trust-measures`
+into `main`. It reads issue and pull request conversation comments from the last two weeks,
+never counting events before that merge. GitHub filters by update time; the digest uses
+creation time. It reads a thread back to rollout once if a pull request merged in those
+weeks but opened earlier, or if a correction needs an older original on that thread.
+It never follows links from comments or posts anything.
+Only the owner and harness accounts can supply records; only the owner makes decisions.
+
+The current seven days and the preceding seven end at report time and seven days earlier
+respectively (UTC, start inclusive, end exclusive). Changed / (changed + agreed) is shown
+overall and by subject, with changes in percentage points. No decisions means no rate.
+First catches are counts, not a ranking. Links identify original records and corrections;
+corrections don't move events between weeks. Check partial weeks before comparing them.
+The digest lists this week's amendments even if unresolved. It flags problems from either
+week and older evidence relevant to those results, not unrelated historical warnings.
+
+“Not recorded” means a merged pull request lacks a final review receipt or a marked approval
+lacks its plan decision. It doesn't say the review or decision didn't happen. Conflicts are
+listed separately with links. The latest valid review receipt in original creation order
+counts for coverage, whether cleared or not. Session-only answers and corrections leave no
+trace. Keep gaps private. Check flagged records against their sources.
+
+All trust comment reads share 30 pages of up to 100 comments each. A busy fortnight or a
+long thread can exhaust that budget. Incomplete reads or inconsistent copies of a comment
+mean NOT READ, with no affected totals, comparisons or missing-record claims. A target
+absent after a complete read leaves the amendment unresolved.
 
 **Switch on,** on the orchestrator host. The jobs arrive paused.
 
