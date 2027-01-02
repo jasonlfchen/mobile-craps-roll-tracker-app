@@ -209,6 +209,7 @@ src/
   db/           SQLite migrations and repositories
   theme/        Colour and spacing tokens
 docs/           Bet minimums, payouts, release steps, harness design
+PRINCIPLES.md   The mission and ten principles that bind every agent
 harness/        The maintenance agents' rules and profiles
 scripts/        Release, audit and iOS run scripts
 test/           eval/, mobilewright/, wdio/ and shared device scripts/
