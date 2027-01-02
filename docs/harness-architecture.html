@@ -86,9 +86,9 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
   <div class="in">
     <h1>Agents propose, gates promote, people approve the risky step</h1>
     <p>A harness that keeps the craps roll tracker secure, tested and tidy on a schedule. Hermes Agent runs
-      the loops on two machines: an always-on primary that schedules, and this Mac as a worker for the devices. One vendor's model writes the fixes, and another vendor's reviews them. GitHub CI and branch protection decide
+      the loops on two machines: an always-on primary that schedules, and this Mac as a worker for the devices. One model writes the fixes, and a different one reviews them, preferably from another vendor. GitHub CI and branch protection decide
       what is promoted. From phase 4, tier 0 changes merge themselves; everything else waits for you.</p>
-    <div class="ver">Version 0.10 · 30 Dec 2026 · draft, theoretical design</div>
+    <div class="ver">Version 0.11 · 1 Jan 2027 · draft, theoretical design</div>
   </div>
 </header>
 
@@ -227,7 +227,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <table class="stack">
       <thead><tr><th>Hermes primary, always on</th><th>This Mac, Hermes worker</th></tr></thead>
       <tbody><tr>
-        <td><ul><li>Schedules every loop; the only node that starts one</li><li>Security, refactor and upgrade planning</li><li>Review hand-offs to the second vendor</li><li>Alert checks after merge, branch and worktree cleanup</li><li>The weekly digest and the cost ledger</li></ul></td>
+        <td><ul><li>Schedules every loop; the only node that starts one</li><li>Security, refactor and upgrade planning</li><li>Review hand-offs to a different model</li><li>Alert checks after merge, branch and worktree cleanup</li><li>The weekly digest and the cost ledger</li></ul></td>
         <td><ul><li>UI runs on the test emulator and simulator, under the device lock, without asking you each time</li><li>Flake-triage reruns on a fresh boot</li><li>Claude Code work that needs the local checkout or the devices</li><li>Terminal notifications and your approvals</li></ul></td>
       </tr></tbody>
     </table>
@@ -318,7 +318,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
 
 <section class="band zone" id="review">
   <div class="in">
-    <h2>A second vendor reviews every diff before it's pushed</h2>
+    <h2>A different model reviews every diff before it's pushed</h2>
     <figure class="fig">
       <svg viewBox="0 0 1000 250" role="img" aria-label="The builder sends its diff to the reviewer, which returns findings, for at most three rounds. A clean review goes on to CI. A review that is still disputed after three rounds goes to you.">
         <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
@@ -328,7 +328,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
           <text x="40" y="84" fill="#fff" font-weight="600">Builder</text>
           <text x="40" y="106" fill="#fff" font-size="13">diff, test output, rules met</text>
           <rect x="420" y="50" width="250" height="80" rx="6" fill="var(--bg)" stroke="currentColor"/>
-          <text x="440" y="84" fill="currentColor" font-weight="600">Reviewer, another vendor</text>
+          <text x="440" y="84" fill="currentColor" font-weight="600">Reviewer, another model</text>
           <text x="440" y="106" fill="var(--soft)" font-size="13">structured findings, JSON</text>
           <rect x="790" y="50" width="190" height="80" rx="6" fill="var(--zone)" stroke="var(--line)"/>
           <text x="808" y="84" fill="currentColor" font-weight="600">Push and CI</text>
@@ -514,6 +514,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <table class="stack">
       <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
       <tbody>
+        <tr><td><b>0.11</b></td><td>1 Jan 2027</td><td>The builder and the reviewer must use different models. Different vendors are preferred, no longer required.</td></tr>
         <tr><td><b>0.10</b></td><td>30 Dec 2026</td><td>Each role's model is a local setting. Builder and reviewer still use different vendors.</td></tr>
         <tr><td><b>0.9</b></td><td>30 Dec 2026</td><td>Agents no longer check the power before a UI run: the owner manages the battery. The lid and load checks stay.</td></tr>
         <tr><td><b>0.8.2</b></td><td>29 Dec 2026</td><td>A test showed that the lock on <code>PRINCIPLES.md</code> and <code>.github/CODEOWNERS</code> works. Pull requests that the owner opens himself don't need his approval.</td></tr>
@@ -643,7 +644,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
 
   const hermes = [
     ['Agent loop: plan, call a tool, check, repeat', 'Runs the steps of each loop.', 'Stops at any gate it can\'t pass and asks.'],
-    ['Swappable models', 'Each role\'s model is a local setting. The builder and the reviewer use different vendors, each in its own session.', 'The reviewer never gets the builder\'s reasoning.'],
+    ['Swappable models', 'Each role\'s model is a local setting. The builder and the reviewer use different models, preferably from different vendors, each in its own session.', 'The reviewer never gets the builder\'s reasoning.'],
     ['Memory across sessions', 'Short, lasting facts. The queue and the triage verdicts, such as "domutils blocked on cheerio", are on the project board.', 'Memory informs; it never stands in for a fresh check.'],
     ['Skills it writes and refines', 'Each loop\'s procedure: security triage, the review hand-off, flake triage.', 'A new or changed skill is tier 1, so it can\'t learn its way around a gate.'],
     ['60+ tools and MCP servers', 'GitHub (alerts, PRs, runs), mobile-mcp for the devices, the shell.', 'Only the test devices; never the manual simulator.'],

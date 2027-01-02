@@ -19,7 +19,7 @@ the owner switches them on (see "Scheduled reports").
 | `profiles/orchestrator/` | One per repo. Triage, ranking, hand-offs, scheduled reports | After install or update            |
 | `profiles/planner/`      | Turns one work item into a plan. No code                    | After install or update            |
 | `profiles/builder/`      | Writes one fix, with proof                                  | After install or update            |
-| `profiles/reviewer/`     | Reviews a diff, from a second model vendor                  | After install or update            |
+| `profiles/reviewer/`     | Reviews a diff, on a different model from the builder's     | After install or update            |
 | `tests/`                 | Tests: reports, the model switch, principles, context size  | In CI. Not installed               |
 
 Each profile has a `SOUL.md` (who it is, its hard limits and a copy of the principles it
@@ -149,6 +149,7 @@ then set `terminal.cwd` again on the orchestrator and run `python3 harness/model
 [models]
 astra = openai-codex gpt-6.3-astra
 claude = anthropic claude-opus-5-6
+sonnet = anthropic claude-sonnet-5-6
 
 [roles]
 orchestrator = claude
@@ -163,8 +164,10 @@ To switch, change the words under `[roles]`, then run this from the repo root:
 python3 harness/models.py --apply
 ```
 
-Without `--apply` it only shows and checks. It refuses the same vendor for the builder and the
-reviewer. The `config.yaml` files in `profiles/` are only the defaults for a new install.
+Without `--apply` it only shows and checks. It refuses the same model for the builder and the
+reviewer. Different vendors are better, because models from one vendor are more likely to miss the
+same things. If the vendors match, it prints a note and still passes. The `config.yaml` files in
+`profiles/` are only the defaults for a new install.
 
 Only the owner switches, and only between work items. Then start a new orchestrator session. Don't
 resume an old one.

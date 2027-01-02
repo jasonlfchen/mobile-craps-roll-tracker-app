@@ -16,8 +16,13 @@ SHOWN = f"~/.hermes/{SETTINGS}"  # In messages, so that no personal path ends up
 ROLES = ("orchestrator", "planner", "builder", "reviewer")
 PROVIDERS = ("anthropic", "openai-codex")
 # The provider alone doesn't prove whose model it is, so only these pairs count. A new model needs a line here.
-PAIRS = (("anthropic", "claude-opus-5-6"), ("openai-codex", "gpt-6.3-astra"))
-SAME_VENDOR = "The builder and the reviewer must use different vendors: one anthropic, the other openai-codex."
+PAIRS = (
+    ("anthropic", "claude-opus-5-6"),
+    ("anthropic", "claude-sonnet-5-6"),
+    ("openai-codex", "gpt-6.3-astra"),
+)
+SAME_MODEL = "The builder and the reviewer must use different models."
+SAME_VENDOR = "NOTE: The builder and the reviewer share a vendor. That is allowed, but different vendors are preferred."
 PARTIAL = (
     "The switch may be only partly done. Don't hand off any work. Fix the cause, then run --apply again, "
     f"or put the old roles back in {SHOWN} and run --apply."
@@ -51,8 +56,8 @@ def read_wanted():
         if name not in models:
             raise Stop(f'{SHOWN}: {role} uses "{name}", which is not under [models].')
     wanted = {role: models[roles[role]] for role in ROLES}
-    if wanted["builder"][0] == wanted["reviewer"][0]:
-        raise Stop(f"{SHOWN}: {SAME_VENDOR}")
+    if wanted["builder"] == wanted["reviewer"]:
+        raise Stop(f"{SHOWN}: {SAME_MODEL}")
     return wanted
 
 
@@ -127,9 +132,10 @@ def main(args=None):
     for role, model in live.items():
         if model not in PAIRS:
             problems.append(f"Live: {role} is not a supported pair: {' '.join(map(str, model))}.")
-    # A provider this script doesn't know could be either vendor, so it fails too.
-    if {live["builder"][0], live["reviewer"][0]} != set(PROVIDERS):
-        problems.append(f"Live: {SAME_VENDOR}")
+    if live["builder"] == live["reviewer"]:
+        problems.append(f"Live: {SAME_MODEL}")
+    elif live["builder"][0] == live["reviewer"][0]:
+        print(SAME_VENDOR)
     for problem in problems:
         print(f"PROBLEM: {problem}", file=sys.stderr)
     if applying and problems:

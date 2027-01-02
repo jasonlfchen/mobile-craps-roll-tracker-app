@@ -21,7 +21,7 @@ _The finished design. Some of it isn't switched on yet, such as most of the sche
 | Orchestrator | Triages and ranks the work, hands it out and checks the evidence. One per repo |
 | Planner | Writes a plan for one work item. No code |
 | Builder | Makes one fix on one branch, with proof |
-| Reviewer | Reviews the diff without seeing the builder's reasoning, on a model from another vendor |
+| Reviewer | Reviews the diff without seeing the builder's reasoning, on a different model, preferably from another vendor |
 
 - **Queue:** a public [project board](https://github.com/users/jasonlfchen/projects/1), with one issue per work item.
 - **Phases:** propose only, then plan, then build and open pull requests, then merge low-risk changes automatically. The owner decides when to move to the next one.

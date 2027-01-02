@@ -44,8 +44,8 @@ next phase, by changing this section:
 - **Reviewer:** findings and a verdict on the diff. Never sees the builder's reasoning.
 - **Owner, @jasonlfchen:** merges tier 1, OKs releases, does tier 2.
 
-Each role's model is set in its Hermes profile on the machine. The builder and the reviewer never use
-models from the same vendor.
+Each role's model is set in its Hermes profile on the machine. Builder and reviewer never share a model.
+Prefer different vendors.
 
 ## Queue and state
 
@@ -115,7 +115,7 @@ verdict or the owner requests a correction. The scheduled digest only reads thes
 
 **Check the models first.** Before a work item's first hand-off, run `python3 harness/models.py` from the
 repo root. If it fails, stop and tell the owner. Each result names the model that ran. A review by the
-builder's vendor doesn't count: stop and tell the owner.
+builder's model doesn't count: stop and tell the owner.
 
 **Only the owner switches models,** and only between work items: no hand-off running and no review open.
 Before a switch, write on each open issue where it stands and what comes next. The new session starts with
