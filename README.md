@@ -105,60 +105,68 @@ In a dev build, "Load sample sessions" on the Sessions screen adds four BoneTrac
 
 ## Dice Coach
 
-The Dice Coach describes a session's rolls in plain language. Code decides what is worth mentioning, and a model only writes the summary.
+The Dice Coach describes a session in plain language. Code decides what is worth mentioning, and a model only writes the summary. Rolls are independent, no number is ever due, and past results promise nothing.
 
-### How it works
+```mermaid
+flowchart TD
+    rolls["Your session's rolls"] --> findings["On the device, no AI:<br/>up to 3 numbers, bet<br/>groups or hard ways<br/>that stand out, plus<br/>SRR and BSR if unusual<br/>(needs 36 rolls)"]
+    findings --> lines["Plain-language lines on the card"]
+    findings -->|"Get recap: findings,<br/>SRR, BSR and any<br/>unusual dice result,<br/>not the rolls"| route["Server: POST /api/dice-coach<br/>checks the data and builds the prompt"]
+    route --> model["claude-haiku-5-5<br/>writes it, asked for<br/>at most 4 sentences"]
+    model --> recap["Recap on the card"]
+```
 
-1. **Findings (on the device, no AI).** `src/domain/coach/findings.ts` compares each total, bet group and hard way with its expected count, and picks up to three that stand out. It needs at least 36 rolls, and a subject needs at least 5 expected rolls. A finding needs |z| of at least 2.5, stricter than the Stats screen's 2 standard deviations. Cold numbers are reported. A cold 7, or a bet group that is cold only because of its 7, is not. SRR and BSR are not findings: they are always sent as a separate `session` object, with a status of above, below or on-par, so the recap can quote both even when neither stands out.
-2. **Plain-language lines (on the device).** `describe.ts` turns the findings into the lines the card shows before any recap is requested.
-3. **Recap (on the server).** Tapping **Get recap** sends the findings and the session ratios, not the rolls, to `POST /api/dice-coach`. When the session has faces for every roll, the dice influence result is sent only if the face pairs are unusually spread (an influence signal, or a possible influence). The route validates the payload and rebuilds it from known fields, adds a plain reading for each ratio and for the dice entry from its status or label (for example, "more box-number rolls per seven than expected"), then calls the model with the system prompt in `prompt.ts`. The model quotes the reading instead of working out the direction itself. That prompt holds the rules: rolls are independent, never say a number is due, use only the numbers provided, and keep the answer to four sentences.
-
-The model is `claude-haiku-5-5`. Its settings live in `src/domain/coach/config.ts`, which the route and the eval both read.
-
-There is also a chat route, `POST /api/dice-coach-chat`, which answers questions about a session and betting strategies. No screen uses it.
+A chat route, `POST /api/dice-coach-chat`, also exists. No screen uses it.
 
 ### Setup
 
 Locally, copy `.env.example` to `.env.local` and set `ANTHROPIC_API_KEY`. The file is gitignored. Expo's dev server loads it, and the route reads the key on the server only. Never give the key an `EXPO_PUBLIC_` prefix, because that bundles it into the app.
 
-Without a key, the findings still show, and the route returns 503 `not-configured`.
+Without a key, the findings still show, and the server routes return 503 `not-configured`.
 
 For production, set `ANTHROPIC_API_KEY` as a secret in EAS environment variables. Expo Hosting does not read `.env` files.
 
 ### Limits
 
-- **Payload version:** the route requires the `session` object (SRR and BSR). An app build from before that change gets a 400 until it is updated. The `dice` entry is optional, so builds without it still work.
-- **Dice influence:** a chi-squared test on the 21 face pairs, with dice 1 and dice 2 treated alike. It shows whether the faces are spread evenly, not what caused it. Chat sessions do not send faces, so they never include it.
-- **Rate limit:** 20 requests per minute per client address. It is held in memory, so each server instance counts separately. The real bound is the spend limit set in the Anthropic console.
-- **Production origin (not set yet):** native builds send recap requests to the deployed server, so `app.json` needs the server URL in the `expo-router` plugin config as `origin`. The URL is not known yet.
-
-### Evaluating the recap
-
-`npm run eval` runs nine fixtures (five seeded, four from the BoneTracker sessions) several times and scores the results. A recap fails outright on a banned phrase, too many sentences, markdown, or a number that isn't in the prompt or the findings. Passing recaps are scored by a Claude judge on five weighted dimensions, and each score comes with a quote and a one-sentence reason. A judge accuracy score of 2 or lower is a wrong claim: the recap scores 0, because a wrong claim confuses users even when the rest reads well. The run passes if the mean is at least 4.0, the 5th percentile is at least 3.0, and failures (gate failures or wrong claims, each run counted once) are at most 2%.
-
-Live runs call the API and cost money, so set `RUN_EVAL=1` to start one. A live run is capped at `EVAL_BUDGET_USD` (default $3): it refuses to start if its worst case is over the cap, and it stops before a call that would take spend past it. The judge isn't calibrated against a person's scores yet, so read its reasons before trusting a verdict. The commands and the calibration steps are in [test/eval/README.md](test/eval/README.md).
-
-A first calibration on 30 recaps (Dec 19, 2026) [missed the target](test/eval/README.md#results-so-far).
+- **Old builds:** a build that doesn't send SRR and BSR gets a 400 from the recap route until it is updated.
+- **Dice influence:** it shows whether the face pairs are spread evenly, not what caused it.
+- **Rate limit:** 20 recap requests per minute per client address, counted by each server instance. The real bound is the spend limit set in the Anthropic console.
+- **Production origin (not set yet):** native builds need the deployed server's URL as `origin` in the `expo-router` plugin config in `app.json`. The URL isn't known yet.
+- **Recap quality:** the [recap eval](test/eval/README.md) judge isn't calibrated against a person's scores yet, so read its reasons before trusting a verdict. A first calibration [missed the target](test/eval/README.md#results-so-far).
 
 ### Edge finder
 
-The Edge finder looks for bets or betting patterns that would have beaten the house on this player's own rolls. With fair dice none can: no bet, timing or pattern changes the house edge, because each roll is independent. The only real edge comes from dice that land differently from fair dice, such as fewer 7s. So the card measures that, and labels everything it shows honestly.
+The Edge finder looks for bets or betting patterns that would have beaten the house on your own rolls. With fair dice none can: rolls are independent, so no bet, timing or pattern changes the house edge. Only dice that land differently from fair, such as with fewer 7s, could give a real edge.
 
-1. **Split the log.** The rolls are split in half. The first half suggests ideas, and the second half, which is held out, checks them. A pattern that shows up by chance in one half rarely shows up again in the other.
-2. **Every single bet (on the device, no AI).** `src/domain/coach/edge/edge-table.ts` plays each bet on both halves: Place 4 to 10, hardways, Pass and Don't Pass, the field, Any 7, easy and hard hops by total, and the 21 exact-pair hops (only when every roll has faces). The one-roll bets are tested both on every roll and only while a point is on. Place bets and hardways work only while a point is on, as at a casino. Every bet and idea is played at a $25 table.
-3. **The bar.** A bet is **Held up** only if it was ahead on the first half and its held-out result clears a one-sided z bar of p < 0.05 divided by the number of things tested (Bonferroni: every bet in the table, plus three slots for model ideas). Anything else is **Matched chance**. On seeded fair dice, at most about 5% of sessions show any bet that held up. Dice that throw about a third fewer 7s are caught on Place 6 or 8 in most 6000-roll sessions.
-4. **Between 7s.** `patterns.ts` counts how often each total except 7, its easy and hard ways, the pairs 6 or 8, 5 or 9 and 4 or 10, and the bet groups without a 7 came up in each stretch of rolls that ends in a 7, the first one from the start of the log. Once there is a 7, the card shows 6 or 8 and up to two others, those furthest from fair, each next to the fair value. For example, fair dice throw a 6 or 8 before the next 7 in 62.5% of stretches, about 1.67 times per stretch.
-5. **Strategy ideas (on the server).** **Find strategy ideas** sends first-half stats only to `POST /api/strategy-ideas`: the 7 rate, the between-7s counts of each Place number and of up to eight others furthest from fair (pairs are left out), up to twelve bets (the seven best by first-half edge and, of the rest, the five that made the most money on a first-half $2,000 replay, each with its profit and whether it busted), the best press style of up to six pressed bets with each one's first-half profit next to the same bet flat, and the dice influence label when it is not random. It never sends rolls, held-out results or verdicts. Haiku 5.5 proposes up to three strategies in the same JSON format the chat uses, through one strict tool, and is asked to favour what made money, not only the best edge per dollar, and to decide for every Place or hardway bet whether to press it, half press it, regress it or leave it flat. Code checks each idea: it must parse as a valid strategy at the table minimum, use exact-pair hops only when faces are known, and quote no number missing from the stats and no banned phrase. Ideas that fail go back once as an error for a repair. The device parses the ideas again, then plays each on both halves under the same bar. Each idea's house edge on fair dice is exact: each bet's closed-form edge, weighed by the action it gets on a fixed fair sample.
-6. **Profit.** Each idea is replayed from a $2,000 bankroll on the whole session, and from a fresh $2,000 on the held-out half. The card shows where each ends and the profit, or the roll it busted on. Ideas are ordered by held-out profit, because the model never saw those rolls, and the top one is tagged **Most profit** only if it made money there. Each idea also shows a Bets line written from the strategy itself, so a model's name for an idea cannot hide what it bets.
-7. **Pressing.** `press-variants.ts` replays each Place number, each hardway, and the 6 and 8, Inside and Across groups on $2,000, flat and pressed. The styles are: full press once or twice (double after a win), half press twice (add half, in the number's units: $30 on the 6 goes to $42, then $60), and for Place bets a regression (start at double the minimum, drop to the minimum after the first win, then press once). After the presses the next win collects and the bet drops back to its base, and a 7 starts it over. Groups press as one count, except in a regression, where each number keeps its own. The card's **Pressing on your rolls** list shows the best style of the five bets that made the most on the first half, then where each ended on the held-out half and what pressing added or cost there against the same bet flat. Ranking by the held-out half would just pick whichever of the 48 variants was luckiest on the rolls that judge it. Pressing changes how much is bet, not the house edge: on seeded fair dice the best first-half press does not keep beating flat on the held-out half, while on dice that throw fewer 7s pressing the 6 and 8 beats flat in most sessions.
+```mermaid
+flowchart TD
+    log["Your rolls: 360 or more"] --> first["First half"]
+    log --> second["Second half, held out"]
+    log --> between["Counts between 7s, next to fair dice<br/>(no verdict)"]
+    first -->|"on request: stats only"| model["Model proposes up to 3 ideas"]
+    model --> code["Code checks each idea"]
+    bets["Place, hardway, line,<br/>field, Any 7 and hop<br/>bets, on the device"] --> test["Played at a $25 table on both halves"]
+    code --> test
+    first --> test
+    second --> test
+    test --> bar{"Ahead on the first half<br/>and clears the bar on the second?"}
+    bar -->|yes| held["Held up"]
+    bar -->|no| chance["Matched chance"]
+    first --> press["Best press style of<br/>each Place bet,<br/>hardway and three<br/>Place groups<br/>(top 5 shown)"]
+    press --> flat["Checked on the second<br/>half, next to the<br/>same bet flat<br/>(no verdict)"]
+```
+
+- **Why split:** a pattern that shows up by chance in one half rarely shows up again in the other.
+- **The bar** is one-sided: p < 0.05 divided by the number of bets tested plus three idea slots, even if unused.
+- **What the model sees:** first-half stats, never your rolls, the second half or the verdicts.
+- **Money:** each idea is also replayed from $2,000, on the whole session and on the second half alone. Ideas are ordered by profit on the second half, and **Most profit** marks the top one only if it made money there.
+- **Pressing** changes how much is bet, not the house edge.
 
 Limits:
 
-- **Minimum rolls:** 360, so each half has 180, the dice influence minimum. Below that the card says how many more rolls are needed.
-- **Past rolls only:** a bet that held up describes rolls already thrown. It is not a promise about the next session. The card says so, and says that gambling can cost money.
-- **Cost on the device:** the edge table and the press variants are rebuilt when the rolls change. Each takes about 150 ms for 3000 rolls in Node, and longer on a phone.
-- **Rate limit:** 10 requests per minute per client address, held in memory like the recap's. Each request makes at most two model calls.
-- **Evals:** `test/eval/README.md` has an opt-in calibration run on fresh dice (free) and a live strategy-ideas eval with an Opus judge (costs money). Every idea is also checked by code before it is shown.
+- **Past rolls only:** a bet that held up describes rolls already thrown. It promises nothing about the next session, and gambling can cost money.
+- **Cost on the device:** the bet table and press styles are rebuilt when the rolls change, about 150 ms each for 3000 rolls in Node and longer on a phone.
+- **Rate limit:** 10 idea requests per minute per client address, counted by each server instance. Each makes at most two model calls.
 
 ## Betting tab
 
