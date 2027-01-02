@@ -112,8 +112,9 @@ Start every PR body with the level and reason (comment on bot PRs). The reviewer
 Judge by app user impact, not a dependency's version:
 
 - **Patch:** fixes or changes users won't notice.
-- **Minor:** new features. In 0.x use `Level: minor, breaking.` for breaking changes. When unsure
-  between patch and minor, choose minor.
+- **Minor:** new features. In 0.x use `Level: minor, breaking.` for breaking changes, such as an
+  irreversible database migration or a changed data format. When unsure between patch and minor,
+  choose minor.
 - **Major:** only the user declares it. From 1.0.0, breaking changes require a major: stop and ask
   before opening the PR.
 
