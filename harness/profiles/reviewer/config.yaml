@@ -1,4 +1,5 @@
-# A different vendor from the builder, on purpose. openai-codex signs in with a ChatGPT login, not an API key.
+# By default a different vendor from the builder: preferred, not required. The model must differ.
+# openai-codex signs in with a ChatGPT login, not an API key.
 model:
   provider: openai-codex
   default: gpt-6.3-astra

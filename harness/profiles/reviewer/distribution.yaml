@@ -1,6 +1,6 @@
 name: craps-reviewer
-version: 0.1.4
-description: 'Reviews a diff from a second model vendor and returns findings.'
+version: 0.1.5
+description: 'Reviews a diff on a different model from the builder and returns findings.'
 hermes_requires: '>=1.1.1'
 author: Jason Chen
 license: MIT
