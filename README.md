@@ -32,16 +32,17 @@ To install the agents and see the current phase, read [harness/README.md](harnes
 
 ## Testing
 
-- **Unit tests (Jest)**: sit next to the code they test. The craps logic is checked against exact values worked out by hand from the payout and minimum tables, under both standard and crapless rules; screens, hooks and model calls are tested with mocks and fake clients, with no network.
-- **Property tests**: check rules that must hold for every session, such as caps, ordering, round trips and roll-order independence, over many seeded random sessions. A failure names the seed that caused it.
-- **Statistical tests**: check detection and false-alarm rates, such as how often the Edge finder says that a bet held up on fair dice, on fixed seeds within loose fixed bounds.
-- **Model evals**: score the Dice Coach recap and strategy ideas from a real model, with fixed checks first and then a judge that isn't calibrated against human scores yet (see [test/eval/README.md](test/eval/README.md)). Live runs are started only by hand, since they cost money; a dry run, which CI also does, checks the wiring for free.
-- **End-to-end UI tests (Mobilewright)**: drive the real app through its main flows on an Android emulator and an iOS simulator. See [UI tests (Mobilewright)](#ui-tests-mobilewright).
-- **UI comparison suite (WebdriverIO + Appium)**: some of the same scenarios written with WebdriverIO, to compare the two frameworks, on the same Android emulator and iOS simulator. Run by hand, not in CI. See [UI tests (WebdriverIO)](#ui-tests-webdriverio).
-- **Security scanning**: CodeQL checks the app's TypeScript and the CI workflows on every pull request, on pushes to main that change more than docs, and weekly. A dependency audit in CI fails on high or critical npm advisories in the app's production dependencies (exceptions, with reasons, in `scripts/audit-allowlist.json`). Dependabot raises security alerts and weekly update PRs, and a gitleaks pre-commit hook blocks committed secrets.
-- **CI**: every pull request and every push to main runs type checking, lint, the format check, the Jest suite and the harness's tests. The UI tests run nightly on Android and then on iOS, and on UI changes to main on Android only. Those changes need a local iOS run before they merge. If GitHub has no macOS runner free for the nightly, its iOS job is queued again, up to twice. A job is never queued again because a test failed, but within a CI run a failed UI test gets one retry, and the report marks it as flaky if it then passes.
+| Suite | What it proves | Command |
+| --- | --- | --- |
+| Unit (Jest) | Craps logic matches values worked out by hand; screens and model calls work against fakes | `npm test` |
+| Property (Jest) | Rules hold over many seeded random sessions | `npm test` |
+| Statistical (Jest) | Detection and false-alarm rates stay within loose bounds | `npm test` |
+| [Model evals](test/eval/README.md) | Quality of the recap and strategy ideas. The judge isn't calibrated yet, and live runs cost money | Free recap dry run, wiring only: `RUN_EVAL=1 EVAL_DRY=1 npm run eval` |
+| [Mobilewright](#ui-tests) | The main flows work on an Android emulator and an iOS simulator | In `test/mobilewright/`: `npm run test:android` or `npm run test:ios` |
+| [WebdriverIO](#ui-tests) | Some of the same scenarios, to compare the two frameworks. Run by hand | In `test/wdio/`: `npm run test:android` or `npm run test:ios` |
+| Security | CodeQL, a production dependency audit, Dependabot and a gitleaks hook look for weaknesses and secrets | `node scripts/audit-gate.mjs` (audit only) |
 
-`npm test` runs the unit, property and statistical tests in about 10 seconds.
+CI runs type checks, lint, the format check, Jest, the harness's tests, the audit and eval dry runs on every pull request and push to main. The Mobilewright suite runs nightly, and on Android only for UI changes to main. UI changes also need a local iOS run before they merge (see "Changes to main" in [AGENTS.md](AGENTS.md)).
 
 ## Features
 
@@ -175,57 +176,16 @@ Two of the strategies are press strategies on Place bets. (The strategy format a
 
 The engine is `src/domain/bets/bankroll.ts` (built on `simulate.ts`). The setup rules are in `src/domain/bets/setup.ts`, and the same table-minimum limits are used by the Dice Coach chat.
 
-## UI tests (Mobilewright)
+## UI tests
 
-End-to-end tests drive the real app on an Android emulator or an iOS simulator with [Mobilewright](https://mobilewright.dev/docs/). They live in `test/mobilewright/`, which is a separate package with its own `package.json` and `node_modules`. CI runs them on Android, then on iOS (nightly and on demand), and on Android only for UI changes to main.
+Two suites drive the app on an Android emulator or an iOS simulator. Each is a separate package: [Mobilewright](test/mobilewright/README.md) is the main one, and [WebdriverIO](test/wdio/README.md) is a comparison. Set up the devices and install the development build as their READMEs describe. Mobilewright also needs Metro running (`npm start`).
 
-Before you run them:
-
-- Node 22.12 or later, and the Android SDK with `emulator` and `adb`.
-- An emulator (AVD) named in `ANDROID_AVD_NAME`, for example `export ANDROID_AVD_NAME="Pixel_9_API_35"`. The tests clear the app's data on that emulator, so use one you don't use by hand.
-- The app installed on it: `npx expo run:android -d "$ANDROID_AVD_NAME"` from the repo root.
-- For iOS: Xcode with an iOS simulator runtime, and a simulator kept for the tests, with its UDID in `IOS_SIMULATOR_NAME`. Put the UDID of the simulator you use by hand in `IOS_MANUAL_NAME`; the tests refuse to run on it. Install the app with `npx expo run:ios --no-bundler --device "$IOS_SIMULATOR_NAME"` from the repo root.
-- Metro running on 8081 (`npm start` at the repo root), on both platforms. These scripts don't start it.
-
-To run them, from `test/mobilewright/`:
+**The tests clear the app's data on the test devices, so don't use devices you use by hand. Never run the two suites at the same time, since both use the same devices.**
 
 ```bash
-npm ci                                              # install the test dependencies
-npm run test:android                                # boot the emulator fresh if needed, run every spec, shut it down
-npm run test:ios                                    # boot the simulator if needed, clear the app's data, run every spec
-npm run test:ios:record                             # run the tests a clean commit needs on iOS and record the pass for the pull request
-npm run test:ios:record -- --list                   # print those tests, the reasons and the Android command, without running them
-npm run test:ios:ci-sim                             # test:ios on the CI-like simulator in IOS_CI_SIMULATOR_NAME
-npm test                                            # run every spec on an emulator that is already online
-npx mobilewright test tests/stats.spec.ts           # run one spec file
-npx mobilewright test --grep @smoke                 # run only tests tagged @smoke
+(cd test/mobilewright && npm ci && npm run test:android)    # or test:ios
+(cd test/wdio && npm install && npm run test:android)       # or test:ios
 ```
-
-`specs/` holds the human-readable test plans that the specs follow. `tests/sample-sessions.spec.ts` needs a development build, because the "Load sample sessions (dev only)" button only renders in dev builds.
-
-The full setup (including creating the iOS test simulator), tags and known issues are in [test/mobilewright/README.md](test/mobilewright/README.md).
-
-## UI tests (WebdriverIO)
-
-A comparison suite: some of the same numbered scenarios as the Mobilewright suite, written with [WebdriverIO](https://webdriver.io/) and Appium, to compare the two frameworks on this app. It lives in `test/wdio/`, a separate package with its own `package.json` and `node_modules`. It is not in CI. Never run it at the same time as the Mobilewright suite, since both use the same devices.
-
-Before you run them:
-
-- The test devices: an emulator named in `ANDROID_AVD_NAME` and a simulator whose UDID is in `IOS_SIMULATOR_NAME`. The tests clear the app's data on them, so use ones you don't use by hand.
-- The development build installed on each: `npx expo run:android -d "$ANDROID_AVD_NAME"` or `npx expo run:ios --no-bundler --device "$IOS_SIMULATOR_NAME"` from the repo root.
-- You don't need to start Metro. The `test:*` scripts use the Metro already running on 8081, or start their own and stop it afterwards.
-
-To run them, from `test/wdio/`:
-
-```bash
-npm install                                                         # install WebdriverIO, Appium 4 and its drivers
-npm run test:android                                                # boot the emulator fresh if needed, clear the app's data, run every spec, shut it down
-npm run test:ios                                                    # boot the simulator if needed, clear the app's data, run every spec
-npm run test:android -- --spec test/specs/basic-user-flow.e2e.ts    # run one spec file
-npm run test:android -- --jasmineOpts.grep=@smoke                   # run only tests tagged @smoke
-```
-
-Ported so far: Basic user flow 1.1. The full setup and the list of ported scenarios are in [test/wdio/README.md](test/wdio/README.md).
 
 ## What runs on a schedule
 
