@@ -46,15 +46,15 @@ CI runs type checks, lint, the format check, Jest, the harness's tests, the audi
 
 ## Features
 
-- **Sessions**: create a session with a name, notes and a dice set. Set the dice by hand, or pick one of ten common setups from the Presets dropdown (Hardways, 3V, 2V, Crossed, Straight and Parallel 6s, All 7). The picker rejects impossible die orientations (same face twice, or opposite faces).
-- **Choosing a session**: tap a session to preview its summary at the top of the Sessions tab. Double-tap it to open the Roll tab, or swipe it left to delete it.
-- **Roll logging**: enter each roll with a six-face keypad, using die face artwork. Edit, delete or undo rolls from the roll history. Each roll shows its axis zone, pitch (P/S/X), double pitch and hard ways.
-- **Stats**: summary tiles for roll count, SRR and BSR, coloured against the probable values. A running SRR chart, a dice influence section, tables for bet groups and hard ways, and a number distribution table that compares tossed and probable counts for each total with a 2 standard deviation range.
-- **Collapsible sections**: tap a Stats section header to hide or show that section. The choice is remembered on the device.
-- **Live updates**: the Sessions summary, Roll tab and Stats tab refresh as soon as a roll is added, edited or removed.
-- **Dice Coach**: a tab that describes what stood out in the active session, in plain language, with no network needed. Tap **Get recap** for a short written summary from a model. Below it, the **Edge finder** tests every single bet on your own rolls and can ask a model for strategy ideas. See [Dice Coach](#dice-coach) and [Edge finder](#edge-finder).
-- **Betting**: replays the active session's rolls through a named strategy from a starting bankroll and shows where the bankroll ends. See [Betting tab](#betting-tab).
-- **Offline storage**: sessions and rolls are kept in a local SQLite database with versioned migrations. Display preferences are kept with `expo-sqlite`'s key-value store. No server stores any of it. The Dice Coach is the only feature that makes a network request, and only when you ask for a recap or for strategy ideas.
+- **Sessions:** a name, notes and a dice set, set by hand or from ten presets.
+- **Choosing a session:** tap to preview, double-tap to roll, swipe left to delete.
+- **Roll logging:** a six-face keypad, with edit, delete and undo.
+- **Stats:** SRR and BSR, a running SRR chart, dice influence, and tables of bet groups, hard ways and numbers.
+- **Collapsible sections:** Stats remembers which sections you hid.
+- **Live updates:** the Sessions summary, Roll and Stats refresh as soon as a roll changes.
+- **[Dice Coach](#dice-coach):** what stood out in your rolls, plus the [Edge finder](#edge-finder).
+- **[Betting](#betting-tab):** replays your rolls through a betting strategy.
+- **Offline storage:** sessions, rolls and settings are kept on the device, and no server stores them. The Dice Coach is the only feature that makes a network request, and only when you ask for a recap or strategy ideas.
 
 ## Tech stack
 
@@ -74,38 +74,34 @@ npm install
 npm start          # or: npm run web / npm run ios / npm run android
 ```
 
-Once per clone, turn on the git hooks. The pre-commit hook blocks a commit if the working tree has unformatted files or a key is staged, using gitleaks and the rules in `.gitleaks.toml`. The pre-push hook blocks a push that needs a local iOS UI run and has no recorded pass; on `wip/` branches it only warns (see "Changes to main" in [AGENTS.md](AGENTS.md)):
+The app has run in Expo Go on Android (SDK 58), but not every feature has been tested there. A development build (`npx expo run:ios` or `npx expo run:android`) is the reliable way to run the whole app.
+
+- **Android:** needs the Android SDK with an emulator or device, and JDK 17. The first `npx expo run:android` takes several minutes.
+- **iOS:** needs Xcode.
+
+Expo generates `android/` and `ios/`, which are gitignored. Configure native behaviour in `app.json` and config plugins, not by hand.
+
+Once per clone, turn on the git hooks. The pre-commit hook blocks a commit if the working tree has unformatted files or a key is staged. The pre-push hook blocks a push that needs a local iOS UI run and has no recorded pass (`wip/` branches only get a warning).
 
 ```bash
 brew install gitleaks
 git config core.hooksPath .githooks
 ```
 
-The app has run in Expo Go on Android (SDK 58), but not every feature has been tested there. A development build (`npx expo run:ios` or `npx expo run:android`) is the reliable way to run the whole app.
-
-- **Web:** `npm run web`. `metro.config.js` sets the cross-origin isolation headers and `.wasm` asset support that `expo-sqlite` needs on the web.
-- **Android:** requires the Android SDK with an emulator or device, and JDK 17. The first `npx expo run:android` generates the `android/` folder and takes several minutes.
-- **iOS:** requires Xcode. `npx expo run:ios` generates the `ios/` folder.
-
-`android/` and `ios/` are generated by Expo and gitignored. Configure native behaviour in `app.json` and config plugins rather than editing them by hand.
-
-The app follows [semantic versioning](https://semver.org/) from 0.1.0; [CHANGELOG.md](CHANGELOG.md) lists the changes in each version. `npm run release -- patch|minor|major` prepares a version on a release branch (`--dry-run` previews it). Once its pull request is merged, `npm run release -- --tag-current` tags it on main, and pushing the tag creates the GitHub Release.
-
 ## Scripts
 
 | Command | What it does |
 | --- | --- |
 | `npm test` | Run the Jest suite |
-| `npm run lint` | Run ESLint through `expo lint` |
-| `npm run format` | Format the TypeScript in `src/` and `test/` with Prettier. `npm run format:check` only checks it, as CI and the pre-commit hook do |
+| `npm run lint` | Run ESLint |
+| `npm run format` | Format the TypeScript in `src/` and `test/`. `npm run format:check` only checks |
 | `npx tsc --noEmit` | Typecheck |
-| `npm run release -- patch\|minor\|major\|x.y.z` | Bump the version and move the changelog's Unreleased notes under it, committed on a new `release/vX.Y.Z` branch. After its pull request is merged, `--tag-current` tags the version on main. Never pushes. `--dry-run` previews either step |
-| `npm run eval` | Scored eval of the Dice Coach recap (`RUN_EVAL=1`) or of the strategy ideas (`RUN_IDEAS_EVAL=1`). Does nothing on its own, because a live run calls the API. Live spend is capped at `EVAL_BUDGET_USD` (default $3). See [test/eval/README.md](test/eval/README.md) |
-| `RUN_CALIBRATION=build\|score\|secondlook\|apply npm run eval` | Judge calibration against a person's scores. Makes no API calls. See [test/eval/README.md](test/eval/README.md#judge-calibration) |
+| `npm run release -- patch\|minor\|major\|x.y.z` | Prepare a release on its own branch. See [docs/releasing.md](docs/releasing.md) |
+| `npm run eval` | Model evals and calibration. Does nothing without a `RUN_...` variable. A live run (`RUN_EVAL=1` or `RUN_IDEAS_EVAL=1`, without `EVAL_DRY=1`) spends money, capped at `EVAL_BUDGET_USD` (default $3). See [test/eval/README.md](test/eval/README.md) |
 
-The UI test commands run from `test/mobilewright/` or `test/wdio/`, not the root.
+Versions follow [semantic versioning](https://semver.org/); [CHANGELOG.md](CHANGELOG.md) lists the changes in each.
 
-Four BoneTracker workbook sessions (July to October 2025) are in `src/domain/__fixtures__/bonetracker-sessions.ts`, and the Jest tests check the stats against them. In a dev build, the Sessions screen has a "Load sample sessions" button that adds the same four sessions to the app. The button does not appear in release builds.
+In a dev build, "Load sample sessions" on the Sessions screen adds four BoneTracker workbook sessions (July to October 2025). The Jest tests check the stats against the same rolls.
 
 ## Dice Coach
 
@@ -166,15 +162,7 @@ Limits:
 
 ## Betting tab
 
-The Betting tab replays the active session's recorded rolls through one of seven named strategies, from a starting bankroll you choose, and shows where the bankroll ends. It is a replay of rolls you have already recorded. It does not predict future rolls, and it is not advice on what to bet.
-
-Two of the strategies are press strategies on Place bets. (The strategy format also allows half presses, pressed hardways and regression, which the Edge finder and the chat use.) A win doubles the bet on that number, up to two presses. The third win collects it and drops the bet back to the table minimum, and a 7 takes the whole board. The **Power press on 5, 6, 8 and 9** presses each number on its own. The **Uptown press on 6, 8, 9 and 10** shares one count across the four numbers, so a win on any of them counts toward the same cycle, and the third win drops all four back. The board has to be bought before the first win, and that cost is real: about $110 on a $25 table for the uptown press. A 7 before the collecting win loses the pressed profit and the buy-in.
-
-- **Setup:** table minimum (a preset or any whole dollar amount up to $1,000), starting bankroll and strategy. Each session keeps its own setup, so a $25 table and a $15 table can sit side by side.
-- **Result:** ending bankroll, net, lowest point, rolls bet, total wagered, the roll that busted the bankroll (if any), and a chart of the bankroll after each roll.
-- **Assumptions:** the replay starts at a come-out roll. Payouts round down to whole dollars, as at a casino. A line bet still open after the last roll is neither won nor lost. Play stops when the bankroll reaches zero, and the bankroll never shows below zero.
-
-The engine is `src/domain/bets/bankroll.ts` (built on `simulate.ts`). The setup rules are in `src/domain/bets/setup.ts`, and the same table-minimum limits are used by the Dice Coach chat.
+The Betting tab replays the active session's rolls through one of seven named strategies and shows where your bankroll ends. You choose the strategy, table minimum and starting bankroll, and each session keeps its own. It does not predict future rolls, and it is not advice on what to bet. It only simulates and bets no money. Two strategies press Place bets: at a real table you pay for those bets up front, and a 7 before the collecting win loses both the buy-in and the pressed profit.
 
 ## UI tests
 
@@ -198,38 +186,28 @@ Two suites drive the app on an Android emulator or an iOS simulator. Each is a s
 | Harness flake report (`craps-flake-report`) | Friday, 11:00 | The orchestrator's Mac, in its own time zone |
 | Harness weekly digest (`craps-weekly-digest`) | Sunday, 11:00 | The orchestrator's Mac, in its own time zone |
 
-GitHub can start scheduled runs hours late. The three harness jobs only read and report (setup is in [harness/README.md](harness/README.md)), the loops that are still off are in [harness/scheduled-runs.md](harness/scheduled-runs.md), and the live model eval has no schedule.
+GitHub can start scheduled runs hours late. The harness jobs only read and report, and the live model eval has no schedule. Loops that are still off are listed in [harness/scheduled-runs.md](harness/scheduled-runs.md).
 
 ## Project layout
 
 ```
 src/
-  app/          Routes only: tabs (sessions, roll, stats, betting, dice-coach), new-session, root layout, api/ (server routes)
-  screens/      One screen per route, with the parts only that screen uses (betting/ setup and chart, dice-coach/ recap and Edge finder cards)
-  components/   dice/ (die faces, keypad, pickers), stats/ (running SRR chart, number distribution), ui/ (shared)
-  hooks/        Data and UI hooks (sessions, analysis, DB queries, collapsed sections, betting setup, recap and ideas requests)
+  app/          Routes only, including the server routes in api/
+  screens/      One screen per route, with the parts only it uses
+  components/   Shared UI, dice and stats components
+  hooks/        Data and UI hooks
   providers/    Active-session provider
-  domain/       Pure dice, dice-set, presets, roll and stats logic (no React)
-  domain/bets/  Betting engine: strategies, bet simulator, bankroll replay and setup rules (no React)
-  domain/coach/ Dice Coach findings, prompt, payload validation, chat tools, and edge/ (Edge finder: patterns, edge table, ideas) (no React)
-  db/           SQLite migrations, repositories and change notifications
+  domain/       Dice, roll and stats logic; bets/ and coach/ (no React)
+  db/           SQLite migrations and repositories
   theme/        Colour and spacing tokens
-  testUtils/    Shared test helpers
-  __mocks__/    Jest mocks for third-party libraries
-docs/           Reference tables (bet minimums, craps payouts), the release steps and the harness architecture page (docs/local/ is ignored)
-PRINCIPLES.md   The mission and ten principles that bind every agent
-harness/        Maintenance harness: the orchestrator's rules, and the agent profiles in profiles/
-scripts/        Release, dependency audit, local iOS run and iOS retry scripts
-.githooks/      Pre-commit and pre-push hooks
-.github/        CI workflows, Dependabot config and a record of the ruleset for main
-test/
-  eval/         Scored evals for the Dice Coach recap and strategy ideas (run with npm run eval), their gates, judges, calibration and spend cap
-  mobilewright/ Mobilewright UI tests (own package): specs, page objects, test data
-  scripts/      Device boot and Metro scripts shared by the UI suites
-  wdio/         WebdriverIO + Appium comparison suite (own package), run by hand
+docs/           Bet minimums, payouts, release steps, harness design
+harness/        The maintenance agents' rules and profiles
+scripts/        Release, audit and iOS run scripts
+test/           eval/, mobilewright/, wdio/ and shared device scripts/
+.github/        CI workflows and repo settings
 ```
 
-Tests sit beside the code they cover (`*.test.ts` and `*.test.tsx`).
+Jest tests sit beside the code they cover (`*.test.ts` and `*.test.tsx`).
 
 ## License
 
