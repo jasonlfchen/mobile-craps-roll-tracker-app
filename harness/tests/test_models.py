@@ -130,6 +130,15 @@ class ModelsTest(unittest.TestCase):
         self.assertNotIn("planner doesn't", out)
         self.assertEqual(self.sets, [])
 
+    def test_shows_a_different_model_of_the_wanted_vendor(self):
+        self.live.update(builder=ASTRA, reviewer=SONNET)
+        self.write()
+        code, out = self.run_script()
+        self.assertEqual(code, 1, out)
+        self.assertIn("reviewer doesn't use the wanted model", out)
+        self.assertNotIn("builder doesn't", out)
+        self.assertEqual(self.sets, [])
+
     def test_passes_when_the_live_models_match(self):
         self.write(SETTINGS.replace("builder = astra\nreviewer = claude", "builder = claude\nreviewer = astra"))
         self.assertEqual(self.run_script()[0], 0)
