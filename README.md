@@ -10,7 +10,7 @@ A mobile and web app for logging dice rolls and reviewing the results. You set u
 
 That is the mission from [PRINCIPLES.md](PRINCIPLES.md), which also holds the ten principles that bind every agent.
 
-The repo includes a harness for looking after itself: four AI agents, run with [Hermes Agent](https://hermes-agent.nousresearch.com/docs), that find maintenance work such as security alerts, flaky tests and dependency updates, and take it through to a reviewed pull request. It is being switched on in phases, and only three read-only reports run on a schedule. The current phase is in [harness/README.md](harness/README.md).
+Four AI agents, run with [Hermes Agent](https://hermes-agent.nousresearch.com/docs), find maintenance work and take it to a reviewed pull request. They are being switched on in phases, and only three read-only reports run on a schedule.
 
 ![Diagram of the harness: an always-on primary machine schedules the work, Claude plans and builds, GPT-6.3 Astra reviews, a Mac runs the UI tests, and GitHub checks every change. The owner merges tier 1 changes and approves releases.](docs/images/harness-diagram.png)
 
@@ -18,17 +18,17 @@ _The finished design. Some of it isn't switched on yet, such as most of the sche
 
 | Agent | What it does |
 | --- | --- |
-| Orchestrator | Triages and ranks the work, hands it out and checks the evidence. One per repo |
+| Orchestrator | Triages work, hands it out and checks the evidence |
 | Planner | Writes a plan for one work item. No code |
 | Builder | Makes one fix on one branch, with proof |
-| Reviewer | Reviews the diff without seeing the builder's reasoning, on a different model, preferably from another vendor |
+| Reviewer | Reviews the diff on a different model, without the builder's reasoning |
 
-- **Queue:** a public [project board](https://github.com/users/jasonlfchen/projects/1), with one issue per work item.
-- **Phases:** propose only, then plan, then build and open pull requests, then merge low-risk changes automatically. The owner decides when to move to the next one.
-- **Who merges:** the owner merges everything until the last phase. After that, only low-risk changes (tier 0) that pass every check can merge on their own. App code, production dependencies, workflows and releases always wait for the owner.
-- **Enforcement:** the harness files guide the agents but don't stop them. What is enforced is GitHub's ruleset for `main`, recorded in `.github/rulesets/main.json`: changes go through a pull request, with `checks` and CodeQL passing. A change to `PRINCIPLES.md` or `.github/CODEOWNERS` also needs the owner's approval on GitHub, unless he opens the pull request himself. The copies of the principles in the `SOUL.md` files aren't locked.
+- **Queue:** a public [project board](https://github.com/users/jasonlfchen/projects/1).
+- **Who merges:** the owner, for now. In the last phase, low-risk changes that pass every check can merge on their own. App code, production dependencies, workflows and releases always wait for him.
+- **Enforced:** GitHub's ruleset for `main` (recorded in `.github/rulesets/main.json`) requires a pull request with `checks` and CodeQL passing. A change to `PRINCIPLES.md` or `.github/CODEOWNERS` also needs the owner's approval, unless he opens it.
+- **Only guidance:** the harness files guide the agents but don't stop them. The copies of the principles in the `SOUL.md` files aren't locked.
 
-To install the agents, see [harness/README.md](harness/README.md). Their rules are in [harness/AGENTS.md](harness/AGENTS.md), and the design and its revision history are in [docs/harness-architecture.html](docs/harness-architecture.html) (open it in a browser).
+To install the agents and see the current phase, read [harness/README.md](harness/README.md). Their rules are in [harness/AGENTS.md](harness/AGENTS.md), and the design is in [docs/harness-architecture.html](docs/harness-architecture.html) (open it in a browser).
 
 ## Testing
 
