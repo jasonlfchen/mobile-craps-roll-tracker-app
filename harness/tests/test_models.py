@@ -18,10 +18,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import models  # noqa: E402
 
 CLAUDE = ("anthropic", "claude-opus-5-6")
+SONNET = ("anthropic", "claude-sonnet-5-6")
 ASTRA = ("openai-codex", "gpt-6.3-astra")
 SETTINGS = """[models]
 astra = openai-codex gpt-6.3-astra
 claude = anthropic claude-opus-5-6
+sonnet = anthropic claude-sonnet-5-6
 
 [roles]
 orchestrator = claude
@@ -137,13 +139,25 @@ class ModelsTest(unittest.TestCase):
         self.assertEqual(self.run_script("--apply")[0], 0)
         self.assertEqual((self.live["orchestrator"], self.live["planner"]), (ASTRA, ASTRA))
 
-    def test_same_vendor_is_refused_and_nothing_is_written(self):
-        out = self.assert_refused("different vendors", SETTINGS.replace("builder = astra", "builder = claude"))
+    def test_same_model_is_refused_and_nothing_is_written(self):
+        reason = "craps-models.ini: The builder and the reviewer must use different models"
+        out = self.assert_refused(reason, SETTINGS.replace("builder = astra", "builder = claude"))
         self.assertRegex(out, r"builder +- +anthropic claude-opus-5-6")
-        # Another model of the same vendor is no better.
-        other = SETTINGS.replace("[roles]", "other = anthropic other\n[roles]")
-        with mock.patch.object(models, "PAIRS", (*models.PAIRS, ("anthropic", "other"))):
-            self.assert_refused("different vendors", other.replace("builder = astra", "builder = other"))
+        # A second name for the same model is no better.
+        other = SETTINGS.replace("[roles]", "other = anthropic claude-opus-5-6\n[roles]")
+        self.assert_refused(reason, other.replace("builder = astra", "builder = other"))
+
+    def test_two_models_of_one_vendor_pass_with_a_note(self):
+        for builder, reviewer in (("claude", "sonnet"), ("sonnet", "claude")):
+            with self.subTest(builder=builder):
+                roles = f"builder = {builder}\nreviewer = {reviewer}"
+                self.write(SETTINGS.replace("builder = astra\nreviewer = claude", roles))
+                for args in (["--apply"], []):
+                    code, out = self.run_script(*args)
+                    self.assertEqual(code, 0, out)
+                    self.assertIn("different vendors are preferred", out)
+                wanted = {"claude": CLAUDE, "sonnet": SONNET}
+                self.assertEqual((self.live["builder"], self.live["reviewer"]), (wanted[builder], wanted[reviewer]))
 
     def test_missing_or_unknown_names_are_refused(self):
         for reason, old, new in (
@@ -197,19 +211,22 @@ class ModelsTest(unittest.TestCase):
         code, out = self.run_script()
         self.assertEqual(code, 0, out)
         self.assertRegex(out, r"reviewer +- +openai-codex gpt-6.3-astra")
+        self.assertNotIn("NOTE", out)
         code, out = self.run_script("--apply")
         self.assertEqual(code, 1, out)
         self.assertIn("harness/README.md", out)
         self.assertEqual(self.sets, [])
 
-    def test_live_builder_and_reviewer_need_different_vendors(self):
-        # A provider it doesn't know can't be shown to be another vendor.
-        for reviewer in (CLAUDE, ("openrouter", "claude-opus-5-6")):
+    def test_live_builder_and_reviewer_need_different_supported_models(self):
+        for reviewer, reason in (
+            (CLAUDE, "Live: The builder and the reviewer must use different models"),
+            (("openrouter", "claude-opus-5-6"), "Live: reviewer is not a supported pair: openrouter claude-opus-5-6"),
+        ):
             with self.subTest(reviewer=reviewer):
                 self.live["reviewer"] = reviewer
                 code, out = self.run_script()
                 self.assertEqual(code, 1, out)
-                self.assertIn("different vendors", out)
+                self.assertIn(reason, out)
 
     def test_a_missing_planner_or_orchestrator_is_skipped(self):
         self.remove_profile("orchestrator")
@@ -269,6 +286,18 @@ class ModelsTest(unittest.TestCase):
                     self.assertEqual(code, 0, out)
                     self.assertNotIn("partly done", out)
                     self.assertEqual(self.live, recovered)
+
+    def test_a_switch_that_stops_between_two_allowed_pairs_fails(self):
+        # From Opus and Astra to Sonnet and Opus. The builder is done, the reviewer isn't: Sonnet and Astra.
+        self.write(SETTINGS.replace("builder = astra", "builder = sonnet"))
+        self.fail_on = ("reviewer", "model.provider")
+        code, out = self.run_script("--apply")
+        self.assertEqual(code, 1, out)
+        self.assertIn("may be only partly done", out)
+        self.assertEqual((self.live["builder"], self.live["reviewer"]), (SONNET, ASTRA))
+        code, out = self.run_script()
+        self.assertEqual(code, 1, out)
+        self.assertIn("reviewer doesn't use the wanted model", out)
 
     def test_a_failed_read_back_fails(self):
         self.write()
