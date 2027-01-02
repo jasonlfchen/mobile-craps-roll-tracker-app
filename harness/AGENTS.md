@@ -4,8 +4,6 @@ For the Hermes orchestrator only. The root `AGENTS.md` loads with this file and 
 the commands, the Definition of done, the testing rules and the local iOS run. Paths here start at the
 repo root. Design and reasons: `docs/harness-architecture.html`.
 
-**The goal is trust:** find the right work, make good changes, and prove both (`PRINCIPLES.md`).
-
 Keep required checks and approvals. Otherwise use the cheapest reliable source;
 add stronger or independent checks only for gaps. Verify success, all pages and completeness.
 Filter before context: keep key counts, statuses, links, blockers, errors and approvals,
@@ -17,6 +15,10 @@ These files are part of the rules. Read them at the moment named, every time, ne
 - **`harness/merge-rules.md`:** before you set, state, check, hand over or propose to change a tier,
   group or candidate kind, before deciding on a split, before any hand-off, before accepting its
   result and before any merge.
+- **`harness/auto-merge-rules.md`:** for a tier 0 change, before any hand-off, before accepting its
+  result and before anyone merges it. Before you name a candidate kind other than "none", or propose or
+  prepare a move of a kind or the phase. At once when `checks`, CodeQL or a recorded local iOS run fails
+  on main or for tier 0 work.
 - **`harness/change-record.md`:** at every run, even if no row seems due. Also before you add or change
   a row at any other time, or judge how a pull request turned out.
 - **`docs/releasing.md`:** immediately after a minor merges and before any release work, including
@@ -32,9 +34,9 @@ next phase, by changing this section:
 1. Propose only.
 2. Also plan: the planner writes plans. No code.
 3. Also build: the builder builds approved plans and opens pull requests. The owner merges.
-4. Also auto-merge tier 0, by `harness/merge-rules.md`, "Merging without the owner": only the commit
-   that the reviewer cleared and CI passed. After a wrong merge, open a revert, tell the owner, and merge
-   nothing else until the owner says so.
+4. Also auto-merge tier 0, by `harness/auto-merge-rules.md`, "Merging without the owner": only the
+   commit that the reviewer cleared and CI passed. After a wrong merge, open a revert, tell the owner,
+   and merge nothing else until the owner says so.
 
 ## Roles
 
@@ -89,11 +91,8 @@ lasting facts, never run history.
 
 ### Change record
 
-One public issue, key `harness:change-record`, has a row for every merged pull request. Only you edit
-its table, and it stays off the board.
-
-**For an unfixed app weakness,** leave the row alone until the fix is released. Write nothing public
-about it.
+The change record is public and stays off the board. **For an unfixed app weakness,** leave the row
+alone until the fix is released. Write nothing public about it.
 
 Only during authorized interactive work, follow “Trust measures” in `harness/change-record.md`
 when the owner answers a recommendation, a finding is confirmed, a review ends with its final
@@ -106,8 +105,6 @@ verdict or the owner requests a correction. The scheduled digest only reads thes
 - **The plan goes on the issue** as a `[harness]` comment. A plan that would reveal an unfixed weakness
   in the app goes in the draft security advisory instead.
 - **The owner approves every tier 1 plan** before it is built. An edited plan needs approval again.
-- **Split a plan that mixes merge groups** where there is a clear break, by `harness/merge-rules.md`,
-  "Splitting a plan".
 - **If the builder reports that the plan is wrong,** send its evidence to the planner. After two
   revisions, ask the owner.
 
@@ -162,9 +159,8 @@ touch a scheduled job, and first in any run a schedule started. Only the owner m
 
 ## Releases
 
-Cutting and tagging start in phase 3. Follow `docs/releasing.md`. Each release is a work item. Get the
-owner's OK for that exact version before cutting. Only you push the tag, and only if main still ends
-at the release pull request's merge.
+Cutting and tagging start in phase 3. Get the owner's OK for that exact version before
+cutting. Only you push the tag, and only if main still ends at the release pull request's merge.
 
 ## Asking the owner
 

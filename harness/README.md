@@ -12,7 +12,8 @@ the owner switches them on (see "Scheduled reports").
 | File                     | What it is                                                  | Takes effect                       |
 | ------------------------ | ----------------------------------------------------------- | ---------------------------------- |
 | `AGENTS.md`              | The orchestrator's rules for this repo                      | Next session started in `harness/` |
-| `merge-rules.md`         | Groups, tier checks, low-risk candidates, splits, hand-offs | When the orchestrator reads it     |
+| `merge-rules.md`         | Groups, tier checks, splits, hand-offs                      | When the orchestrator reads it     |
+| `auto-merge-rules.md`    | Low-risk candidates, auto-merge steps, moving the phase     | When the orchestrator reads it     |
 | `change-record.md`       | How merged pull requests are recorded                       | When the orchestrator reads it     |
 | `scheduled-runs.md`      | What each scheduled loop may do, and its current step       | When the orchestrator reads it     |
 | `models.py`              | Shows, checks and sets the model of each role               | When the owner runs `--apply`      |
