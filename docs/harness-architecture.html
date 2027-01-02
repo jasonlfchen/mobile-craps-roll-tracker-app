@@ -88,7 +88,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <p>A harness that keeps the craps roll tracker secure, tested and tidy on a schedule. Hermes Agent runs
       the loops on two machines: an always-on primary that schedules, and this Mac as a worker for the devices. One model writes the fixes, and a different one reviews them, preferably from another vendor. GitHub CI and branch protection decide
       what is promoted. From phase 4, tier 0 changes merge themselves; everything else waits for you.</p>
-    <div class="ver">Version 0.11 · 1 Jan 2027 · draft, theoretical design</div>
+    <div class="ver">Version 0.11.1 · 2 Jan 2027 · draft, theoretical design</div>
   </div>
 </header>
 
@@ -260,7 +260,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
         <ul class="tight">
           <li><code>PRINCIPLES.md</code>, at the top of the repo: the mission and ten principles that bind every agent. Each profile holds a copy of the ones it needs.</li>
           <li><code>AGENTS.md</code>: the orchestrator's rules for this repo.</li>
-          <li><code>merge-rules.md</code> and <code>change-record.md</code>: longer rules, read when a step needs them.</li>
+          <li><code>merge-rules.md</code>, <code>auto-merge-rules.md</code> and <code>change-record.md</code>: longer rules, read when a step needs them.</li>
           <li><code>profiles/</code>: the identity, model and tools of the orchestrator, planner, builder and reviewer, installed into Hermes from a checkout.</li>
           <li>One orchestrator per repo. Each developer installs only the planner, builder and reviewer.</li>
           <li>Keys, memory and sessions stay out of the repo.</li>
@@ -278,7 +278,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
       </tbody>
     </table>
     <p class="note" style="margin-top:12px">The full definitions are in <code>harness/AGENTS.md</code>, under "Current phase". What
-      should be true before phase 4, and what leads back to phase 3, is in <code>harness/merge-rules.md</code>, under
+      should be true before phase 4, and what leads back to phase 3, is in <code>harness/auto-merge-rules.md</code>, under
       "Moving to phase 4" and "Moving back to phase 3". Meeting the criteria never moves the phase: only you do.</p>
     <h3 style="margin-top:24px">Four steps for scheduled runs, one loop at a time</h3>
     <ul class="tight">
@@ -405,7 +405,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <p class="note" style="margin-top:12px">Three kinds of tier 1 change are candidates for a low-risk tier: added unit test
       cases, UI test plans, and lockfile-only security updates that leave the app identical. A public issue records how each
       merged change turned out. Only you can move a kind up; one bad outcome moves it back down. The rules are in
-      <code>harness/merge-rules.md</code>, under "Candidates for low risk".</p>
+      <code>harness/auto-merge-rules.md</code>, under "Candidates for low risk".</p>
   </div>
 </section>
 
@@ -514,6 +514,7 @@ ul.tight{padding-left:20px;margin:8px 0 0}ul.tight li{margin-bottom:6px}
     <table class="stack">
       <thead><tr><th>Version</th><th>Date</th><th>What changed</th></tr></thead>
       <tbody>
+        <tr><td><b>0.11.1</b></td><td>2 Jan 2027</td><td>The rules for low-risk candidates, merging without the owner and moving the phase get their own file, <code>harness/auto-merge-rules.md</code>. Who merges what doesn't change.</td></tr>
         <tr><td><b>0.11</b></td><td>1 Jan 2027</td><td>The builder and the reviewer must use different models. Different vendors are preferred, no longer required.</td></tr>
         <tr><td><b>0.10</b></td><td>30 Dec 2026</td><td>Each role's model is a local setting. Builder and reviewer still use different vendors.</td></tr>
         <tr><td><b>0.9</b></td><td>30 Dec 2026</td><td>Agents no longer check the power before a UI run: the owner manages the battery. The lid and load checks stay.</td></tr>

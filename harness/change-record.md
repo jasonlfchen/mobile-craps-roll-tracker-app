@@ -3,8 +3,8 @@
 How merged pull requests turned out. The orchestrator reads this file at every run,
 before it adds or changes a row at any other time, and before it judges how a pull
 request turned out. Whenever one turns out bad, even if its kind is "none" or its row
-must not change yet, also read "Moving down" in `harness/merge-rules.md`: it takes effect
-at once.
+must not change yet, also read "Moving down" in `harness/auto-merge-rules.md`: it
+takes effect at once.
 
 ## Change record
 
@@ -18,8 +18,8 @@ Only the orchestrator edits the table. The builder never does.
   rounds it took, and the highest severity in any round. The review also names the
   models that built and reviewed it, as the hand-off results show them.
 - **Tier 0 rows count towards phase 4.** When one has gone 7 days without a fault, or
-  turns bad, read "Moving to phase 4" in `harness/merge-rules.md`. In phase 4, a bad one
-  stops merging: read "Moving back to phase 3" there.
+  turns bad, read "Moving to phase 4" in `harness/auto-merge-rules.md`. In phase 4, a
+  bad one stops merging: read "Moving back to phase 3" there.
 - **Change "open" to "bad"** as soon as a fault is traced to it, or to "clean" after 14
   days without one. Link the evidence.
 - **Bad** means that any of these traces back to the pull request:
